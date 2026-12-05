@@ -1,0 +1,199 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { Donor, Expense, Observation, Report, STATUS_LABEL, Service, money } from '../../core/models';
+
+const MOVEMENTS: [string, string][] = [
+  ['converts', 'Convertidos'], ['reinstated', 'Reintegrados'], ['integrated', 'Integrados'],
+  ['transferred', 'Trasladados'], ['retired', 'Retirados'], ['baptized_water', 'Bautizados en agua'],
+  ['baptized_spirit', 'Bautizados con el Espíritu Santo'], ['divine_healing', 'Sanidad divina'],
+  ['lay_members', 'Miembros laicos'], ['deaths', 'Defunciones'], ['adherents', 'Adherentes'],
+  ['active_members', 'Miembros activos'], ['inactive_members', 'Miembros inactivos'],
+];
+
+@Component({
+  selector: 'app-report-form',
+  imports: [FormsModule],
+  template: `
+    @if (report(); as r) {
+      <h1>{{ r.church_name }} · {{ r.period.slice(0, 7) }}</h1>
+      <p>Estado: <strong>{{ status(r.status) }}</strong>
+        @if (r.late_days > 0) { <span class="late">· {{ r.late_days }} días de retraso</span> }
+        @if (r.pending_update) { · cambios pendientes de enviar }
+      </p>
+      @for (o of observations(); track o.id) {
+        @if (!o.resolved) { <p class="obs" role="note">Observación del pastor zonal: {{ o.text }}</p> }
+      }
+      @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
+
+      <fieldset [disabled]="!r.editable">
+        <section class="card">
+          <h2>Datos generales</h2>
+          <label>Pastor <input name="pastor" [(ngModel)]="r.document.pastor_name" /></label>
+          <label>Lugar <input name="place" [(ngModel)]="r.document.place" /></label>
+          <div class="grid">
+            @for (m of movements; track m[0]) {
+              <label>{{ m[1] }} <input type="number" min="0" [name]="m[0]" [(ngModel)]="doc()[m[0]]" /></label>
+            }
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Cultos</h2>
+          @for (s of r.document.services; track s.id; let i = $index) {
+            <div class="row">
+              <input type="date" [name]="'d' + i" [(ngModel)]="s.date" />
+              <select [name]="'k' + i" [(ngModel)]="s.kind"><option value="sunday">Domingo</option><option value="weekday">Entre semana</option></select>
+              <input type="number" min="0" placeholder="Adultos" [name]="'a' + i" [(ngModel)]="s.adults" />
+              <input type="number" min="0" placeholder="Niños" [name]="'c' + i" [(ngModel)]="s.children" />
+              <input type="number" min="0" placeholder="Diezmos" [name]="'t' + i" [(ngModel)]="s.tithes" />
+              <input type="number" min="0" placeholder="Ofrendas" [name]="'o' + i" [(ngModel)]="s.offerings" />
+              <button type="button" class="secondary" (click)="remove(r.document.services, i)">Quitar</button>
+            </div>
+          }
+          <button type="button" class="secondary" (click)="addService()">Agregar culto</button>
+          <label>Ofrenda especial dominical <input type="number" min="0" name="special" [(ngModel)]="r.document.special_sunday_offering" /></label>
+        </section>
+
+        <section class="card">
+          <h2>Donantes</h2>
+          @for (d of r.document.donors; track d.id; let i = $index) {
+            <div class="row">
+              <input placeholder="Nombre completo" [name]="'dn' + i" [(ngModel)]="d.full_name" />
+              <input placeholder="Cédula" [name]="'dc' + i" [(ngModel)]="d.document_id" />
+              <input type="number" min="0" placeholder="Valor" [name]="'dv' + i" [(ngModel)]="d.amount" />
+              <button type="button" class="secondary" (click)="remove(r.document.donors, i)">Quitar</button>
+            </div>
+          }
+          <button type="button" class="secondary" (click)="addDonor()">Agregar donante</button>
+          <label>Ofrendas varias <input type="number" min="0" name="various" [(ngModel)]="r.document.various_offerings" /></label>
+          <p class="hint">Los datos personales se tratan según la Ley 1581 de 2012 y solo los ven el pastor de la iglesia y el pastor zonal.</p>
+        </section>
+
+        <section class="card">
+          <h2>Gastos</h2>
+          @for (e of r.document.expenses; track e.id; let i = $index) {
+            <div class="row">
+              <input placeholder="Concepto" [name]="'en' + i" [(ngModel)]="e.name" />
+              <input type="number" min="0" placeholder="Valor" [name]="'ev' + i" [(ngModel)]="e.amount" />
+              <button type="button" class="secondary" (click)="remove(r.document.expenses, i)">Quitar</button>
+            </div>
+          }
+          <button type="button" class="secondary" (click)="addExpense()">Agregar gasto</button>
+          <label>Balance del mes anterior <input type="number" name="prev" [(ngModel)]="r.document.previous_balance" /></label>
+        </section>
+      </fieldset>
+
+      <section class="card">
+        <h2>Resumen</h2>
+        <dl>
+          <dt>Diezmos</dt><dd>{{ m(r.summary.tithes) }}</dd>
+          <dt>Ofrendas</dt><dd>{{ m(r.summary.offerings) }}</dd>
+          <dt>Total gastos</dt><dd>{{ m(r.summary.total_expenses) }}</dd>
+          <dt>Balance en caja</dt><dd>{{ m(r.summary.cash_balance) }}</dd>
+          @for (l of r.summary.to_send; track l.name) { <dt>{{ l.name }}</dt><dd>{{ m(l.amount) }}</dd> }
+          <dt><strong>Dineros a enviar</strong></dt><dd><strong>{{ m(r.summary.total_to_send) }}</strong></dd>
+        </dl>
+        @if (!r.summary.tithes_match || !r.summary.offerings_match) {
+          <p class="error">Los donantes no coinciden con diezmos/ofrendas del mes. Revisa antes de enviar.</p>
+        }
+        <p class="hint">El resumen se actualiza al guardar.</p>
+      </section>
+
+      <div class="actions">
+        @if (r.editable) {
+          <button (click)="save()" [disabled]="busy()">Guardar</button>
+          <button (click)="send()" [disabled]="busy()">{{ r.status === 'received' || r.pending_update ? 'Enviar actualización' : 'Enviar al pastor zonal' }}</button>
+        }
+        @if (isZonal() && r.status === 'submitted') {
+          <button (click)="receive()">Marcar como recibido</button>
+          <input placeholder="Observaciones para el pastor" [(ngModel)]="observation" name="obs" />
+          <button class="secondary" (click)="returnIt()">Devolver con observaciones</button>
+        }
+        <button class="secondary" (click)="download('xlsx')">Excel</button>
+        <button class="secondary" (click)="download('pdf')">PDF</button>
+      </div>
+    } @else { <p>Cargando…</p> }
+  `,
+})
+export class ReportForm {
+  private api = inject(ApiService);
+  private id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
+  isZonal = computed(() => inject(AuthService).user()?.role === 'zonal');
+  movements = MOVEMENTS;
+  report = signal<Report | null>(null);
+  observations = signal<Observation[]>([]);
+  message = signal('');
+  isError = signal(false);
+  busy = signal(false);
+  observation = '';
+  m = money;
+  status = (s: string) => STATUS_LABEL[s] ?? s;
+  doc = computed(() => this.report()!.document as unknown as Record<string, number>);
+
+  constructor() { this.load(); }
+
+  private load() {
+    this.api.report(this.id).subscribe({
+      next: (r) => this.report.set(r),
+      error: () => this.fail('No se pudo abrir el reporte.'),
+    });
+    this.api.observations(this.id).subscribe({ next: (o) => this.observations.set(o), error: () => undefined });
+  }
+  private ok(text: string) { this.message.set(text); this.isError.set(false); }
+  private fail(text: string) { this.message.set(text); this.isError.set(true); }
+  private detail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
+    if (e.status === 409) return 'Alguien más modificó este reporte. Recarga la página para ver la última versión.';
+    return typeof e.error?.detail === 'string' ? e.error.detail : fallback;
+  }
+
+  private uid() { return crypto.randomUUID(); }
+  addService() {
+    this.report.update((r) => { r!.document.services.push({ id: this.uid(), date: '', kind: 'sunday', adults: 0, children: 0, tithes: 0, offerings: 0 } as Service); return r; });
+  }
+  addDonor() {
+    this.report.update((r) => { r!.document.donors.push({ id: this.uid(), full_name: '', document_id: '', amount: 0 } as Donor); return r; });
+  }
+  addExpense() {
+    this.report.update((r) => { r!.document.expenses.push({ id: this.uid(), name: '', amount: 0, is_sent: false } as Expense); return r; });
+  }
+  remove<T>(list: T[], index: number) { list.splice(index, 1); }
+
+  save() {
+    const r = this.report()!;
+    this.busy.set(true);
+    this.api.saveReport(r.id, r.document, r.version).subscribe({
+      next: (saved) => { this.report.set(saved); this.busy.set(false); this.ok('Guardado.'); },
+      error: (e) => { this.busy.set(false); this.fail(this.detail(e, 'No se pudo guardar.')); },
+    });
+  }
+  send() {
+    const r = this.report()!;
+    this.busy.set(true);
+    this.api.saveReport(r.id, r.document, r.version).subscribe({
+      next: (saved) => this.api.submit(saved.id).subscribe({
+        next: (sent) => { this.report.set(sent); this.busy.set(false); this.ok('Reporte enviado.'); },
+        error: (e) => { this.report.set(saved); this.busy.set(false); this.fail(this.detail(e, 'No se pudo enviar.')); },
+      }),
+      error: (e) => { this.busy.set(false); this.fail(this.detail(e, 'No se pudo guardar.')); },
+    });
+  }
+  receive() { this.api.receive(this.id).subscribe({ next: (r) => { this.report.set(r); this.ok('Reporte recibido.'); }, error: (e) => this.fail(this.detail(e, 'No se pudo marcar como recibido.')) }); }
+  returnIt() {
+    this.api.returnReport(this.id, this.observation).subscribe({
+      next: () => { this.ok('Devuelto con observaciones.'); this.observation = ''; this.load(); },
+      error: (e) => this.fail(this.detail(e, 'No se pudo devolver.')),
+    });
+  }
+  download(format: 'xlsx' | 'pdf') {
+    this.api.exportFile(this.id, format).subscribe((blob) => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `reporte-${this.report()!.period.slice(0, 7)}.${format}`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+  }
+}
