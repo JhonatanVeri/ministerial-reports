@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="s" x1="0" x2="1"><stop offset="0" stop-color="#c9ced8" stop-opacity="0"/><stop offset=".5" stop-color="#aeb5c3"/><stop offset="1" stop-color="#c9ced8" stop-opacity="0"/></linearGradient>
+  </defs>
+  <g fill="none" stroke="url(#s)" stroke-width="1.4" opacity=".7">
+    <path d="M300 60 C 600 -10, 800 130, 1100 70 S 1450 10, 1600 40"/>
+    <path d="M300 80 C 600 10, 800 150, 1100 90 S 1450 30, 1600 60"/>
+    <path d="M300 100 C 600 30, 800 170, 1100 110 S 1450 50, 1600 80"/>
+    <path d="M280 930 C 600 860, 900 990, 1200 930 S 1500 880, 1600 900"/>
+    <path d="M280 950 C 600 880, 900 1010, 1200 950 S 1500 900, 1600 920"/>
+    <path d="M280 970 C 600 900, 900 1030, 1200 970 S 1500 920, 1600 940"/>
+  </g>
+  <g fill="#c4cad6" opacity=".38">
+    <g transform="translate(1530 960) rotate(-38) scale(.7)">
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z"/>
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z" transform="translate(60 -40) rotate(25)"/>
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z" transform="translate(-60 -40) rotate(-25)"/>
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z" transform="translate(110 -90) rotate(40)"/>
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z" transform="translate(-100 -95) rotate(-40)"/>
+    </g>
+  </g>
+</svg>

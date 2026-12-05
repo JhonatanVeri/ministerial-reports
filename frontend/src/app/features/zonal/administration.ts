@@ -2,12 +2,13 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { Account, Church, Zone } from '../../core/models';
+import { Account, Church, LoginImage, Zone } from '../../core/models';
+import { Icon } from '../../shared/icon';
 
 /** Admin: zones and zonal pastors. Zonal: churches and their pastors. */
 @Component({
   selector: 'app-administration',
-  imports: [FormsModule],
+  imports: [FormsModule, Icon],
   template: `
     <h1>Administración</h1>
     @if (message()) {
@@ -102,6 +103,47 @@ import { Account, Church, Zone } from '../../core/models';
         </div>
       </section>
     }
+    <section class="card">
+      <h2 class="title-icon"><app-icon name="image" /> Imágenes del inicio de sesión</h2>
+      <p class="hint">
+        Fondo y galería (hasta 4) que se ven en la pantalla de ingreso. Acepta JPG, PNG o WebP; se ajustan solas de
+        tamaño.
+      </p>
+      <h3>Fondo</h3>
+      @if (background(); as b) {
+        <div class="thumb wide">
+          <img [src]="b.url" alt="Fondo actual" />
+          <button type="button" class="secondary" (click)="removeImage(b.id)">Quitar</button>
+        </div>
+      }
+      <label class="file"
+        >{{ background() ? 'Reemplazar fondo' : 'Subir fondo' }}
+        <input
+          type="file"
+          name="bg"
+          accept="image/jpeg,image/png,image/webp"
+          (change)="pickImage($event, 'background')"
+      /></label>
+      <h3>Galería ({{ gallery().length }}/4)</h3>
+      <div class="thumbs">
+        @for (g of gallery(); track g.id) {
+          <div class="thumb">
+            <img [src]="g.url" alt="Imagen de la galería" />
+            <button type="button" class="secondary" (click)="removeImage(g.id)">Quitar</button>
+          </div>
+        }
+      </div>
+      @if (gallery().length < 4) {
+        <label class="file"
+          >Añadir a la galería
+          <input
+            type="file"
+            name="gallery"
+            accept="image/jpeg,image/png,image/webp"
+            (change)="pickImage($event, 'gallery')"
+        /></label>
+      }
+    </section>
   `,
 })
 export class Administration {
@@ -111,6 +153,9 @@ export class Administration {
   zones = signal<Zone[]>([]);
   churches = signal<Church[]>([]);
   accounts = signal<Account[]>([]);
+  images = signal<LoginImage[]>([]);
+  background = computed(() => this.images().find((i) => i.slot === 'background') ?? null);
+  gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
   message = signal('');
   isError = signal(false);
   zoneName = '';
@@ -123,6 +168,7 @@ export class Administration {
   }
 
   private load() {
+    this.api.loginImages().subscribe((i) => this.images.set(i));
     this.api.zones().subscribe((z) => {
       this.zones.set(z);
       this.zonal.zone_id ||= z[0]?.id ?? '';
@@ -141,6 +187,30 @@ export class Administration {
   private fail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
     this.isError.set(true);
     this.message.set(e.status === 409 && typeof e.error?.detail === 'string' ? e.error.detail : fallback);
+  }
+
+  pickImage(event: Event, slot: 'background' | 'gallery') {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.api.addLoginImage(slot, file).subscribe({
+      next: () => {
+        this.done('Imagen guardada.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo subir la imagen (JPG, PNG o WebP de hasta 5 MB).'),
+    });
+  }
+
+  removeImage(id: string) {
+    this.api.deleteLoginImage(id).subscribe({
+      next: () => {
+        this.done('Imagen eliminada.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo eliminar la imagen.'),
+    });
   }
 
   unlock(id: string) {

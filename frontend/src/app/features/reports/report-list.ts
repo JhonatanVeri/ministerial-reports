@@ -42,7 +42,7 @@ function previousMonth(): string {
             <td>{{ r.church_name }}</td>
             <td>{{ r.period.slice(0, 7) }}</td>
             <td>
-              {{ label(r.status) }}
+              <span class="pill" [attr.data-s]="r.status">{{ label(r.status) }}</span>
               @if (r.late_days > 0) {
                 <span class="late">({{ r.late_days }} días de retraso)</span>
               }
