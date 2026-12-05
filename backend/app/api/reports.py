@@ -1,7 +1,8 @@
 import uuid
 from datetime import date
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, require_roles
@@ -31,7 +32,7 @@ from app.schemas.report import (
     ReportUpdate,
     SummaryOut,
 )
-from app.services import access, consolidation
+from app.services import access, consolidation, exports
 from app.services import reports as service
 
 router = APIRouter(tags=["reports"])
@@ -251,3 +252,29 @@ def decide_access(
     request.decided_at = utcnow()
     db.commit()
     return request
+
+
+MEDIA = {
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "pdf": "application/pdf",
+}
+
+
+@router.get("/reports/{report_id}/export", dependencies=[FieldStaff])
+def export_report(
+    report_id: uuid.UUID, format: Literal["xlsx", "pdf"], db: DbSession, user: CurrentUser
+) -> Response:
+    """Download the report the user is allowed to see (live for pastors, last sent for zonals)."""
+    report, live = service.get_report(db, user, report_id)
+    out = _out(db, user, report, live)
+    document = out.document.model_dump(mode="json")
+    summary = out.summary.model_dump()
+    build = exports.build_xlsx if format == "xlsx" else exports.build_pdf
+    content = build(out.church_name, out.period, document, summary)
+    slug = "".join(c if c.isalnum() else "-" for c in out.church_name.lower()).strip("-")
+    filename = f"reporte-{slug}-{out.period:%Y-%m}.{format}"
+    return Response(
+        content,
+        media_type=MEDIA[format],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
