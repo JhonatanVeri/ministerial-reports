@@ -138,6 +138,8 @@ class Attachment(Base):
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
     archived_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     retain: Mapped[bool] = mapped_column(default=False)  # zonal can pin it against clean-up
+    drive_file_id: Mapped[str | None] = mapped_column(sa.String(128))
+    drive_url: Mapped[str | None] = mapped_column(sa.String(500))
 
 
 class ReportEvent(Base):

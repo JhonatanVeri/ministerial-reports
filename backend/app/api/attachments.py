@@ -116,6 +116,9 @@ def list_attachments(report_id: uuid.UUID, db: DbSession, user: CurrentUser):
 def download_attachment(attachment_id: uuid.UUID, db: DbSession, user: CurrentUser):
     attachment, _, _ = _attachment_for(db, user, attachment_id)
     if attachment.archived_at is not None:
+        if attachment.drive_url:
+            # Archived copies live in the zone's Google Drive; opening them needs Drive access.
+            return {"url": attachment.drive_url, "expires_in": 0, "archived": True}
         raise HTTPException(status.HTTP_410_GONE, "This receipt was archived")
     url = get_storage().download_url(
         attachment.storage_key, attachment.resource_type, attachment.file_format

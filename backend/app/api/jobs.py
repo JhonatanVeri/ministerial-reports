@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
-from app.services import attachments, reminders
+from app.services import archiver, attachments, reminders
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -29,3 +29,9 @@ def run_reminders(db: DbSession) -> dict[str, int]:
 def stale_attachments(db: DbSession, days: int = 180) -> dict[str, int]:
     """Report how many receipts are old enough to be archived (read only for now)."""
     return {"days": days, "count": len(attachments.stale_attachments(db, days))}
+
+
+@router.post("/attachments/archive", dependencies=[Depends(require_jobs_token)])
+def archive_receipts(db: DbSession) -> dict[str, int]:
+    """Copy old receipts to Google Drive and free the working storage."""
+    return archiver.archive_stale_receipts(db)

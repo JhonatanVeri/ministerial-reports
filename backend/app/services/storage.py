@@ -32,6 +32,8 @@ class StorageBackend(Protocol):
         self, key: str, resource_type: str, file_format: str, expires_seconds: int = 300
     ) -> str: ...
 
+    def read(self, key: str, resource_type: str, file_format: str) -> bytes: ...
+
 
 class MemoryStorage:
     def __init__(self) -> None:
@@ -45,6 +47,9 @@ class MemoryStorage:
 
     def delete(self, key: str, resource_type: str) -> None:
         self.files.pop(key, None)
+
+    def read(self, key: str, resource_type: str, file_format: str) -> bytes:
+        return self.files[key]
 
     def download_url(
         self, key: str, resource_type: str, file_format: str, expires_seconds: int = 300
@@ -101,6 +106,13 @@ class CloudinaryStorage:
             type="authenticated",
             expires_at=int(time.time()) + expires_seconds,
         )
+
+    def read(self, key: str, resource_type: str, file_format: str) -> bytes:
+        import httpx
+
+        response = httpx.get(self.download_url(key, resource_type, file_format), timeout=30)
+        response.raise_for_status()
+        return response.content
 
 
 _storage: StorageBackend | None = None
