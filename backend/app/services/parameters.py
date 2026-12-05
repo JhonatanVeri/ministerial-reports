@@ -20,6 +20,10 @@ def month_start(day: date) -> date:
     return day.replace(day=1)
 
 
+def previous_month(day: date) -> date:
+    return (month_start(day) - timedelta(days=1)).replace(day=1)
+
+
 def next_month(day: date) -> date:
     return (month_start(day) + timedelta(days=32)).replace(day=1)
 
