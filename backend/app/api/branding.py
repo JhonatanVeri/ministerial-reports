@@ -1,0 +1,131 @@
+"""Sign-in page pictures: public to view, managed by the administrator and zonal pastors."""
+
+import io
+import uuid
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
+from pydantic import BaseModel
+from sqlalchemy import func, select
+
+from app.api.deps import CurrentUser, DbSession, require_roles
+from app.core.config import get_settings
+from app.models import LoginImage, Role
+from app.models.branding import BACKGROUND, GALLERY
+from app.services.storage import get_storage
+
+router = APIRouter(tags=["branding"])
+Managers = Depends(require_roles(Role.ADMIN, Role.ZONAL))
+MAX_GALLERY = 4
+ALLOWED = {"JPEG", "PNG", "WEBP"}
+LIMITS = {BACKGROUND: 2000, GALLERY: 900}  # longest side in pixels after resizing
+
+
+class LoginImageOut(BaseModel):
+    id: uuid.UUID
+    slot: str
+    position: int
+    url: str
+
+
+def _out(image: LoginImage) -> LoginImageOut:
+    return LoginImageOut(
+        id=image.id,
+        slot=image.slot,
+        position=image.position,
+        url=f"/api/public/login-images/{image.id}/file",
+    )
+
+
+def _prepare(data: bytes, slot: str) -> bytes:
+    """Check it is a real picture and re-encode it smaller (fast pages, no metadata)."""
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        image = Image.open(io.BytesIO(data))
+        if image.format not in ALLOWED:
+            raise HTTPException(415, "Only JPEG, PNG or WebP pictures are accepted")
+        image.load()
+    except (UnidentifiedImageError, OSError) as exc:
+        raise HTTPException(415, "That file is not a valid picture") from exc
+    image = image.convert("RGB")
+    image.thumbnail((LIMITS[slot], LIMITS[slot]))
+    out = io.BytesIO()
+    image.save(out, format="JPEG", quality=82, optimize=True)
+    return out.getvalue()
+
+
+@router.get("/public/login-images", response_model=list[LoginImageOut])
+def list_login_images(db: DbSession, response: Response) -> list[LoginImageOut]:
+    response.headers["Cache-Control"] = "no-cache"  # the list changes; the files are immutable
+    rows = db.scalars(select(LoginImage).order_by(LoginImage.slot, LoginImage.position)).all()
+    return [_out(row) for row in rows]
+
+
+@router.get("/public/login-images/{image_id}/file")
+def login_image_file(image_id: uuid.UUID, db: DbSession) -> Response:
+    image = db.get(LoginImage, image_id)
+    if image is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
+    data = get_storage().read(image.storage_key, image.resource_type, image.file_format)
+    # The id changes whenever the picture is replaced, so it can be cached for a long time.
+    return Response(
+        data, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400, immutable"}
+    )
+
+
+@router.post(
+    "/login-images", response_model=LoginImageOut, status_code=201, dependencies=[Managers]
+)
+async def add_login_image(
+    db: DbSession,
+    user: CurrentUser,
+    file: Annotated[UploadFile, File()],
+    slot: Annotated[str, Form()],
+) -> LoginImageOut:
+    if slot not in (BACKGROUND, GALLERY):
+        raise HTTPException(400, "slot must be 'background' or 'gallery'")
+    settings = get_settings()
+    raw = await file.read(settings.max_upload_bytes + 1)
+    if len(raw) > settings.max_upload_bytes:
+        raise HTTPException(413, f"The picture is larger than {settings.max_upload_mb} MB")
+    existing = db.scalars(select(LoginImage).where(LoginImage.slot == slot)).all()
+    if slot == GALLERY and len(existing) >= MAX_GALLERY:
+        raise HTTPException(
+            409, f"The gallery holds at most {MAX_GALLERY} pictures; remove one first"
+        )
+    data = _prepare(raw, slot)
+    stored = get_storage().upload(data, "ministerial-reports/login", "jpg")
+    position = (
+        db.scalar(
+            select(func.coalesce(func.max(LoginImage.position), -1)).where(LoginImage.slot == slot)
+        )
+        + 1
+    )
+    image = LoginImage(
+        slot=slot,
+        position=position,
+        storage_key=stored.key,
+        resource_type=stored.resource_type,
+        file_format=stored.file_format,
+        size_bytes=stored.size,
+        created_by=user.id,
+    )
+    db.add(image)
+    if slot == BACKGROUND:  # a single background: the new one replaces the old
+        for old in existing:
+            get_storage().delete(old.storage_key, old.resource_type)
+            db.delete(old)
+    db.commit()
+    return _out(image)
+
+
+@router.delete("/login-images/{image_id}", status_code=204, dependencies=[Managers])
+def delete_login_image(image_id: uuid.UUID, db: DbSession) -> Response:
+    image = db.get(LoginImage, image_id)
+    if image is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
+    get_storage().delete(image.storage_key, image.resource_type)
+    db.delete(image)
+    db.commit()
+    return Response(status_code=204)

@@ -1,3 +1,4 @@
+from app.models.branding import LoginImage  # noqa: F401
 from app.models.org import (  # noqa: F401
     AssignmentKind,
     Church,
