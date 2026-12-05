@@ -1,1 +1,23 @@
-/* You can add global styles to this file, and also import other style files */
+:root { --c: #1f4e79; --bg: #f5f7fa; --err: #b00020; --ok: #1b6e3c; }
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: #1c1c1c; padding-bottom: 3rem; }
+app-root > :not(header):not(router-outlet) { display: block; max-width: 960px; margin: 1rem auto; padding: 0 1rem; }
+header { display: flex; justify-content: space-between; align-items: center; background: var(--c); color: #fff; padding: .6rem 1rem; flex-wrap: wrap; gap: .5rem;
+  nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; a { color: #fff; } } }
+.card { background: #fff; border-radius: 8px; padding: 1rem; margin: 1rem 0; box-shadow: 0 1px 3px #0002; }
+.narrow { max-width: 420px; margin: 3rem auto; }
+label { display: block; margin: .6rem 0; font-size: .9rem; }
+input, select { width: 100%; padding: .5rem; font: inherit; border: 1px solid #bbb; border-radius: 4px; }
+button { padding: .55rem 1rem; font: inherit; border: 0; border-radius: 4px; background: var(--c); color: #fff; cursor: pointer; margin: .2rem .2rem .2rem 0; }
+button.secondary { background: #e3e8ee; color: #1c1c1c; }
+button:disabled { opacity: .6; cursor: wait; }
+fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: .4rem; margin-bottom: .4rem; }
+table { width: 100%; border-collapse: collapse; background: #fff; th, td { padding: .5rem; border-bottom: 1px solid #e0e0e0; text-align: left; } }
+tr.missing td { color: #777; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: .3rem 1rem; dd { margin: 0; text-align: right; } dt { margin: 0; } }
+.error { color: var(--err); } .ok { color: var(--ok); } .late { color: var(--err); } .hint { color: #555; font-size: .85rem; }
+.obs { background: #fff4d6; padding: .6rem; border-radius: 4px; }
+.actions { position: sticky; bottom: 0; background: var(--bg); padding: .6rem 0; display: flex; flex-wrap: wrap; gap: .3rem; align-items: center; }
+@media (max-width: 600px) { .row { grid-template-columns: 1fr 1fr; } }

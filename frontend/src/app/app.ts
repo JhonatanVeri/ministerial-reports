@@ -1,12 +1,25 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, inject } from '@angular/core';
+import { RouterLink, RouterOutlet } from '@angular/router';
+import { AuthService } from './core/auth.service';
 
 @Component({
-  imports: [RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.scss',
-  templateUrl: './app.html',
+  imports: [RouterOutlet, RouterLink],
+  template: `
+    @if (auth.user(); as u) {
+      <header>
+        <strong>Informes ministeriales</strong>
+        <nav>
+          <a routerLink="/">Reportes</a>
+          @if (u.role === 'zonal') { <a routerLink="/zone">Mi zona</a> }
+          <span>{{ u.full_name }}</span>
+          <button class="secondary" (click)="auth.logout()">Salir</button>
+        </nav>
+      </header>
+    }
+    <router-outlet />
+  `,
 })
 export class App {
-  protected readonly title = signal('frontend');
+  auth = inject(AuthService);
 }
