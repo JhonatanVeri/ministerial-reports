@@ -69,6 +69,11 @@ class User(Base):
     totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     # SHA-256 hashes of the unused one-time recovery codes for two-factor
     recovery_code_hashes: Mapped[list[str] | None] = mapped_column(sa.JSON)
+    # E-mailed one-time login code (HMAC hash, expiry, wrong attempts so far)
+    login_code_hash: Mapped[str | None] = mapped_column(sa.String(64))
+    login_code_expires_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    login_code_attempts: Mapped[int] = mapped_column(default=0, server_default="0")
+    login_code_sent_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
 
