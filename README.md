@@ -12,8 +12,8 @@ are in English.
 | Area | State |
 | --- | --- |
 | Backend API (FastAPI) | Implemented: auth, organization, parameters, reports, attachments, exports, jobs |
-| CI/CD (GitHub Actions) | Backend CI, backend CD to Vercel + Neon, scheduled reminders |
-| Frontend (Angular PWA) | Not started — see [roadmap](docs/roadmap.md) |
+| CI/CD (GitHub Actions) | Backend and frontend CI, CD to Vercel (+ Neon migrations), scheduled reminders |
+| Frontend (Angular PWA) | Login/activation/reset, report form, zonal overview, exports; offline drafts pending |
 | Google Drive archive, 2FA | Not started — see [roadmap](docs/roadmap.md) |
 
 ## Stack
@@ -32,6 +32,15 @@ alembic upgrade head
 uvicorn app.main:app --reload # http://localhost:8000/docs
 pytest                        # tests use in-memory SQLite
 ruff check . && ruff format --check .
+```
+
+## Quick start (frontend)
+
+```bash
+cd frontend
+npm ci
+npm start        # http://localhost:4200, proxies /api to localhost:8000
+npx ng test --watch=false
 ```
 
 ## Documentation

@@ -20,10 +20,18 @@ databases), `FRONTEND_URL`, `CORS_ORIGINS`, `JOBS_TOKEN`, `EMAIL_BACKEND`, `STOR
 Environment `production` with secrets: `DATABASE_URL_DIRECT`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
 `VERCEL_BACKEND_PROJECT_ID`, `API_URL`, `JOBS_TOKEN`.
 
+## Frontend
+
+A second Vercel project with root `frontend/`. The app calls `/api`, so add a rewrite from
+`/api/:path*` to the API deployment URL (in the Vercel project settings) or, alternatively,
+serve both from one domain. Add the secret `VERCEL_FRONTEND_PROJECT_ID` and set the API
+`FRONTEND_URL`/`CORS_ORIGINS` to the frontend domain.
+
 ## Pipelines
 
 - `backend-ci.yml`: ruff check/format, migrations up/down/up and tests against PostgreSQL.
 - `backend-cd.yml`: on `main`, runs `alembic upgrade head` on Neon, then deploys to Vercel.
+- `frontend-ci.yml` / `frontend-cd.yml`: tests and build; deploy to Vercel on `main`.
 - `scheduled-jobs.yml`: daily reminders at 08:00 Bogotá.
 
 Recommended: protect `main` and `develop`, require the CI check, and merge through pull requests.
