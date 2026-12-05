@@ -19,7 +19,9 @@ export class ApiService {
   }
   submit(id: string) { return this.http.post<Report>(this.url(`/reports/${id}/submit`), {}); }
   receive(id: string) { return this.http.post<Report>(this.url(`/reports/${id}/receive`), {}); }
-  returnReport(id: string, text: string) { return this.http.post<Observation>(this.url(`/reports/${id}/return`), { text }); }
+  returnReport(id: string, text: string, attachment_id: string | null = null) {
+    return this.http.post<Observation>(this.url(`/reports/${id}/return`), { text, attachment_id });
+  }
   observations(id: string) { return this.http.get<Observation[]>(this.url(`/reports/${id}/observations`)); }
   overview(zoneId: string, period: string) {
     return this.http.get<ReportListItem[]>(this.url(`/zones/${zoneId}/overview`), { params: { period } });

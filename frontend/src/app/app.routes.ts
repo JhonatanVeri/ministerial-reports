@@ -1,7 +1,8 @@
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 import { AuthService } from './core/auth.service';
-import { hasRole, loggedIn } from './core/guards';
+import { authenticated, hasRole, loggedIn } from './core/guards';
+import { Privacy } from './features/auth/privacy';
 import { Login } from './features/auth/login';
 import { Security } from './features/auth/security';
 import { SetPassword } from './features/auth/set-password';
@@ -15,6 +16,7 @@ import { Parameters } from './features/zonal/parameters';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
+  { path: 'privacy', canActivate: [authenticated], component: Privacy },
   { path: 'activate', component: SetPassword },
   { path: 'reset-password', component: SetPassword },
   {

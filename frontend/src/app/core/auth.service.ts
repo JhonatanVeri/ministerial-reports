@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { TokenOut, User } from './models';
 
@@ -38,6 +39,15 @@ export class AuthService {
   forgot(email: string) { return this.http.post(`${environment.apiUrl}/auth/forgot-password`, { email }); }
   reset(token: string, new_password: string) {
     return this.http.post(`${environment.apiUrl}/auth/reset-password`, { token, new_password });
+  }
+
+  acceptDataNotice() {
+    return this.http.post<User>(`${environment.apiUrl}/auth/accept-data-notice`, {}).pipe(
+      tap((user) => {
+        const current = this.state();
+        if (current) this.store({ access_token: current.token, user });
+      }),
+    );
   }
 
   /** Clears the local session; called on logout and when the server answers 401. */

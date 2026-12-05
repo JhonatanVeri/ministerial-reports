@@ -9,6 +9,7 @@ export interface User {
   role: Role;
   is_active: boolean;
   totp_enabled?: boolean;
+  data_notice_accepted_at?: string | null;
 }
 export interface TokenOut { access_token: string; user: User }
 export interface Church { id: string; name: string; zone_id: string }
@@ -48,7 +49,7 @@ export interface ReportListItem {
   status: ReportStatus | 'missing'; due_date: string | null; late_days: number;
   submitted_at: string | null; pending_update: boolean;
 }
-export interface Observation { id: string; text: string; resolved: boolean; created_at: string }
+export interface Observation { id: string; text: string; resolved: boolean; created_at: string; attachment_id: string | null }
 
 export const STATUS_LABEL: Record<string, string> = {
   draft: 'Borrador', submitted: 'Enviado', received: 'Recibido',
