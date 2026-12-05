@@ -15,6 +15,7 @@ class UserOut(BaseModel):
     phone: str
     role: Role
     is_active: bool
+    totp_enabled: bool = False
 
 
 class LoginIn(BaseModel):
