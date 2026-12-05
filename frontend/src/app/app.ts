@@ -10,7 +10,8 @@ import { AuthService } from './core/auth.service';
       <header>
         <strong>Informes ministeriales</strong>
         <nav>
-          <a routerLink="/">Reportes</a>
+          @if (u.role !== 'admin') { <a routerLink="/">Reportes</a> }
+          @if (u.role !== 'pastor') { <a routerLink="/admin">Administración</a> }
           @if (u.role !== 'admin') { <a routerLink="/directory">Directorio</a> <a routerLink="/access">Accesos</a> }
           @if (u.role === 'zonal') { <a routerLink="/zone">Mi zona</a> <a routerLink="/zone/parameters">Parámetros</a> }
           <span>{{ u.full_name }}</span>

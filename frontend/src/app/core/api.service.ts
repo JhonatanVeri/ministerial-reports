@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { AccessRequest, Attachment, ReportEvent, Church, Consolidated, DirectoryEntry, Parameter, Rubro, Observation, Report, ReportDocument, ReportListItem } from './models';
+import { User, Zone, AccessRequest, Attachment, ReportEvent, Church, Consolidated, DirectoryEntry, Parameter, Rubro, Observation, Report, ReportDocument, ReportListItem } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -64,4 +64,10 @@ export class ApiService {
   accessRequests() { return this.http.get<AccessRequest[]>(this.url('/access-requests')); }
   requestAccess(church_id: string, period: string) { return this.http.post<AccessRequest>(this.url('/access-requests'), { church_id, period }); }
   decideAccess(id: string, approve: boolean) { return this.http.post<AccessRequest>(this.url(`/access-requests/${id}/decision`), { approve }); }
+
+  zones() { return this.http.get<Zone[]>(this.url('/zones')); }
+  createZone(name: string) { return this.http.post<Zone>(this.url('/zones'), { name }); }
+  createChurch(zone_id: string, name: string, place: string) { return this.http.post<Church>(this.url('/churches'), { zone_id, name, place }); }
+  inviteUser(body: Record<string, unknown>) { return this.http.post<User>(this.url('/users'), body); }
+  resendInvitation(id: string) { return this.http.post(this.url(`/users/${id}/resend-invitation`), {}); }
 }

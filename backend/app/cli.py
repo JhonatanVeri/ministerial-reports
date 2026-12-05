@@ -1,0 +1,42 @@
+"""Maintenance commands.  Usage: python -m app.cli create-admin --email … --name …"""
+
+import argparse
+import sys
+
+from sqlalchemy import select
+
+from app.core.config import get_settings
+from app.core.security import create_invitation_token
+from app.db import SessionLocal
+from app.models import Role, User
+
+
+def create_admin(email: str, name: str) -> str:
+    """Create the administrator (or reuse a pending one) and return its activation link."""
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == email.lower()))
+        if user is not None and user.password_hash is not None:
+            raise SystemExit("That user already has a password; use the reset flow instead.")
+        if user is None:
+            user = User(email=email.lower(), full_name=name, role=Role.ADMIN)
+            db.add(user)
+            db.commit()
+        elif user.role != Role.ADMIN:
+            raise SystemExit("That e-mail belongs to a non-admin user.")
+        token = create_invitation_token(user.id)
+    return f"{get_settings().frontend_url}/activate?token={token}"
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="app.cli")
+    sub = parser.add_subparsers(dest="command", required=True)
+    admin = sub.add_parser("create-admin", help="create the first administrator")
+    admin.add_argument("--email", required=True)
+    admin.add_argument("--name", required=True)
+    args = parser.parse_args(argv)
+    if args.command == "create-admin":
+        print(create_admin(args.email, args.name))
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
