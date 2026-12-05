@@ -8,6 +8,7 @@ export interface User {
   phone: string;
   role: Role;
   is_active: boolean;
+  totp_enabled?: boolean;
 }
 export interface TokenOut { access_token: string; user: User }
 export interface Church { id: string; name: string; zone_id: string }

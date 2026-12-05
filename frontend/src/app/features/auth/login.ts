@@ -12,6 +12,11 @@ import { AuthService } from '../../core/auth.service';
       <form (ngSubmit)="submit()">
         <label>Correo <input type="email" name="email" [(ngModel)]="email" required autocomplete="username" /></label>
         <label>Contraseña <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" /></label>
+        @if (needsCode()) {
+          <label>Código de verificación (aplicación autenticadora)
+            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [(ngModel)]="code" />
+          </label>
+        }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
         <button type="submit" [disabled]="busy()">Ingresar</button>
       </form>
@@ -25,15 +30,24 @@ export class Login {
   password = '';
   busy = signal(false);
   error = signal('');
+  needsCode = signal(false);
+  code = '';
 
   submit() {
     this.busy.set(true);
     this.error.set('');
-    this.auth.login(this.email, this.password).subscribe({
+    this.auth.login(this.email, this.password, this.code).subscribe({
       next: (out) => { this.auth.accept(out); this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/'); },
       error: (e) => {
         this.busy.set(false);
-        this.error.set(e.status === 401 ? 'Correo o contraseña incorrectos.' : 'No se pudo iniciar sesión. Intenta de nuevo.');
+        if (e.status === 401 && e.error?.detail === 'two_factor_required') {
+          this.needsCode.set(true);
+          this.error.set('Ingresa el código de tu aplicación autenticadora.');
+        } else if (e.status === 429) {
+          this.error.set('Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.');
+        } else {
+          this.error.set(e.status === 401 ? 'Correo, contraseña o código incorrectos.' : 'No se pudo iniciar sesión. Intenta de nuevo.');
+        }
       },
     });
   }
