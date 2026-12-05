@@ -1,19 +1,25 @@
 import uuid
+from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.config import get_settings
 from app.core.security import (
     TokenError,
     create_access_token,
     decode_invitation_token,
     decode_reset_token,
     hash_password,
+    new_totp_secret,
     password_fingerprint,
+    totp_uri,
     verify_password,
+    verify_totp,
 )
-from app.models import User
+from app.models import Role, User
+from app.models.common import utcnow
 from app.schemas.auth import (
     AcceptInvitationIn,
     ChangePasswordIn,
@@ -21,6 +27,9 @@ from app.schemas.auth import (
     LoginIn,
     ResetPasswordIn,
     TokenOut,
+    TotpCodeIn,
+    TotpDisableIn,
+    TotpSetupOut,
     UserOut,
 )
 from app.services.invitations import send_password_reset
@@ -37,16 +46,75 @@ def _open_session(user: User, db) -> TokenOut:
     )
 
 
+def _aware(moment):
+    """SQLite returns naive datetimes; treat them as UTC."""
+    from datetime import UTC
+
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
 @router.post("/login", response_model=TokenOut)
 def login(payload: LoginIn, db: DbSession) -> TokenOut:
+    settings = get_settings()
+    invalid = HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
-    if (
-        user is None
-        or not user.is_active
-        or not verify_password(payload.password, user.password_hash)
-    ):
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
+    if user is None or not user.is_active:
+        # Same answer for unknown accounts, so e-mails cannot be probed through the message.
+        raise invalid
+    if user.locked_until is not None and _aware(user.locked_until) > utcnow():
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many failed attempts. Try again in a few minutes.",
+        )
+    valid = verify_password(payload.password, user.password_hash)
+    if valid and user.totp_enabled:
+        if not payload.code:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "two_factor_required")
+        valid = verify_totp(user.totp_secret or "", payload.code)
+    if not valid:
+        user.failed_logins += 1
+        if user.failed_logins >= settings.max_failed_logins:
+            user.locked_until = utcnow() + timedelta(minutes=settings.lockout_minutes)
+            user.failed_logins = 0
+        db.commit()
+        raise invalid
+    user.failed_logins = 0
+    user.locked_until = None
     return _open_session(user, db)
+
+
+@router.post("/2fa/setup", response_model=TotpSetupOut)
+def totp_setup(user: CurrentUser, db: DbSession) -> TotpSetupOut:
+    """Start (or restart) enrolment. Two-factor stays off until a valid code is confirmed."""
+    if user.role not in (Role.ZONAL, Role.ADMIN):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Two-factor is for zonal pastors and admins")
+    if user.totp_enabled:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already enabled")
+    user.totp_secret = new_totp_secret()
+    db.commit()
+    return TotpSetupOut(secret=user.totp_secret, uri=totp_uri(user.totp_secret, user.email))
+
+
+@router.post("/2fa/enable", status_code=status.HTTP_204_NO_CONTENT)
+def totp_enable(payload: TotpCodeIn, user: CurrentUser, db: DbSession) -> None:
+    if not user.totp_secret or not verify_totp(user.totp_secret, payload.code):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid code")
+    user.totp_enabled = True
+    db.commit()
+
+
+@router.post("/2fa/disable", status_code=status.HTTP_204_NO_CONTENT)
+def totp_disable(payload: TotpDisableIn, user: CurrentUser, db: DbSession) -> None:
+    ok = (
+        user.totp_enabled
+        and verify_password(payload.password, user.password_hash)
+        and verify_totp(user.totp_secret or "", payload.code)
+    )
+    if not ok:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid password or code")
+    user.totp_enabled = False
+    user.totp_secret = None
+    db.commit()
 
 
 @router.get("/me", response_model=UserOut)

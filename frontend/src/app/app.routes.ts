@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { hasRole, loggedIn } from './core/guards';
 import { Login } from './features/auth/login';
+import { Security } from './features/auth/security';
 import { SetPassword } from './features/auth/set-password';
 import { ReportForm } from './features/reports/report-form';
 import { ReportList } from './features/reports/report-list';
@@ -20,6 +21,7 @@ export const routes: Routes = [
   { path: 'directory', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Directory },
   { path: 'access', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: AccessRequests },
   { path: 'admin', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Administration },
+  { path: 'security', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Security },
   { path: 'reports/:id', canActivate: [loggedIn], component: ReportForm },
   { path: '**', redirectTo: '' },
 ];

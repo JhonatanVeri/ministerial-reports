@@ -15,11 +15,13 @@ class UserOut(BaseModel):
     phone: str
     role: Role
     is_active: bool
+    totp_enabled: bool = False
 
 
 class LoginIn(BaseModel):
     email: EmailStr
     password: str
+    code: str | None = None  # TOTP code, only for accounts with two-factor enabled
 
 
 class TokenOut(BaseModel):
@@ -52,3 +54,17 @@ class ResetPasswordIn(_NewPassword):
 
 class ChangePasswordIn(_NewPassword):
     current_password: str
+
+
+class TotpSetupOut(BaseModel):
+    secret: str
+    uri: str
+
+
+class TotpCodeIn(BaseModel):
+    code: str
+
+
+class TotpDisableIn(BaseModel):
+    password: str
+    code: str

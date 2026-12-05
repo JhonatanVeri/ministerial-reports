@@ -25,9 +25,12 @@ export class AuthService {
     localStorage.setItem(KEY, JSON.stringify(value));
   }
 
-  login(email: string, password: string) {
-    return this.http.post<TokenOut>(`${environment.apiUrl}/auth/login`, { email, password });
+  login(email: string, password: string, code?: string) {
+    return this.http.post<TokenOut>(`${environment.apiUrl}/auth/login`, { email, password, code: code || null });
   }
+  twoFactorSetup() { return this.http.post<{ secret: string; uri: string }>(`${environment.apiUrl}/auth/2fa/setup`, {}); }
+  twoFactorEnable(code: string) { return this.http.post<void>(`${environment.apiUrl}/auth/2fa/enable`, { code }); }
+  twoFactorDisable(password: string, code: string) { return this.http.post<void>(`${environment.apiUrl}/auth/2fa/disable`, { password, code }); }
   accept(out: TokenOut) { this.store(out); }
   acceptInvitation(token: string, new_password: string) {
     return this.http.post<TokenOut>(`${environment.apiUrl}/auth/invitation/accept`, { token, new_password });
