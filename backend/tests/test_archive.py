@@ -1,0 +1,92 @@
+# ruff: noqa: F811, F401  (pytest fixtures imported from test_attachments)
+import httpx
+
+from app.models import Attachment
+from app.services import archiver
+from app.services.drive import DriveFile, GoogleDriveArchive, set_archive
+from tests.test_attachments import report_ctx, storage, upload  # noqa: F401 - fixtures
+
+
+class FakeArchive:
+    def __init__(self, fail=False):
+        self.calls, self.fail = [], fail
+
+    def upload(self, path, name, content_type, data):
+        if self.fail:
+            raise RuntimeError("drive down")
+        self.calls.append((path, name, data))
+        return DriveFile("drive-1", "https://drive.example/file/drive-1")
+
+
+def _receipt(client, db_session, report_ctx, storage):
+    upload(client, report_ctx)
+    return db_session.query(Attachment).one(), storage, report_ctx["pastor"]
+
+
+def test_old_receipts_are_copied_to_drive_and_removed_from_storage(
+    client, db_session, monkeypatch, report_ctx, storage
+):
+    attachment, _, headers = _receipt(client, db_session, report_ctx, storage)
+    monkeypatch.setattr(archiver.get_settings(), "archive_after_days", -1)
+    fake = FakeArchive()
+    set_archive(fake)
+    result = archiver.archive_stale_receipts(db_session)
+    set_archive(None)
+    assert result == {"archived": 1, "failed": 0, "skipped": 0}
+    assert fake.calls[0][0][0] == "Iglesia Central"
+    db_session.refresh(attachment)
+    assert attachment.archived_at and attachment.drive_file_id == "drive-1"
+    assert attachment.storage_key not in storage.files
+    link = client.get(f"/api/attachments/{attachment.id}/download", headers=headers).json()
+    assert link["archived"] is True and link["url"].startswith("https://drive.example")
+
+
+def test_failed_upload_keeps_the_receipt_where_it_is(
+    client, db_session, monkeypatch, report_ctx, storage
+):
+    attachment, _, _ = _receipt(client, db_session, report_ctx, storage)
+    monkeypatch.setattr(archiver.get_settings(), "archive_after_days", -1)
+    set_archive(FakeArchive(fail=True))
+    result = archiver.archive_stale_receipts(db_session)
+    set_archive(None)
+    assert result["failed"] == 1 and result["archived"] == 0
+    db_session.refresh(attachment)
+    assert attachment.archived_at is None and attachment.storage_key in storage.files
+
+
+def test_pinned_receipts_are_not_archived(client, db_session, monkeypatch, report_ctx, storage):
+    attachment, _, _ = _receipt(client, db_session, report_ctx, storage)
+    attachment.retain = True
+    db_session.commit()
+    monkeypatch.setattr(archiver.get_settings(), "archive_after_days", -1)
+    set_archive(FakeArchive())
+    assert archiver.archive_stale_receipts(db_session)["archived"] == 0
+    set_archive(None)
+
+
+def test_without_drive_configured_the_job_is_a_noop(db_session):
+    set_archive(None)
+    assert archiver.archive_stale_receipts(db_session)["skipped"] == 1
+
+
+def test_google_client_creates_folders_and_uploads(monkeypatch):
+    settings = __import__("app.core.config", fromlist=["get_settings"]).get_settings()
+    monkeypatch.setattr(settings, "google_drive_folder_id", "root")
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append((request.method, request.url.path))
+        if request.url.host == "oauth2.googleapis.com":
+            return httpx.Response(200, json={"access_token": "tok"})
+        if request.url.path == "/drive/v3/files" and request.method == "GET":
+            return httpx.Response(200, json={"files": []})
+        if request.url.path == "/drive/v3/files":
+            return httpx.Response(200, json={"id": "folder-id"})
+        assert request.headers["authorization"] == "Bearer tok"
+        assert b"receipt-bytes" in request.content
+        return httpx.Response(200, json={"id": "f1", "webViewLink": "https://drive/f1"})
+
+    client = GoogleDriveArchive(httpx.Client(transport=httpx.MockTransport(handler)))
+    result = client.upload(["Church", "2026-10"], "r.png", "image/png", b"receipt-bytes")
+    assert result == DriveFile("f1", "https://drive/f1")
+    assert seen.count(("POST", "/drive/v3/files")) == 2  # two folders created
