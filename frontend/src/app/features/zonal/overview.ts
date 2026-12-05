@@ -11,6 +11,8 @@ import { environment } from '../../../environments/environment';
   imports: [FormsModule, RouterLink],
   template: `
     <h1>Zona: {{ zone()?.name }}</h1>
+    <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
+    @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
     <label>Mes <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)" /></label>
     <table>
       <thead><tr><th>Iglesia</th><th>Pastor</th><th>Estado</th><th>Retraso</th><th></th></tr></thead>
@@ -21,7 +23,18 @@ import { environment } from '../../../environments/environment';
             <td>{{ r.pastor_name }}</td>
             <td>{{ label(r.status) }} @if (r.pending_update) { <em>(actualización pendiente)</em> }</td>
             <td>{{ r.late_days > 0 ? r.late_days + ' días' : '' }}</td>
-            <td>@if (r.id) { <a [routerLink]="['/reports', r.id]">Abrir</a> }</td>
+            <td>
+              @if (r.id && r.status === 'submitted') {
+                <button type="button" (click)="receive(r)">Marcar como recibido</button>
+                <button type="button" class="secondary" (click)="startReturn(r)">Devolver</button>
+                @if (returning() === r.id) {
+                  <input name="obs" placeholder="Observaciones para el pastor" [(ngModel)]="observation" />
+                  <button type="button" (click)="sendReturn(r)">Enviar observaciones</button>
+                }
+              } @else if (r.id && r.status !== 'returned') {
+                <a [routerLink]="['/reports', r.id]">Abrir</a>
+              }
+            </td>
           </tr>
         }
       </tbody>
@@ -53,6 +66,10 @@ export class Overview {
   month = signal(this.defaultMonth());
   consolidated = signal<Consolidated | null>(null);
   m = money;
+  message = signal('');
+  isError = signal(false);
+  returning = signal<string | null>(null);
+  observation = '';
   label = (s: string) => STATUS_LABEL[s] ?? s;
 
   constructor() {
@@ -64,6 +81,21 @@ export class Overview {
   private defaultMonth() {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString().slice(0, 7);
+  }
+  private say(text: string, error = false) { this.message.set(text); this.isError.set(error); }
+  receive(r: ReportListItem) {
+    this.api.receive(r.id!).subscribe({
+      next: () => { this.say(`Reporte de ${r.church_name} recibido.`); this.refresh(); },
+      error: () => this.say('No se pudo marcar como recibido.', true),
+    });
+  }
+  startReturn(r: ReportListItem) { this.returning.set(this.returning() === r.id ? null : r.id); this.observation = ''; }
+  sendReturn(r: ReportListItem) {
+    if (this.observation.trim().length < 3) { this.say('Escribe la observación (mínimo 3 caracteres).', true); return; }
+    this.api.returnReport(r.id!, this.observation).subscribe({
+      next: () => { this.say(`Devuelto a ${r.church_name} con observaciones.`); this.returning.set(null); this.refresh(); },
+      error: () => this.say('No se pudo devolver el reporte.', true),
+    });
   }
   change(value: string) { this.month.set(value); this.refresh(); }
   private refresh() {

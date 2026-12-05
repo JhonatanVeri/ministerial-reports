@@ -370,3 +370,18 @@ def test_new_pastor_copying_previous_report_gets_names_without_amounts(client, d
     assert [e["name"] for e in copied["document"]["expenses"]] == ["Electricity", "Social security"]
     assert all(e["amount"] == 0 for e in copied["document"]["expenses"])
     assert copied["document"]["donors"] == []
+
+
+def test_new_pastor_cannot_create_a_report_for_a_month_before_arrival(client, db_session):
+    zone = make_zone(db_session)
+    church = make_church(db_session, zone)
+    pastor = make_user(db_session, "late@example.org")
+    assign_pastor(db_session, pastor, church, start=date(2026, 12, 1))
+    headers = login(client, "late@example.org")
+    response = client.post(
+        "/api/reports",
+        json={"church_id": str(church.id), "period": "2026-11-01"},
+        headers=headers,
+    )
+    assert response.status_code == 403
+    assert "before your arrival" in response.json()["detail"]

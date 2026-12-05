@@ -35,7 +35,7 @@ export class SetPassword {
       this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'El enlace no es válido o la contraseña es muy débil.');
     if (this.invitation) {
       this.auth.acceptInvitation(this.token, this.password).subscribe({
-        next: (out) => { this.auth.accept(out); this.router.navigateByUrl('/'); },
+        next: (out) => { this.auth.accept(out); this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/'); },
         error: fail,
       });
     } else {

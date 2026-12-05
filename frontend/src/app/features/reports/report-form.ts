@@ -35,8 +35,8 @@ const MOVEMENTS: [string, string][] = [
       }
       @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
 
-      @if (unsynced()) { <p class="obs" role="status">Tienes cambios guardados en este dispositivo que aún no están en el servidor.</p> }
-      <fieldset [disabled]="!r.editable" (input)="stash()" (change)="stash()">
+      @if (unsynced()) { <p class="obs" role="note">Tienes cambios guardados en este dispositivo que aún no están en el servidor.</p> }
+      <fieldset [disabled]="!r.editable" (input)="stash($event)" (change)="stash($event)">
         <section class="card">
           <h2>Datos generales</h2>
           <label>Pastor <input name="pastor" [(ngModel)]="r.document.pastor_name" /></label>
@@ -101,6 +101,7 @@ const MOVEMENTS: [string, string][] = [
         <dl>
           <dt>Diezmos</dt><dd>{{ m(r.summary.tithes) }}</dd>
           <dt>Ofrendas</dt><dd>{{ m(r.summary.offerings) }}</dd>
+          <dt>Total entradas</dt><dd>{{ m(r.summary.total_entries) }}</dd>
           <dt>Total gastos</dt><dd>{{ m(r.summary.total_expenses) }}</dd>
           <dt>Balance en caja</dt><dd>{{ m(r.summary.cash_balance) }}</dd>
           @for (l of r.summary.to_send; track l.name) { <dt>{{ l.name }}</dt><dd>{{ m(l.amount) }}</dd> }
@@ -140,7 +141,8 @@ const MOVEMENTS: [string, string][] = [
 export class ReportForm {
   private api = inject(ApiService);
   private id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
-  isZonal = computed(() => inject(AuthService).user()?.role === 'zonal');
+  private auth = inject(AuthService);
+  isZonal = computed(() => this.auth.user()?.role === 'zonal');
   movements = MOVEMENTS;
   report = signal<Report | null>(null);
   observations = signal<Observation[]>([]);
@@ -183,7 +185,9 @@ export class ReportForm {
   private markSaved(r: Report) {
     this.saved.set(new Set([...r.document.services, ...r.document.expenses].map((x) => x.id)));
   }
-  stash() {
+  stash(event?: Event) {
+    // picking a receipt file is not an edit of the report document
+    if ((event?.target as HTMLInputElement | null)?.type === 'file') return;
     const r = this.report();
     if (!r?.editable) return;
     this.drafts.put(r.id, r.document, r.version);

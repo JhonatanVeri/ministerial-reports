@@ -1,4 +1,5 @@
 import { Component, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -11,13 +12,14 @@ function previousMonth(): string {
 
 @Component({
   selector: 'app-report-list',
-  imports: [RouterLink],
+  imports: [FormsModule, RouterLink],
   template: `
     <h1>Mis reportes</h1>
+    <label>Mes del reporte <input type="month" name="month" [(ngModel)]="month" /></label>
     @for (church of churches(); track church.id) {
       <section class="card">
         <h2>{{ church.name }}</h2>
-        <button (click)="create(church, false)">Nuevo reporte ({{ period.slice(0, 7) }})</button>
+        <button (click)="create(church, false)">Nuevo reporte ({{ month }})</button>
         <button class="secondary" (click)="create(church, true)">Nuevo copiando el anterior</button>
       </section>
     }
@@ -42,7 +44,8 @@ export class ReportList {
   private api = inject(ApiService);
   private router = inject(Router);
   user = inject(AuthService).user;
-  period = previousMonth();
+  month = previousMonth().slice(0, 7);
+  get period() { return this.month + '-01'; }
   churches = signal<Church[]>([]);
   reports = signal<ReportListItem[]>([]);
   error = signal('');
