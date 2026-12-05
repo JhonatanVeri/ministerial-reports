@@ -83,6 +83,15 @@ def login(payload: LoginIn, db: DbSession) -> TokenOut:
     return _open_session(user, db)
 
 
+@router.post("/accept-data-notice", response_model=UserOut)
+def accept_data_notice(user: CurrentUser, db: DbSession) -> User:
+    """Record that the user read the personal-data processing notice (Ley 1581 de 2012)."""
+    if user.data_notice_accepted_at is None:
+        user.data_notice_accepted_at = utcnow()
+        db.commit()
+    return user
+
+
 @router.post("/2fa/setup", response_model=TotpSetupOut)
 def totp_setup(user: CurrentUser, db: DbSession) -> TotpSetupOut:
     """Start (or restart) enrolment. Two-factor stays off until a valid code is confirmed."""

@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 
@@ -16,6 +17,7 @@ class UserOut(BaseModel):
     role: Role
     is_active: bool
     totp_enabled: bool = False
+    data_notice_accepted_at: datetime | None = None
 
 
 class LoginIn(BaseModel):

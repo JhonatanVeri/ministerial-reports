@@ -102,3 +102,18 @@ def test_change_password_requires_current_one(client, db_session):
     )
     assert good.status_code == 204
     login(client, "ana@example.org", "Fresh-pass-12345")
+
+
+def test_accepting_the_data_notice_is_recorded_once(client, db_session):
+    from tests.factories import login, make_user
+
+    make_user(db_session, "pastor@example.org")
+    headers = login(client, "pastor@example.org")
+    assert client.get("/api/auth/me", headers=headers).json()["data_notice_accepted_at"] is None
+    first = client.post("/api/auth/accept-data-notice", headers=headers).json()
+    assert first["data_notice_accepted_at"] is not None
+    again = client.post("/api/auth/accept-data-notice", headers=headers).json()
+    # SQLite drops the timezone, PostgreSQL keeps it; compare the instant only
+    assert again["data_notice_accepted_at"].rstrip("Z") == first["data_notice_accepted_at"].rstrip(
+        "Z"
+    )
