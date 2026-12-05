@@ -1,7 +1,7 @@
 import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
-os.environ.setdefault("SECRET_KEY", "test-secret")
+os.environ.setdefault("SECRET_KEY", "test-secret-key-with-at-least-32-bytes!")
 os.environ.setdefault("JOBS_TOKEN", "jobs-test-token")
 
 import pytest  # noqa: E402
