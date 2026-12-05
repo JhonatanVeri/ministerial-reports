@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     cloudinary_url: str = ""
     max_upload_mb: int = 5
     max_attachments_per_item: int = 5
+    logo_path: str = ""  # optional church logo (PNG/JPG) used in the exports
 
     @field_validator("database_url")
     @classmethod

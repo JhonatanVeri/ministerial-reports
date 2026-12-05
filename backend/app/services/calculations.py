@@ -89,7 +89,10 @@ def build_summary(data: SummaryInput) -> Summary:
     manual_expenses = sum(line.amount for line in data.manual_lines)
     total_expenses = district + finca + sum(line.amount for line in percent_lines) + manual_expenses
 
-    to_send = [PercentLine("District", district, True), PercentLine("Finca", finca, True)]
+    to_send = [
+        PercentLine("Porcentaje Distrito", district, True),
+        PercentLine("Fondo E. Finca", finca, True),
+    ]
     to_send += [line for line in percent_lines if line.is_sent]
     to_send += [PercentLine(m.name, m.amount, True) for m in data.manual_lines if m.is_sent]
 
