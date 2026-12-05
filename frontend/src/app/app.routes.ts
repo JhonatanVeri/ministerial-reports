@@ -1,4 +1,6 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { AuthService } from './core/auth.service';
 import { hasRole, loggedIn } from './core/guards';
 import { Login } from './features/auth/login';
 import { Security } from './features/auth/security';
@@ -15,7 +17,12 @@ export const routes: Routes = [
   { path: 'login', component: Login },
   { path: 'activate', component: SetPassword },
   { path: 'reset-password', component: SetPassword },
-  { path: '', canActivate: [loggedIn], component: ReportList, pathMatch: 'full' },
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [loggedIn, () => inject(AuthService).user()?.role !== 'admin' || inject(Router).parseUrl('/admin')],
+    component: ReportList,
+  },
   { path: 'zone', canActivate: [loggedIn, hasRole('zonal')], component: Overview },
   { path: 'zone/parameters', canActivate: [loggedIn, hasRole('zonal')], component: Parameters },
   { path: 'directory', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Directory },
