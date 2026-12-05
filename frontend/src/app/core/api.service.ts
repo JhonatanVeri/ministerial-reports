@@ -16,6 +16,7 @@ import {
   Report,
   ReportDocument,
   ReportListItem,
+  Account,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -136,6 +137,15 @@ export class ApiService {
   }
   inviteUser(body: Record<string, unknown>) {
     return this.http.post<User>(this.url('/users'), body);
+  }
+  accounts() {
+    return this.http.get<Account[]>(this.url('/users'));
+  }
+  unlockUser(id: string) {
+    return this.http.post<Account>(this.url(`/users/${id}/unlock`), {});
+  }
+  resetTwoFactor(id: string) {
+    return this.http.post<Account>(this.url(`/users/${id}/reset-2fa`), {});
   }
   resendInvitation(id: string) {
     return this.http.post(this.url(`/users/${id}/resend-invitation`), {});

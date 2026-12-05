@@ -7,7 +7,8 @@ from sqlalchemy.exc import IntegrityError
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.core.crypto import encrypt
 from app.models import Church, DirectoryEntry, Role, User, Zone
-from app.schemas.auth import UserOut
+from app.models.common import utcnow
+from app.schemas.auth import AccountOut, UserOut
 from app.schemas.org import (
     AssignmentIn,
     AssignmentOut,
@@ -183,6 +184,48 @@ def deactivate_user(user_id: uuid.UUID, db: DbSession) -> User:
     if target is None:
         raise HTTPException(404, "User not found")
     assignments.deactivate_user(db, target)
+    return target
+
+
+# ---------- support actions (administrator only; no access to reports) ----------
+@router.get("/users", response_model=list[AccountOut], dependencies=[AdminOnly])
+def list_accounts(db: DbSession) -> list[AccountOut]:
+    now = utcnow()
+    users = db.scalars(select(User).where(User.role != Role.ADMIN).order_by(User.full_name)).all()
+    return [
+        AccountOut.model_validate(u).model_copy(
+            update={
+                "is_locked": bool(
+                    u.locked_until
+                    and u.locked_until.replace(tzinfo=None) > now.replace(tzinfo=None)
+                )
+            }
+        )
+        for u in users
+    ]
+
+
+@router.post("/users/{user_id}/unlock", response_model=UserOut, dependencies=[AdminOnly])
+def unlock_user(user_id: uuid.UUID, db: DbSession) -> User:
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(404, "User not found")
+    target.failed_logins = 0
+    target.locked_until = None
+    db.commit()
+    return target
+
+
+@router.post("/users/{user_id}/reset-2fa", response_model=UserOut, dependencies=[AdminOnly])
+def reset_two_factor(user_id: uuid.UUID, db: DbSession) -> User:
+    """For a user who lost the phone and the recovery codes: they enrol again after logging in."""
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(404, "User not found")
+    target.totp_secret = None
+    target.totp_enabled = False
+    target.recovery_code_hashes = None
+    db.commit()
     return target
 
 

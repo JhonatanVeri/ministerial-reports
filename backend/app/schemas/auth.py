@@ -20,6 +20,12 @@ class UserOut(BaseModel):
     data_notice_accepted_at: datetime | None = None
 
 
+class AccountOut(UserOut):
+    """Support view of an account: no report data, only what is needed to help the person."""
+
+    is_locked: bool = False
+
+
 class LoginIn(BaseModel):
     email: EmailStr
     password: str

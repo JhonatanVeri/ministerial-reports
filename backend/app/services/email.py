@@ -1,5 +1,8 @@
 import logging
+import smtplib
+import ssl
 from dataclasses import dataclass
+from email.message import EmailMessage as MimeMessage
 from typing import Protocol
 
 import httpx
@@ -51,6 +54,25 @@ class ResendEmailSender:
         response.raise_for_status()
 
 
+class SmtpEmailSender:
+    """Sends through an SMTP server with STARTTLS (e.g. Gmail with an app password)."""
+
+    def __init__(self, host: str, port: int, user: str, password: str, sender: str) -> None:
+        self._host, self._port = host, port
+        self._user, self._password, self._sender = user, password, sender
+
+    def send(self, message: EmailMessage) -> None:
+        mime = MimeMessage()
+        mime["From"] = self._sender
+        mime["To"] = message.to
+        mime["Subject"] = message.subject
+        mime.set_content(message.body)
+        with smtplib.SMTP(self._host, self._port, timeout=15) as server:
+            server.starttls(context=ssl.create_default_context())
+            server.login(self._user, self._password)
+            server.send_message(mime)
+
+
 _sender: EmailSender | None = None
 
 
@@ -60,6 +82,14 @@ def get_email_sender() -> EmailSender:
         settings = get_settings()
         if settings.email_backend == "resend":
             _sender = ResendEmailSender(settings.resend_api_key, settings.email_from)
+        elif settings.email_backend == "smtp":
+            _sender = SmtpEmailSender(
+                settings.smtp_host,
+                settings.smtp_port,
+                settings.smtp_user,
+                settings.smtp_password,
+                settings.email_from or settings.smtp_user,
+            )
         else:
             _sender = LogEmailSender()
     return _sender
