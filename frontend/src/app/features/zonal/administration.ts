@@ -1,0 +1,119 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { Church, Zone } from '../../core/models';
+
+/** Admin: zones and zonal pastors. Zonal: churches and their pastors. */
+@Component({
+  selector: 'app-administration',
+  imports: [FormsModule],
+  template: `
+    <h1>Administración</h1>
+    @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
+
+    @if (isAdmin()) {
+      <section class="card">
+        <h2>Zonas</h2>
+        <ul>@for (z of zones(); track z.id) { <li>{{ z.name }}</li> }</ul>
+        <div class="row">
+          <input name="zname" placeholder="Nombre de la zona" [(ngModel)]="zoneName" />
+          <button type="button" (click)="createZone()">Crear zona</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Invitar pastor zonal</h2>
+        <p class="hint">Recibirá un correo con el enlace para crear su contraseña.</p>
+        <div class="row">
+          <select name="zid" [(ngModel)]="zonal.zone_id">
+            @for (z of zones(); track z.id) { <option [value]="z.id">{{ z.name }}</option> }
+          </select>
+          <input name="zn" placeholder="Nombre completo" [(ngModel)]="zonal.full_name" />
+          <input name="ze" type="email" placeholder="Correo" [(ngModel)]="zonal.email" />
+          <input name="zp" placeholder="Teléfono" [(ngModel)]="zonal.phone" />
+          <input name="zend" type="date" title="Fin estimado del periodo" [(ngModel)]="zonal.expected_end_date" />
+          <button type="button" (click)="inviteZonal()">Invitar</button>
+        </div>
+      </section>
+    } @else {
+      <section class="card">
+        <h2>Iglesias</h2>
+        <ul>@for (c of churches(); track c.id) { <li>{{ c.name }}</li> }</ul>
+        <div class="row">
+          <input name="cname" placeholder="Nombre de la iglesia" [(ngModel)]="church.name" />
+          <input name="cplace" placeholder="Lugar" [(ngModel)]="church.place" />
+          <button type="button" (click)="createChurch()">Crear iglesia</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Invitar pastor</h2>
+        <p class="hint">Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal.</p>
+        <div class="row">
+          <select name="pchurch" [(ngModel)]="pastor.church_id">
+            @for (c of churches(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+          </select>
+          <select name="pkind" [(ngModel)]="pastor.kind">
+            <option value="titular">Titular</option><option value="caretaker">Encargado</option>
+          </select>
+          <input name="pn" placeholder="Nombre completo" [(ngModel)]="pastor.full_name" />
+          <input name="pe" type="email" placeholder="Correo" [(ngModel)]="pastor.email" />
+          <input name="pp" placeholder="Teléfono" [(ngModel)]="pastor.phone" />
+          <button type="button" (click)="invitePastor()">Invitar</button>
+        </div>
+      </section>
+    }
+  `,
+})
+export class Administration {
+  private api = inject(ApiService);
+  isAdmin = computed(() => inject(AuthService).user()?.role === 'admin');
+  zones = signal<Zone[]>([]);
+  churches = signal<Church[]>([]);
+  message = signal('');
+  isError = signal(false);
+  zoneName = '';
+  zonal = { zone_id: '', full_name: '', email: '', phone: '', expected_end_date: '' };
+  church = { name: '', place: '' };
+  pastor = { church_id: '', kind: 'titular', full_name: '', email: '', phone: '' };
+
+  constructor() { this.load(); }
+
+  private load() {
+    this.api.zones().subscribe((z) => { this.zones.set(z); this.zonal.zone_id ||= z[0]?.id ?? ''; });
+    if (!this.isAdmin()) this.api.churches().subscribe((c) => { this.churches.set(c); this.pastor.church_id ||= c[0]?.id ?? ''; });
+  }
+  private done(text: string) { this.message.set(text); this.isError.set(false); }
+  private fail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
+    this.isError.set(true);
+    this.message.set(e.status === 409 && typeof e.error?.detail === 'string' ? e.error.detail : fallback);
+  }
+
+  createZone() {
+    this.api.createZone(this.zoneName).subscribe({
+      next: () => { this.zoneName = ''; this.done('Zona creada.'); this.load(); },
+      error: (e) => this.fail(e, 'No se pudo crear la zona.'),
+    });
+  }
+  inviteZonal() {
+    const z = this.zonal;
+    this.api.inviteUser({ ...z, role: 'zonal', expected_end_date: z.expected_end_date || null }).subscribe({
+      next: () => { this.done('Invitación enviada al pastor zonal.'); this.zonal = { ...z, full_name: '', email: '', phone: '' }; },
+      error: (e) => this.fail(e, 'No se pudo invitar. Revisa los datos.'),
+    });
+  }
+  createChurch() {
+    const zone = this.zones()[0];
+    if (!zone) { this.fail({ status: 0 }, 'No tienes una zona asignada.'); return; }
+    this.api.createChurch(zone.id, this.church.name, this.church.place).subscribe({
+      next: () => { this.church = { name: '', place: '' }; this.done('Iglesia creada.'); this.load(); },
+      error: (e) => this.fail(e, 'No se pudo crear la iglesia.'),
+    });
+  }
+  invitePastor() {
+    const p = this.pastor;
+    this.api.inviteUser({ ...p, role: 'pastor' }).subscribe({
+      next: () => { this.done('Invitación enviada al pastor.'); this.pastor = { ...p, full_name: '', email: '', phone: '' }; },
+      error: (e) => this.fail(e, 'No se pudo invitar. Revisa los datos.'),
+    });
+  }
+}
