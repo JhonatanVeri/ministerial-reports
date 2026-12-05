@@ -1,28 +1,55 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { User, Zone, AccessRequest, Attachment, ReportEvent, Church, Consolidated, DirectoryEntry, Parameter, Rubro, Observation, Report, ReportDocument, ReportListItem } from './models';
+import {
+  User,
+  Zone,
+  AccessRequest,
+  Attachment,
+  ReportEvent,
+  Church,
+  Consolidated,
+  DirectoryEntry,
+  Parameter,
+  Rubro,
+  Observation,
+  Report,
+  ReportDocument,
+  ReportListItem,
+} from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private http = inject(HttpClient);
   private url = (p: string) => `${environment.apiUrl}${p}`;
 
-  churches() { return this.http.get<Church[]>(this.url('/churches')); }
-  reports(params: Record<string, string> = {}) { return this.http.get<ReportListItem[]>(this.url('/reports'), { params }); }
-  report(id: string) { return this.http.get<Report>(this.url(`/reports/${id}`)); }
+  churches() {
+    return this.http.get<Church[]>(this.url('/churches'));
+  }
+  reports(params: Record<string, string> = {}) {
+    return this.http.get<ReportListItem[]>(this.url('/reports'), { params });
+  }
+  report(id: string) {
+    return this.http.get<Report>(this.url(`/reports/${id}`));
+  }
   createReport(church_id: string, period: string, copy_from_previous: boolean) {
     return this.http.post<Report>(this.url('/reports'), { church_id, period, copy_from_previous });
   }
   saveReport(id: string, doc: ReportDocument, version: number) {
     return this.http.put<Report>(this.url(`/reports/${id}`), { ...doc, version });
   }
-  submit(id: string) { return this.http.post<Report>(this.url(`/reports/${id}/submit`), {}); }
-  receive(id: string) { return this.http.post<Report>(this.url(`/reports/${id}/receive`), {}); }
+  submit(id: string) {
+    return this.http.post<Report>(this.url(`/reports/${id}/submit`), {});
+  }
+  receive(id: string) {
+    return this.http.post<Report>(this.url(`/reports/${id}/receive`), {});
+  }
   returnReport(id: string, text: string, attachment_id: string | null = null) {
     return this.http.post<Observation>(this.url(`/reports/${id}/return`), { text, attachment_id });
   }
-  observations(id: string) { return this.http.get<Observation[]>(this.url(`/reports/${id}/observations`)); }
+  observations(id: string) {
+    return this.http.get<Observation[]>(this.url(`/reports/${id}/observations`));
+  }
   overview(zoneId: string, period: string) {
     return this.http.get<ReportListItem[]>(this.url(`/zones/${zoneId}/overview`), { params: { period } });
   }
@@ -30,7 +57,9 @@ export class ApiService {
     return this.http.get(this.url(`/reports/${id}/export`), { params: { format }, responseType: 'blob' });
   }
 
-  attachments(reportId: string) { return this.http.get<Attachment[]>(this.url(`/reports/${reportId}/attachments`)); }
+  attachments(reportId: string) {
+    return this.http.get<Attachment[]>(this.url(`/reports/${reportId}/attachments`));
+  }
   upload(reportId: string, file: File, line_type: string, line_id: string) {
     const body = new FormData();
     body.append('file', file);
@@ -38,43 +67,87 @@ export class ApiService {
     body.append('line_id', line_id);
     return this.http.post<Attachment>(this.url(`/reports/${reportId}/attachments`), body);
   }
-  downloadUrl(id: string) { return this.http.get<{ url: string }>(this.url(`/attachments/${id}/download`)); }
-  deleteAttachment(id: string) { return this.http.delete<void>(this.url(`/attachments/${id}`)); }
+  downloadUrl(id: string) {
+    return this.http.get<{ url: string }>(this.url(`/attachments/${id}/download`));
+  }
+  deleteAttachment(id: string) {
+    return this.http.delete<void>(this.url(`/attachments/${id}`));
+  }
 
   consolidated(zoneId: string, period: string) {
     return this.http.get<Consolidated>(this.url(`/zones/${zoneId}/consolidated`), { params: { period } });
   }
-  parameters(zoneId: string) { return this.http.get<Parameter[]>(this.url(`/zones/${zoneId}/parameters`)); }
-  putParameter(zoneId: string, body: { key: string; value: number; round_to: number; valid_from: string; church_id?: string | null }) {
+  parameters(zoneId: string) {
+    return this.http.get<Parameter[]>(this.url(`/zones/${zoneId}/parameters`));
+  }
+  putParameter(
+    zoneId: string,
+    body: { key: string; value: number; round_to: number; valid_from: string; church_id?: string | null },
+  ) {
     return this.http.put<Parameter>(this.url(`/zones/${zoneId}/parameters`), body);
   }
-  rubros(zoneId: string) { return this.http.get<Rubro[]>(this.url(`/zones/${zoneId}/rubros`)); }
-  createRubro(zoneId: string, body: Record<string, unknown>) { return this.http.post<Rubro>(this.url(`/zones/${zoneId}/rubros`), body); }
-  endRubro(id: string) { return this.http.post<Rubro>(this.url(`/rubros/${id}/end`), {}); }
-  directory(churchId: string) { return this.http.get<DirectoryEntry[]>(this.url(`/churches/${churchId}/directory`)); }
+  rubros(zoneId: string) {
+    return this.http.get<Rubro[]>(this.url(`/zones/${zoneId}/rubros`));
+  }
+  createRubro(zoneId: string, body: Record<string, unknown>) {
+    return this.http.post<Rubro>(this.url(`/zones/${zoneId}/rubros`), body);
+  }
+  endRubro(id: string) {
+    return this.http.post<Rubro>(this.url(`/rubros/${id}/end`), {});
+  }
+  directory(churchId: string) {
+    return this.http.get<DirectoryEntry[]>(this.url(`/churches/${churchId}/directory`));
+  }
   addPerson(churchId: string, body: { full_name: string; document_id: string; address?: string | null }) {
     return this.http.post<DirectoryEntry>(this.url(`/churches/${churchId}/directory`), body);
   }
-  updatePerson(churchId: string, id: string, body: { full_name: string; document_id: string; address?: string | null; is_active: boolean }) {
+  updatePerson(
+    churchId: string,
+    id: string,
+    body: { full_name: string; document_id: string; address?: string | null; is_active: boolean },
+  ) {
     return this.http.patch<DirectoryEntry>(this.url(`/churches/${churchId}/directory/${id}`), body);
   }
 
-  history(id: string) { return this.http.get<ReportEvent[]>(this.url(`/reports/${id}/history`)); }
+  history(id: string) {
+    return this.http.get<ReportEvent[]>(this.url(`/reports/${id}/history`));
+  }
   resolveObservation(reportId: string, id: string) {
     return this.http.post<Observation>(this.url(`/reports/${reportId}/observations/${id}/resolve`), {});
   }
-  accessRequests() { return this.http.get<AccessRequest[]>(this.url('/access-requests')); }
-  requestAccess(church_id: string, period: string) { return this.http.post<AccessRequest>(this.url('/access-requests'), { church_id, period }); }
-  decideAccess(id: string, approve: boolean) { return this.http.post<AccessRequest>(this.url(`/access-requests/${id}/decision`), { approve }); }
+  accessRequests() {
+    return this.http.get<AccessRequest[]>(this.url('/access-requests'));
+  }
+  requestAccess(church_id: string, period: string) {
+    return this.http.post<AccessRequest>(this.url('/access-requests'), { church_id, period });
+  }
+  decideAccess(id: string, approve: boolean) {
+    return this.http.post<AccessRequest>(this.url(`/access-requests/${id}/decision`), { approve });
+  }
 
-  zones() { return this.http.get<Zone[]>(this.url('/zones')); }
-  createZone(name: string) { return this.http.post<Zone>(this.url('/zones'), { name }); }
-  createChurch(zone_id: string, name: string, place: string) { return this.http.post<Church>(this.url('/churches'), { zone_id, name, place }); }
-  inviteUser(body: Record<string, unknown>) { return this.http.post<User>(this.url('/users'), body); }
-  resendInvitation(id: string) { return this.http.post(this.url(`/users/${id}/resend-invitation`), {}); }
+  zones() {
+    return this.http.get<Zone[]>(this.url('/zones'));
+  }
+  createZone(name: string) {
+    return this.http.post<Zone>(this.url('/zones'), { name });
+  }
+  createChurch(zone_id: string, name: string, place: string) {
+    return this.http.post<Church>(this.url('/churches'), { zone_id, name, place });
+  }
+  inviteUser(body: Record<string, unknown>) {
+    return this.http.post<User>(this.url('/users'), body);
+  }
+  resendInvitation(id: string) {
+    return this.http.post(this.url(`/users/${id}/resend-invitation`), {});
+  }
 
-  zoneDrive(zoneId: string) { return this.http.get<{ configured: boolean; folder_id: string | null }>(this.url(`/zones/${zoneId}/drive`)); }
+  zoneDrive(zoneId: string) {
+    return this.http.get<{ configured: boolean; folder_id: string | null }>(this.url(`/zones/${zoneId}/drive`));
+  }
   setZoneDrive(zoneId: string, refresh_token: string, folder_id: string) {
-    return this.http.put<{ configured: boolean; folder_id: string | null }>(this.url(`/zones/${zoneId}/drive`), { refresh_token, folder_id });
+    return this.http.put<{ configured: boolean; folder_id: string | null }>(this.url(`/zones/${zoneId}/drive`), {
+      refresh_token,
+      folder_id,
+    });
   }
 }

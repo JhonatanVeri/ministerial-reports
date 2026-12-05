@@ -4,6 +4,13 @@ updates:
     directory: /backend
     schedule: { interval: weekly }
     commit-message: { prefix: "chore(deps)" }
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    commit-message: { prefix: "chore(deps)" }
+    groups:
+      angular:
+        patterns: ["@angular/*", "@angular-eslint/*"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

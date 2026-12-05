@@ -41,11 +41,14 @@ cd frontend
 npm ci
 npm start        # http://localhost:4200, proxies /api to localhost:8000
 npx ng test --watch=false
+npm run lint && npm run format:check
 ```
+
+End-to-end browser test of the whole flow: [e2e/README.md](e2e/README.md).
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
+- [Architecture](docs/architecture.md) · [Decision records](docs/adr/README.md)
 - [Deployment](docs/deployment.md)
 - [Roadmap](docs/roadmap.md)
 - [Business rules (ES)](docs/business-rules.md) · [Client questionnaire (ES)](docs/client-questionnaire.md)

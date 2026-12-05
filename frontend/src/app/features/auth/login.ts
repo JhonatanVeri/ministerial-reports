@@ -11,13 +11,19 @@ import { AuthService } from '../../core/auth.service';
       <h1>Informes ministeriales</h1>
       <form (ngSubmit)="submit()">
         <label>Correo <input type="email" name="email" [(ngModel)]="email" required autocomplete="username" /></label>
-        <label>Contraseña <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" /></label>
+        <label
+          >Contraseña
+          <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"
+        /></label>
         @if (needsCode()) {
-          <label>Código de verificación (o un código de recuperación)
+          <label
+            >Código de verificación (o un código de recuperación)
             <input name="code" autocomplete="one-time-code" maxlength="12" [(ngModel)]="code" />
           </label>
         }
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
         <button type="submit" [disabled]="busy()">Ingresar</button>
       </form>
     </main>
@@ -37,7 +43,10 @@ export class Login {
     this.busy.set(true);
     this.error.set('');
     this.auth.login(this.email, this.password, this.code).subscribe({
-      next: (out) => { this.auth.accept(out); this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/'); },
+      next: (out) => {
+        this.auth.accept(out);
+        this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/');
+      },
       error: (e) => {
         this.busy.set(false);
         if (e.status === 401 && e.error?.detail === 'two_factor_required') {
@@ -46,7 +55,11 @@ export class Login {
         } else if (e.status === 429) {
           this.error.set('Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.');
         } else {
-          this.error.set(e.status === 401 ? 'Correo, contraseña o código incorrectos.' : 'No se pudo iniciar sesión. Intenta de nuevo.');
+          this.error.set(
+            e.status === 401
+              ? 'Correo, contraseña o código incorrectos.'
+              : 'No se pudo iniciar sesión. Intenta de nuevo.',
+          );
         }
       },
     });

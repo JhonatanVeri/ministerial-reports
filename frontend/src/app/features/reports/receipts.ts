@@ -10,19 +10,42 @@ import { Attachment } from '../../core/models';
     @for (a of items(); track a.id) {
       <span class="chip">
         <a href="#" (click)="open($event, a)">{{ a.original_name }}</a>
-        @if (editable()) { <button type="button" class="secondary" (click)="remove(a)" aria-label="Eliminar comprobante">×</button> }
+        @if (editable()) {
+          <button type="button" class="secondary" (click)="remove(a)" aria-label="Eliminar comprobante">×</button>
+        }
       </span>
     }
     @if (editable() && persisted()) {
-      <label class="file">+ Comprobante
+      <label class="file"
+        >+ Comprobante
         <input type="file" accept="image/*,application/pdf" capture="environment" (change)="pick($event)" hidden />
       </label>
-    } @else if (editable()) { <small class="hint">Guarda para adjuntar comprobantes.</small> }
-    @if (queued() > 0) { <small class="hint">{{ queued() }} comprobante(s) esperan conexión para subirse.</small> }
-    @if (error()) { <small class="error">{{ error() }}</small> }
+    } @else if (editable()) {
+      <small class="hint">Guarda para adjuntar comprobantes.</small>
+    }
+    @if (queued() > 0) {
+      <small class="hint">{{ queued() }} comprobante(s) esperan conexión para subirse.</small>
+    }
+    @if (error()) {
+      <small class="error">{{ error() }}</small>
+    }
   `,
-  styles: `.chip { display: inline-flex; gap: .3rem; align-items: center; background: #eef2f6; padding: .1rem .5rem; border-radius: 12px; margin-right: .3rem; }
-    .file { display: inline-block; color: var(--c); cursor: pointer; }`,
+  styles: `
+    .chip {
+      display: inline-flex;
+      gap: 0.3rem;
+      align-items: center;
+      background: #eef2f6;
+      padding: 0.1rem 0.5rem;
+      border-radius: 12px;
+      margin-right: 0.3rem;
+    }
+    .file {
+      display: inline-block;
+      color: var(--c);
+      cursor: pointer;
+    }
+  `,
 })
 export class Receipts {
   private api = inject(ApiService);
@@ -37,28 +60,37 @@ export class Receipts {
   queued = signal(0);
   error = signal('');
 
-  items() { return this.all().filter((a) => a.line_id === this.lineId()); }
+  items() {
+    return this.all().filter((a) => a.line_id === this.lineId());
+  }
 
   pick(event: Event) {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) { this.error.set('El archivo supera 5 MB.'); return; }
+    if (file.size > 5 * 1024 * 1024) {
+      this.error.set('El archivo supera 5 MB.');
+      return;
+    }
     this.error.set('');
     this.api.upload(this.reportId(), file, this.lineType(), this.lineId()).subscribe({
       next: () => this.changed.emit(),
       error: (e) => {
         if (e.status === 0) {
           // offline: keep the file on the device and send it when the connection returns
-          this.queue.add(this.reportId(), this.lineType(), this.lineId(), file).then(() => this.queued.update((n) => n + 1));
+          this.queue
+            .add(this.reportId(), this.lineType(), this.lineId(), file)
+            .then(() => this.queued.update((n) => n + 1));
         } else {
           this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo subir el archivo.');
         }
       },
     });
   }
-  remove(a: Attachment) { this.api.deleteAttachment(a.id).subscribe(() => this.changed.emit()); }
+  remove(a: Attachment) {
+    this.api.deleteAttachment(a.id).subscribe(() => this.changed.emit());
+  }
   open(event: Event, a: Attachment) {
     event.preventDefault();
     this.api.downloadUrl(a.id).subscribe((r) => window.open(r.url, '_blank', 'noopener'));

@@ -23,19 +23,38 @@ function previousMonth(): string {
         <button class="secondary" (click)="create(church, true)">Nuevo copiando el anterior</button>
       </section>
     }
-    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
     <table>
-      <thead><tr><th>Iglesia</th><th>Mes</th><th>Estado</th><th>Vence</th><th></th></tr></thead>
+      <thead>
+        <tr>
+          <th>Iglesia</th>
+          <th>Mes</th>
+          <th>Estado</th>
+          <th>Vence</th>
+          <th></th>
+        </tr>
+      </thead>
       <tbody>
         @for (r of reports(); track r.id) {
           <tr>
             <td>{{ r.church_name }}</td>
             <td>{{ r.period.slice(0, 7) }}</td>
-            <td>{{ label(r.status) }} @if (r.late_days > 0) { <span class="late">({{ r.late_days }} días de retraso)</span> }</td>
+            <td>
+              {{ label(r.status) }}
+              @if (r.late_days > 0) {
+                <span class="late">({{ r.late_days }} días de retraso)</span>
+              }
+            </td>
             <td>{{ r.due_date }}</td>
             <td><a [routerLink]="['/reports', r.id]">Abrir</a></td>
           </tr>
-        } @empty { <tr><td colspan="5">Aún no hay reportes.</td></tr> }
+        } @empty {
+          <tr>
+            <td colspan="5">Aún no hay reportes.</td>
+          </tr>
+        }
       </tbody>
     </table>
   `,
@@ -45,7 +64,9 @@ export class ReportList {
   private router = inject(Router);
   user = inject(AuthService).user;
   month = previousMonth().slice(0, 7);
-  get period() { return this.month + '-01'; }
+  get period() {
+    return this.month + '-01';
+  }
   churches = signal<Church[]>([]);
   reports = signal<ReportListItem[]>([]);
   error = signal('');

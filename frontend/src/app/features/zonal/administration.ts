@@ -10,12 +10,18 @@ import { Church, Zone } from '../../core/models';
   imports: [FormsModule],
   template: `
     <h1>Administración</h1>
-    @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
+    @if (message()) {
+      <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
+    }
 
     @if (isAdmin()) {
       <section class="card">
         <h2>Zonas</h2>
-        <ul>@for (z of zones(); track z.id) { <li>{{ z.name }}</li> }</ul>
+        <ul>
+          @for (z of zones(); track z.id) {
+            <li>{{ z.name }}</li>
+          }
+        </ul>
         <div class="row">
           <input name="zname" placeholder="Nombre de la zona" [(ngModel)]="zoneName" />
           <button type="button" (click)="createZone()">Crear zona</button>
@@ -26,7 +32,9 @@ import { Church, Zone } from '../../core/models';
         <p class="hint">Recibirá un correo con el enlace para crear su contraseña.</p>
         <div class="row">
           <select name="zid" [(ngModel)]="zonal.zone_id">
-            @for (z of zones(); track z.id) { <option [value]="z.id">{{ z.name }}</option> }
+            @for (z of zones(); track z.id) {
+              <option [value]="z.id">{{ z.name }}</option>
+            }
           </select>
           <input name="zn" placeholder="Nombre completo" [(ngModel)]="zonal.full_name" />
           <input name="ze" type="email" placeholder="Correo" [(ngModel)]="zonal.email" />
@@ -38,7 +46,11 @@ import { Church, Zone } from '../../core/models';
     } @else {
       <section class="card">
         <h2>Iglesias</h2>
-        <ul>@for (c of churches(); track c.id) { <li>{{ c.name }}</li> }</ul>
+        <ul>
+          @for (c of churches(); track c.id) {
+            <li>{{ c.name }}</li>
+          }
+        </ul>
         <div class="row">
           <input name="cname" placeholder="Nombre de la iglesia" [(ngModel)]="church.name" />
           <input name="cplace" placeholder="Lugar" [(ngModel)]="church.place" />
@@ -47,13 +59,19 @@ import { Church, Zone } from '../../core/models';
       </section>
       <section class="card">
         <h2>Invitar pastor</h2>
-        <p class="hint">Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal. "Desde" es el día que llegó a la iglesia (si lo dejas vacío, hoy): solo puede abrir reportes desde ese mes.</p>
+        <p class="hint">
+          Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal. "Desde" es el día
+          que llegó a la iglesia (si lo dejas vacío, hoy): solo puede abrir reportes desde ese mes.
+        </p>
         <div class="row">
           <select name="pchurch" [(ngModel)]="pastor.church_id">
-            @for (c of churches(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
+            @for (c of churches(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
           </select>
           <select name="pkind" [(ngModel)]="pastor.kind">
-            <option value="titular">Titular</option><option value="caretaker">Encargado</option>
+            <option value="titular">Titular</option>
+            <option value="caretaker">Encargado</option>
           </select>
           <input name="pn" placeholder="Nombre completo" [(ngModel)]="pastor.full_name" />
           <input name="pe" type="email" placeholder="Correo" [(ngModel)]="pastor.email" />
@@ -78,13 +96,25 @@ export class Administration {
   church = { name: '', place: '' };
   pastor = { church_id: '', kind: 'titular', full_name: '', email: '', phone: '', start_date: '' };
 
-  constructor() { this.load(); }
+  constructor() {
+    this.load();
+  }
 
   private load() {
-    this.api.zones().subscribe((z) => { this.zones.set(z); this.zonal.zone_id ||= z[0]?.id ?? ''; });
-    if (!this.isAdmin()) this.api.churches().subscribe((c) => { this.churches.set(c); this.pastor.church_id ||= c[0]?.id ?? ''; });
+    this.api.zones().subscribe((z) => {
+      this.zones.set(z);
+      this.zonal.zone_id ||= z[0]?.id ?? '';
+    });
+    if (!this.isAdmin())
+      this.api.churches().subscribe((c) => {
+        this.churches.set(c);
+        this.pastor.church_id ||= c[0]?.id ?? '';
+      });
   }
-  private done(text: string) { this.message.set(text); this.isError.set(false); }
+  private done(text: string) {
+    this.message.set(text);
+    this.isError.set(false);
+  }
   private fail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
     this.isError.set(true);
     this.message.set(e.status === 409 && typeof e.error?.detail === 'string' ? e.error.detail : fallback);
@@ -92,29 +122,46 @@ export class Administration {
 
   createZone() {
     this.api.createZone(this.zoneName).subscribe({
-      next: () => { this.zoneName = ''; this.done('Zona creada.'); this.load(); },
+      next: () => {
+        this.zoneName = '';
+        this.done('Zona creada.');
+        this.load();
+      },
       error: (e) => this.fail(e, 'No se pudo crear la zona.'),
     });
   }
   inviteZonal() {
     const z = this.zonal;
     this.api.inviteUser({ ...z, role: 'zonal', expected_end_date: z.expected_end_date || null }).subscribe({
-      next: () => { this.done('Invitación enviada al pastor zonal.'); this.zonal = { ...z, full_name: '', email: '', phone: '' }; },
+      next: () => {
+        this.done('Invitación enviada al pastor zonal.');
+        this.zonal = { ...z, full_name: '', email: '', phone: '' };
+      },
       error: (e) => this.fail(e, 'No se pudo invitar. Revisa los datos.'),
     });
   }
   createChurch() {
     const zone = this.zones()[0];
-    if (!zone) { this.fail({ status: 0 }, 'No tienes una zona asignada.'); return; }
+    if (!zone) {
+      this.fail({ status: 0 }, 'No tienes una zona asignada.');
+      return;
+    }
     this.api.createChurch(zone.id, this.church.name, this.church.place).subscribe({
-      next: () => { this.church = { name: '', place: '' }; this.done('Iglesia creada.'); this.load(); },
+      next: () => {
+        this.church = { name: '', place: '' };
+        this.done('Iglesia creada.');
+        this.load();
+      },
       error: (e) => this.fail(e, 'No se pudo crear la iglesia.'),
     });
   }
   invitePastor() {
     const p = this.pastor;
     this.api.inviteUser({ ...p, role: 'pastor', start_date: p.start_date || null }).subscribe({
-      next: () => { this.done('Invitación enviada al pastor.'); this.pastor = { ...p, full_name: '', email: '', phone: '' }; },
+      next: () => {
+        this.done('Invitación enviada al pastor.');
+        this.pastor = { ...p, full_name: '', email: '', phone: '' };
+      },
       error: (e) => this.fail(e, 'No se pudo invitar. Revisa los datos.'),
     });
   }

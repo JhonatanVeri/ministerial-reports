@@ -12,16 +12,31 @@ import { environment } from '../../../environments/environment';
   template: `
     <h1>Zona: {{ zone()?.name }}</h1>
     <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
-    @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
+    @if (message()) {
+      <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
+    }
     <label>Mes <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)" /></label>
     <table>
-      <thead><tr><th>Iglesia</th><th>Pastor</th><th>Estado</th><th>Retraso</th><th></th></tr></thead>
+      <thead>
+        <tr>
+          <th>Iglesia</th>
+          <th>Pastor</th>
+          <th>Estado</th>
+          <th>Retraso</th>
+          <th></th>
+        </tr>
+      </thead>
       <tbody>
         @for (r of items(); track r.church_id) {
           <tr [class.missing]="r.status === 'missing'">
             <td>{{ r.church_name }}</td>
             <td>{{ r.pastor_name }}</td>
-            <td>{{ label(r.status) }} @if (r.pending_update) { <em>(actualización pendiente)</em> }</td>
+            <td>
+              {{ label(r.status) }}
+              @if (r.pending_update) {
+                <em>(actualización pendiente)</em>
+              }
+            </td>
             <td>{{ r.late_days > 0 ? r.late_days + ' días' : '' }}</td>
             <td>
               @if (r.id && r.status === 'submitted') {
@@ -43,20 +58,34 @@ import { environment } from '../../../environments/environment';
       <section class="card">
         <h2>Consolidado de la zona (reportes recibidos)</h2>
         <dl>
-          <dt>Reportes recibidos</dt><dd>{{ c.counts['received'] }} de {{ c.counts['total'] }}</dd>
-          <dt>Diezmos</dt><dd>{{ m(c.totals['tithes']) }}</dd>
-          <dt>Ofrendas</dt><dd>{{ m(c.totals['offerings']) }}</dd>
-          <dt>Total entradas</dt><dd>{{ m(c.totals['total_entries']) }}</dd>
-          <dt>Porcentaje Distrito</dt><dd>{{ m(c.totals['district']) }}</dd>
-          <dt>Fondo E. Finca</dt><dd>{{ m(c.totals['finca']) }}</dd>
-          <dt><strong>Total a enviar</strong></dt><dd><strong>{{ m(c.totals['total_to_send']) }}</strong></dd>
-          <dt>Bautizados en agua</dt><dd>{{ c.totals['baptized_water'] }}</dd>
-          <dt>Convertidos</dt><dd>{{ c.totals['converts'] }}</dd>
+          <dt>Reportes recibidos</dt>
+          <dd>{{ c.counts['received'] }} de {{ c.counts['total'] }}</dd>
+          <dt>Diezmos</dt>
+          <dd>{{ m(c.totals['tithes']) }}</dd>
+          <dt>Ofrendas</dt>
+          <dd>{{ m(c.totals['offerings']) }}</dd>
+          <dt>Total entradas</dt>
+          <dd>{{ m(c.totals['total_entries']) }}</dd>
+          <dt>Porcentaje Distrito</dt>
+          <dd>{{ m(c.totals['district']) }}</dd>
+          <dt>Fondo E. Finca</dt>
+          <dd>{{ m(c.totals['finca']) }}</dd>
+          <dt><strong>Total a enviar</strong></dt>
+          <dd>
+            <strong>{{ m(c.totals['total_to_send']) }}</strong>
+          </dd>
+          <dt>Bautizados en agua</dt>
+          <dd>{{ c.totals['baptized_water'] }}</dd>
+          <dt>Convertidos</dt>
+          <dd>{{ c.totals['converts'] }}</dd>
         </dl>
         <p class="hint">Solo suma los reportes que ya marcaste como recibidos, con su última versión enviada.</p>
       </section>
     }
-    <p>Recibidos: {{ count('received') }} · Enviados por revisar: {{ count('submitted') }} · Sin reporte: {{ count('missing') }}</p>
+    <p>
+      Recibidos: {{ count('received') }} · Enviados por revisar: {{ count('submitted') }} · Sin reporte:
+      {{ count('missing') }}
+    </p>
   `,
 })
 export class Overview {
@@ -73,31 +102,52 @@ export class Overview {
   label = (s: string) => STATUS_LABEL[s] ?? s;
 
   constructor() {
-    inject(HttpClient).get<Zone[]>(`${environment.apiUrl}/zones`).subscribe((zones) => {
-      this.zone.set(zones[0] ?? null);
-      this.refresh();
-    });
+    inject(HttpClient)
+      .get<Zone[]>(`${environment.apiUrl}/zones`)
+      .subscribe((zones) => {
+        this.zone.set(zones[0] ?? null);
+        this.refresh();
+      });
   }
   private defaultMonth() {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString().slice(0, 7);
   }
-  private say(text: string, error = false) { this.message.set(text); this.isError.set(error); }
+  private say(text: string, error = false) {
+    this.message.set(text);
+    this.isError.set(error);
+  }
   receive(r: ReportListItem) {
     this.api.receive(r.id!).subscribe({
-      next: () => { this.say(`Reporte de ${r.church_name} recibido.`); this.refresh(); },
+      next: () => {
+        this.say(`Reporte de ${r.church_name} recibido.`);
+        this.refresh();
+      },
       error: () => this.say('No se pudo marcar como recibido.', true),
     });
   }
-  startReturn(r: ReportListItem) { this.returning.set(this.returning() === r.id ? null : r.id); this.observation = ''; }
+  startReturn(r: ReportListItem) {
+    this.returning.set(this.returning() === r.id ? null : r.id);
+    this.observation = '';
+  }
   sendReturn(r: ReportListItem) {
-    if (this.observation.trim().length < 3) { this.say('Escribe la observación (mínimo 3 caracteres).', true); return; }
+    if (this.observation.trim().length < 3) {
+      this.say('Escribe la observación (mínimo 3 caracteres).', true);
+      return;
+    }
     this.api.returnReport(r.id!, this.observation).subscribe({
-      next: () => { this.say(`Devuelto a ${r.church_name} con observaciones.`); this.returning.set(null); this.refresh(); },
+      next: () => {
+        this.say(`Devuelto a ${r.church_name} con observaciones.`);
+        this.returning.set(null);
+        this.refresh();
+      },
       error: () => this.say('No se pudo devolver el reporte.', true),
     });
   }
-  change(value: string) { this.month.set(value); this.refresh(); }
+  change(value: string) {
+    this.month.set(value);
+    this.refresh();
+  }
   private refresh() {
     const z = this.zone();
     if (!z) return;
@@ -105,5 +155,7 @@ export class Overview {
     this.api.overview(z.id, period).subscribe((r) => this.items.set(r));
     this.api.consolidated(z.id, period).subscribe((c) => this.consolidated.set(c));
   }
-  count(status: string) { return this.items().filter((i) => i.status === status).length; }
+  count(status: string) {
+    return this.items().filter((i) => i.status === status).length;
+  }
 }
