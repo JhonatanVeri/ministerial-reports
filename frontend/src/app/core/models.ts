@@ -59,3 +59,22 @@ export interface Attachment {
   id: string; line_type: 'service' | 'expense'; line_id: string;
   original_name: string; content_type: string; size_bytes: number; retain: boolean;
 }
+
+export interface Consolidated {
+  period: string;
+  counts: Record<string, number>;
+  totals: Record<string, number>;
+  churches: ({ church_id: string; church_name: string } & Record<string, number | string>)[];
+}
+export interface Parameter {
+  id: string; key: 'district_pct' | 'finca_pct' | 'deadline_day'; value: number; round_to: number;
+  church_id: string | null; valid_from: string; valid_to: string | null;
+}
+export interface Rubro {
+  id: string; name: string; kind: 'percent' | 'free_amount'; value_bp: number; round_to: number;
+  is_sent: boolean; applies_to_all: boolean; first_period: string; last_period: string | null; church_ids: string[];
+}
+export interface DirectoryEntry { id: string; full_name: string; document_id: string; address: string | null; is_active: boolean }
+export const PARAM_LABEL: Record<string, string> = {
+  district_pct: 'Porcentaje Distrito', finca_pct: 'Fondo E. Finca', deadline_day: 'Día límite de entrega',
+};
