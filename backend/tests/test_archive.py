@@ -4,6 +4,7 @@ import httpx
 from app.models import Attachment
 from app.services import archiver
 from app.services.drive import DriveFile, GoogleDriveArchive, set_archive
+from tests.factories import login
 from tests.test_attachments import report_ctx, storage, upload  # noqa: F401 - fixtures
 
 
@@ -64,9 +65,57 @@ def test_pinned_receipts_are_not_archived(client, db_session, monkeypatch, repor
     set_archive(None)
 
 
-def test_without_drive_configured_the_job_is_a_noop(db_session):
+def test_zone_without_drive_is_skipped(client, db_session, monkeypatch, report_ctx, storage):
+    attachment, _, _ = _receipt(client, db_session, report_ctx, storage)
+    monkeypatch.setattr(archiver.get_settings(), "archive_after_days", -1)
     set_archive(None)
-    assert archiver.archive_stale_receipts(db_session)["skipped"] == 1
+    assert archiver.archive_stale_receipts(db_session) == {
+        "archived": 0,
+        "failed": 0,
+        "skipped": 1,
+    }
+    db_session.refresh(attachment)
+    assert attachment.archived_at is None
+
+
+def test_zone_drive_credentials_are_stored_encrypted_and_used(
+    client, db_session, monkeypatch, report_ctx, storage
+):
+    from app.models import Zone
+    from app.services import drive
+
+    zonal = login(client, "zonal@example.org")
+    zone = db_session.query(Zone).one()
+    response = client.put(
+        f"/api/zones/{zone.id}/drive",
+        json={"refresh_token": "1//refresh-token-value", "folder_id": "folder-123"},
+        headers=zonal,
+    )
+    assert response.status_code == 200 and response.json() == {
+        "configured": True,
+        "folder_id": "folder-123",
+    }
+    db_session.refresh(zone)
+    assert zone.drive_refresh_token.startswith("enc1:")
+    assert "refresh-token-value" not in zone.drive_refresh_token
+    status = client.get(f"/api/zones/{zone.id}/drive", headers=zonal).json()
+    assert status == {"configured": True, "folder_id": "folder-123"}
+    assert "refresh_token" not in status
+
+    archive = drive.get_archive(zone)
+    assert archive.refresh_token == "1//refresh-token-value" and archive.folder_id == "folder-123"
+
+
+def test_pastors_cannot_connect_a_drive(client, db_session, report_ctx):
+    from app.models import Zone
+
+    zone = db_session.query(Zone).one()
+    response = client.put(
+        f"/api/zones/{zone.id}/drive",
+        json={"refresh_token": "1//refresh-token-value", "folder_id": "folder-123"},
+        headers=report_ctx["pastor"],
+    )
+    assert response.status_code == 403
 
 
 def test_google_client_creates_folders_and_uploads(monkeypatch):
