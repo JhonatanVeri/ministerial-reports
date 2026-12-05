@@ -57,6 +57,12 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     # Rotated on every login: only the latest session stays valid (one session per user).
     session_id: Mapped[str | None] = mapped_column(sa.String(64))
+    # Brute-force protection: consecutive failures lock the account for a while.
+    failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    # Optional TOTP two-factor authentication (zonal and admin).
+    totp_secret: Mapped[str | None] = mapped_column(sa.String(64))
+    totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
 
