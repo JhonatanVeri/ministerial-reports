@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { Icon } from '../../shared/icon';
 import { ApiService } from '../../core/api.service';
 import { Consolidated, ReportListItem, STATUS_LABEL, Zone, money } from '../../core/models';
 import { HttpClient } from '@angular/common/http';
@@ -8,14 +9,19 @@ import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-overview',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Icon],
   template: `
     <h1>Zona: {{ zone()?.name }}</h1>
     <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
     @if (message()) {
       <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
     }
-    <label>Mes <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)" /></label>
+    <section class="card">
+      <label
+        ><span class="title-icon"><app-icon name="calendar" /> <strong>Mes</strong></span>
+        <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)"
+      /></label>
+    </section>
     <table>
       <thead>
         <tr>
@@ -32,7 +38,7 @@ import { environment } from '../../../environments/environment';
             <td>{{ r.church_name }}</td>
             <td>{{ r.pastor_name }}</td>
             <td>
-              {{ label(r.status) }}
+              <span class="pill" [attr.data-s]="r.status">{{ label(r.status) }}</span>
               @if (r.pending_update) {
                 <em>(actualización pendiente)</em>
               }
@@ -56,7 +62,7 @@ import { environment } from '../../../environments/environment';
     </table>
     @if (consolidated(); as c) {
       <section class="card">
-        <h2>Consolidado de la zona (reportes recibidos)</h2>
+        <h2 class="title-icon"><app-icon name="file" /> Consolidado de la zona (reportes recibidos)</h2>
         <dl>
           <dt>Reportes recibidos</dt>
           <dd>{{ c.counts['received'] }} de {{ c.counts['total'] }}</dd>
@@ -70,20 +76,21 @@ import { environment } from '../../../environments/environment';
           <dd>{{ m(c.totals['district']) }}</dd>
           <dt>Fondo E. Finca</dt>
           <dd>{{ m(c.totals['finca']) }}</dd>
-          <dt><strong>Total a enviar</strong></dt>
-          <dd>
-            <strong>{{ m(c.totals['total_to_send']) }}</strong>
-          </dd>
+          <dt class="total">Total a enviar</dt>
+          <dd class="total">{{ m(c.totals['total_to_send']) }}</dd>
           <dt>Bautizados en agua</dt>
           <dd>{{ c.totals['baptized_water'] }}</dd>
           <dt>Convertidos</dt>
           <dd>{{ c.totals['converts'] }}</dd>
         </dl>
-        <p class="hint">Solo suma los reportes que ya marcaste como recibidos, con su última versión enviada.</p>
+        <p class="note">
+          <app-icon name="info" /> Solo suma los reportes que ya marcaste como recibidos, con su última versión enviada.
+        </p>
       </section>
     }
-    <p>
-      Recibidos: {{ count('received') }} · Enviados por revisar: {{ count('submitted') }} · Sin reporte:
+    <p class="summary-line">
+      <app-icon name="check" /> Recibidos: {{ count('received') }} · Enviados por revisar: {{ count('submitted') }} ·
+      Sin reporte:
       {{ count('missing') }}
     </p>
   `,
