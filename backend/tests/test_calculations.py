@@ -58,7 +58,12 @@ def test_summary_reproduces_the_client_sample():
 def test_summary_money_to_send():
     summary = build_summary(october_sample())
     names = [line.name for line in summary.to_send]
-    assert names == ["District", "Finca", "Social security", "Missionary offering"]
+    assert names == [
+        "Porcentaje Distrito",
+        "Fondo E. Finca",
+        "Social security",
+        "Missionary offering",
+    ]
     assert summary.total_to_send == 611_000 + 61_100 + 975_000 + 30_000
 
 
