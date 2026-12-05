@@ -10,18 +10,31 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
   imports: [FormsModule],
   template: `
     <h1>Parámetros de la zona</h1>
-    @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
+    @if (message()) {
+      <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
+    }
 
     <section class="card">
       <h2>Porcentajes y fecha límite</h2>
       <table>
-        <thead><tr><th>Parámetro</th><th>Valor</th><th>Redondeo</th><th>Desde</th><th>Hasta</th><th>Iglesia</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Parámetro</th>
+            <th>Valor</th>
+            <th>Redondeo</th>
+            <th>Desde</th>
+            <th>Hasta</th>
+            <th>Iglesia</th>
+          </tr>
+        </thead>
         <tbody>
           @for (p of params(); track p.id) {
             <tr>
               <td>{{ label(p.key) }}</td>
-              <td>{{ shown(p) }}</td><td>{{ p.round_to || '' }}</td>
-              <td>{{ p.valid_from }}</td><td>{{ p.valid_to ?? 'vigente' }}</td>
+              <td>{{ shown(p) }}</td>
+              <td>{{ p.round_to || '' }}</td>
+              <td>{{ p.valid_from }}</td>
+              <td>{{ p.valid_to ?? 'vigente' }}</td>
               <td>{{ churchName(p.church_id) }}</td>
             </tr>
           }
@@ -40,7 +53,9 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
         <input type="month" name="from" [(ngModel)]="form.valid_from" />
         <select name="church" [(ngModel)]="form.church_id">
           <option [ngValue]="null">Toda la zona</option>
-          @for (c of churches(); track c.id) { <option [ngValue]="c.id">{{ c.name }}</option> }
+          @for (c of churches(); track c.id) {
+            <option [ngValue]="c.id">{{ c.name }}</option>
+          }
         </select>
         <button type="button" (click)="saveParam()">Guardar</button>
       </div>
@@ -48,10 +63,19 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
 
     <section class="card">
       <h2>Archivo de comprobantes en Google Drive</h2>
-      <p class="hint">Los comprobantes de más de 90 días se copian a la cuenta de Drive de la zona y se borran del almacenamiento de trabajo.
-        Estado: <strong>{{ drive()?.configured ? 'conectado (carpeta ' + drive()?.folder_id + ')' : 'sin configurar' }}</strong></p>
+      <p class="hint">
+        Los comprobantes de más de 90 días se copian a la cuenta de Drive de la zona y se borran del almacenamiento de
+        trabajo. Estado:
+        <strong>{{ drive()?.configured ? 'conectado (carpeta ' + drive()?.folder_id + ')' : 'sin configurar' }}</strong>
+      </p>
       <div class="row">
-        <input name="dtoken" type="password" placeholder="Token de actualización de Google" [(ngModel)]="driveForm.token" autocomplete="off" />
+        <input
+          name="dtoken"
+          type="password"
+          placeholder="Token de actualización de Google"
+          [(ngModel)]="driveForm.token"
+          autocomplete="off"
+        />
         <input name="dfolder" placeholder="ID de la carpeta de Drive" [(ngModel)]="driveForm.folder" />
         <button type="button" (click)="saveDrive()">Conectar Drive</button>
       </div>
@@ -61,15 +85,31 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
     <section class="card">
       <h2>Rubros de gastos</h2>
       <table>
-        <thead><tr><th>Nombre</th><th>Tipo</th><th>Aplica a</th><th>Desde</th><th>Hasta</th><th></th></tr></thead>
+        <thead>
+          <tr>
+            <th>Nombre</th>
+            <th>Tipo</th>
+            <th>Aplica a</th>
+            <th>Desde</th>
+            <th>Hasta</th>
+            <th></th>
+          </tr>
+        </thead>
         <tbody>
           @for (r of rubros(); track r.id) {
             <tr>
               <td>{{ r.name }}</td>
-              <td>{{ r.kind === 'percent' ? (r.value_bp / 100) + ' %' : 'Valor libre' }}{{ r.is_sent ? ' · se envía' : '' }}</td>
+              <td>
+                {{ r.kind === 'percent' ? r.value_bp / 100 + ' %' : 'Valor libre' }}{{ r.is_sent ? ' · se envía' : '' }}
+              </td>
               <td>{{ r.applies_to_all ? 'Todas' : r.church_ids.length + ' iglesias' }}</td>
-              <td>{{ r.first_period.slice(0, 7) }}</td><td>{{ r.last_period?.slice(0, 7) ?? 'permanente' }}</td>
-              <td>@if (!r.last_period) { <button type="button" class="secondary" (click)="end(r)">Terminar</button> }</td>
+              <td>{{ r.first_period.slice(0, 7) }}</td>
+              <td>{{ r.last_period?.slice(0, 7) ?? 'permanente' }}</td>
+              <td>
+                @if (!r.last_period) {
+                  <button type="button" class="secondary" (click)="end(r)">Terminar</button>
+                }
+              </td>
             </tr>
           }
         </tbody>
@@ -78,17 +118,36 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
       <div class="row">
         <input name="rname" placeholder="Nombre (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
         <select name="rkind" [(ngModel)]="rubro.kind">
-          <option value="free_amount">Valor libre</option><option value="percent">Porcentaje</option>
+          <option value="free_amount">Valor libre</option>
+          <option value="percent">Porcentaje</option>
         </select>
-        @if (rubro.kind === 'percent') { <input type="number" name="rpct" step="0.01" min="0" placeholder="% sobre ingresos" [(ngModel)]="rubro.percent" /> }
-        <input type="number" name="rmonths" min="1" placeholder="Meses (vacío = permanente)" [(ngModel)]="rubro.months" />
+        @if (rubro.kind === 'percent') {
+          <input
+            type="number"
+            name="rpct"
+            step="0.01"
+            min="0"
+            placeholder="% sobre ingresos"
+            [(ngModel)]="rubro.percent"
+          />
+        }
+        <input
+          type="number"
+          name="rmonths"
+          min="1"
+          placeholder="Meses (vacío = permanente)"
+          [(ngModel)]="rubro.months"
+        />
         <label><input type="checkbox" name="rsent" [(ngModel)]="rubro.is_sent" /> Se envía</label>
         <label><input type="checkbox" name="rall" [(ngModel)]="rubro.all" /> Todas las iglesias</label>
       </div>
       @if (!rubro.all) {
         <fieldset>
           @for (c of churches(); track c.id) {
-            <label><input type="checkbox" [checked]="rubro.churches.has(c.id)" (change)="toggle(c.id)" /> {{ c.name }}</label>
+            <label
+              ><input type="checkbox" [checked]="rubro.churches.has(c.id)" (change)="toggle(c.id)" />
+              {{ c.name }}</label
+            >
           }
         </fieldset>
       }
@@ -107,11 +166,30 @@ export class Parameters {
   message = signal('');
   isError = signal(false);
   label = (k: string) => PARAM_LABEL[k] ?? k;
-  form = { key: 'district_pct', value: null as number | null, round_to: 0, valid_from: '', church_id: null as string | null };
-  rubro = { name: '', kind: 'free_amount', percent: null as number | null, months: null as number | null, is_sent: true, all: true, churches: new Set<string>() };
+  form = {
+    key: 'district_pct',
+    value: null as number | null,
+    round_to: 0,
+    valid_from: '',
+    church_id: null as string | null,
+  };
+  rubro = {
+    name: '',
+    kind: 'free_amount',
+    percent: null as number | null,
+    months: null as number | null,
+    is_sent: true,
+    all: true,
+    churches: new Set<string>(),
+  };
 
   constructor() {
-    inject(HttpClient).get<Zone[]>(`${environment.apiUrl}/zones`).subscribe((z) => { this.zone = z[0]; this.reload(); });
+    inject(HttpClient)
+      .get<Zone[]>(`${environment.apiUrl}/zones`)
+      .subscribe((z) => {
+        this.zone = z[0];
+        this.reload();
+      });
     this.api.churches().subscribe((c) => this.churches.set(c));
   }
   private reload() {
@@ -121,37 +199,72 @@ export class Parameters {
   }
   saveDrive() {
     this.api.setZoneDrive(this.zone.id, this.driveForm.token, this.driveForm.folder).subscribe({
-      next: (d) => { this.drive.set(d); this.driveForm = { token: '', folder: '' }; this.say('Drive conectado.'); },
+      next: (d) => {
+        this.drive.set(d);
+        this.driveForm = { token: '', folder: '' };
+        this.say('Drive conectado.');
+      },
       error: () => this.say('No se pudo guardar. Revisa el token y el ID de la carpeta.', true),
     });
   }
-  private say(text: string, error = false) { this.message.set(text); this.isError.set(error); }
+  private say(text: string, error = false) {
+    this.message.set(text);
+    this.isError.set(error);
+  }
   private detail(e: { error?: { detail?: unknown } }, fallback: string) {
     return typeof e.error?.detail === 'string' ? e.error.detail : fallback;
   }
-  churchName(id: string | null) { return id ? (this.churches().find((c) => c.id === id)?.name ?? '') : 'Toda la zona'; }
-  shown(p: Parameter) { return p.key === 'deadline_day' ? 'Día ' + p.value : p.value / 100 + ' %'; }
-  toggle(id: string) { const s = this.rubro.churches; s.has(id) ? s.delete(id) : s.add(id); }
+  churchName(id: string | null) {
+    return id ? (this.churches().find((c) => c.id === id)?.name ?? '') : 'Toda la zona';
+  }
+  shown(p: Parameter) {
+    return p.key === 'deadline_day' ? 'Día ' + p.value : p.value / 100 + ' %';
+  }
+  toggle(id: string) {
+    const selected = this.rubro.churches;
+    if (selected.has(id)) selected.delete(id);
+    else selected.add(id);
+  }
 
   saveParam() {
-    if (this.form.value === null || !this.form.valid_from) { this.say('Indica el valor y el mes desde el que aplica.', true); return; }
+    if (this.form.value === null || !this.form.valid_from) {
+      this.say('Indica el valor y el mes desde el que aplica.', true);
+      return;
+    }
     // percentages are typed as % and stored as basis points
     const value = this.form.key === 'deadline_day' ? this.form.value : Math.round(this.form.value * 100);
     this.api.putParameter(this.zone.id, { ...this.form, value, valid_from: this.form.valid_from + '-01' }).subscribe({
-      next: () => { this.say('Parámetro actualizado.'); this.reload(); },
+      next: () => {
+        this.say('Parámetro actualizado.');
+        this.reload();
+      },
       error: (e) => this.say(this.detail(e, 'No se pudo guardar el parámetro.'), true),
     });
   }
   createRubro() {
     const r = this.rubro;
     const body = {
-      name: r.name, kind: r.kind, is_sent: r.is_sent, applies_to_all: r.all, church_ids: [...r.churches],
-      value_bp: r.kind === 'percent' ? Math.round((r.percent ?? 0) * 100) : 0, duration_months: r.months || null,
+      name: r.name,
+      kind: r.kind,
+      is_sent: r.is_sent,
+      applies_to_all: r.all,
+      church_ids: [...r.churches],
+      value_bp: r.kind === 'percent' ? Math.round((r.percent ?? 0) * 100) : 0,
+      duration_months: r.months || null,
     };
     this.api.createRubro(this.zone.id, body).subscribe({
-      next: () => { this.say('Rubro creado.'); this.rubro.name = ''; this.reload(); },
+      next: () => {
+        this.say('Rubro creado.');
+        this.rubro.name = '';
+        this.reload();
+      },
       error: (e) => this.say(this.detail(e, 'No se pudo crear el rubro. Revisa los datos.'), true),
     });
   }
-  end(r: Rubro) { this.api.endRubro(r.id).subscribe(() => { this.say('Rubro terminado desde este mes.'); this.reload(); }); }
+  end(r: Rubro) {
+    this.api.endRubro(r.id).subscribe(() => {
+      this.say('Rubro terminado desde este mes.');
+      this.reload();
+    });
+  }
 }

@@ -2,7 +2,12 @@ import { Injectable, inject } from '@angular/core';
 import { ApiService } from './api.service';
 import { localDb } from './local-db';
 
-interface Pending { reportId: string; lineType: 'service' | 'expense'; lineId: string; file: File }
+interface Pending {
+  reportId: string;
+  lineType: 'service' | 'expense';
+  lineId: string;
+  file: File;
+}
 
 /** Receipts picked while offline wait on the device and are sent when the connection returns. */
 @Injectable({ providedIn: 'root' })
@@ -26,7 +31,9 @@ export class UploadQueue {
         if (p.reportId !== reportId) continue;
         try {
           await new Promise<void>((resolve, reject) =>
-            this.api.upload(p.reportId, p.file, p.lineType, p.lineId).subscribe({ next: () => resolve(), error: reject }),
+            this.api
+              .upload(p.reportId, p.file, p.lineType, p.lineId)
+              .subscribe({ next: () => resolve(), error: reject }),
           );
           await localDb.delete('uploads', key);
           sent++;

@@ -33,11 +33,17 @@ export const localDb = {
     return ((await run<T | undefined>(store, 'readonly', (s) => s.get(key))) as T) ?? null;
   },
   async put(store: Store, key: string, value: unknown): Promise<void> {
-    if (!available()) { memory[store].set(key, value); return; }
+    if (!available()) {
+      memory[store].set(key, value);
+      return;
+    }
     await run(store, 'readwrite', (s) => s.put(value, key));
   },
   async delete(store: Store, key: string): Promise<void> {
-    if (!available()) { memory[store].delete(key); return; }
+    if (!available()) {
+      memory[store].delete(key);
+      return;
+    }
     await run(store, 'readwrite', (s) => s.delete(key));
   },
   async entries<T>(store: Store): Promise<[string, T][]> {
