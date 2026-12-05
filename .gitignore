@@ -1,0 +1,39 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Node / Angular
+node_modules/
+dist/
+.angular/
+coverage/
+*.log
+
+# Vercel
+.vercel/
+
+# Private client material (contains personal data; never commit)
+docs-cliente/
+client-files/
+*.xlsx
+*.pdf
+!docs/**/*.pdf
