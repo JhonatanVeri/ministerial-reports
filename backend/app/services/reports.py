@@ -1,0 +1,454 @@
+"""Report life cycle: creation, editing, submission, review and visibility rules."""
+
+import uuid
+from dataclasses import asdict
+from datetime import date, datetime
+
+from fastapi import HTTPException, status
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import (
+    AccessRequest,
+    AccessRequestStatus,
+    Church,
+    DirectoryEntry,
+    ExpenseLine,
+    Observation,
+    ParamKey,
+    PastorAssignment,
+    Report,
+    ReportDonor,
+    ReportEvent,
+    ReportStatus,
+    ServiceRow,
+    User,
+)
+from app.models.common import today_local, utcnow
+from app.schemas.report import ReportDocument, ReportUpdate
+from app.services import access, attachments, notifications
+from app.services.calculations import ManualLine, Summary, SummaryInput, build_summary
+from app.services.parameters import (
+    applicable_rubros,
+    deadline_for,
+    free_rubros,
+    month_start,
+    percent_rubros,
+    previous_month,
+    resolve_parameter,
+)
+
+EDITABLE = (
+    ReportStatus.DRAFT,
+    ReportStatus.RETURNED,
+    ReportStatus.SUBMITTED,
+    ReportStatus.RECEIVED,
+)
+
+
+# ---------- computation ----------
+def compute_summary(db: Session, report: Report) -> Summary:
+    church = db.get(Church, report.church_id)
+    on = report.period
+    district_bp, district_round = resolve_parameter(db, church, ParamKey.DISTRICT_PCT, on)
+    finca_bp, finca_round = resolve_parameter(db, church, ParamKey.FINCA_PCT, on)
+    rubros = percent_rubros(applicable_rubros(db, church, report.period))
+    return build_summary(
+        SummaryInput(
+            tithes=sum(s.tithes for s in report.services),
+            offerings=sum(s.offerings for s in report.services),
+            special_sunday_offering=report.special_sunday_offering,
+            previous_balance=report.previous_balance,
+            donors_total=sum(d.amount for d in report.donors),
+            various_offerings=report.various_offerings,
+            district_bp=district_bp,
+            district_round=district_round,
+            finca_bp=finca_bp,
+            finca_round=finca_round,
+            percent_rubros=[(str(r.id), r.name, r.value_bp, r.round_to, r.is_sent) for r in rubros],
+            manual_lines=[ManualLine(e.name, e.amount, e.is_sent) for e in report.expenses],
+            active_members=report.active_members,
+            inactive_members=report.inactive_members,
+        )
+    )
+
+
+def summary_to_dict(summary: Summary) -> dict:
+    data = asdict(summary)
+    data["is_consistent"] = summary.is_consistent
+    return data
+
+
+def late_days(report: Report) -> int:
+    if report.due_date is None:
+        return 0
+    reference = report.submitted_at.date() if report.submitted_at else today_local()
+    if report.status in (ReportStatus.DRAFT, ReportStatus.RETURNED) and report.submitted_at is None:
+        reference = today_local()
+    return max(0, (reference - report.due_date).days)
+
+
+def record_event(
+    db: Session, report: Report, actor: User, event_type: str, payload: dict | None = None
+) -> None:
+    db.add(
+        ReportEvent(
+            report_id=report.id, actor_id=actor.id, event_type=event_type, payload=payload or {}
+        )
+    )
+
+
+# ---------- visibility ----------
+def _first_assignment_start(db: Session, user: User, church_id: uuid.UUID) -> date | None:
+    return db.scalar(
+        select(func.min(PastorAssignment.start_date)).where(
+            PastorAssignment.user_id == user.id, PastorAssignment.church_id == church_id
+        )
+    )
+
+
+def has_access_grant(db: Session, user: User, church_id: uuid.UUID, period: date) -> bool:
+    return (
+        db.scalar(
+            select(AccessRequest.id).where(
+                AccessRequest.requester_id == user.id,
+                AccessRequest.church_id == church_id,
+                AccessRequest.period == period,
+                AccessRequest.status == AccessRequestStatus.APPROVED,
+            )
+        )
+        is not None
+    )
+
+
+def can_edit(db: Session, user: User, report: Report) -> bool:
+    return report.church_id in access.assigned_church_ids(db, user)
+
+
+def can_view_live(db: Session, user: User, report: Report) -> bool:
+    """Assigned pastors see reports from their arrival on, plus the ones the zonal opened."""
+    if not can_edit(db, user, report):
+        return False
+    start = _first_assignment_start(db, user, report.church_id)
+    if start is not None and report.period >= month_start(start):
+        return True
+    return has_access_grant(db, user, report.church_id, report.period)
+
+
+def can_view_snapshot(db: Session, user: User, report: Report) -> bool:
+    """A zonal pastor opens a report only after marking it as received."""
+    church = db.get(Church, report.church_id)
+    return church.zone_id in access.zonal_zone_ids(db, user) and report.received_at is not None
+
+
+def get_report(db: Session, user: User, report_id: uuid.UUID) -> tuple[Report, bool]:
+    """Return (report, live). `live` is False when only the last sent copy may be shown."""
+    report = db.get(Report, report_id)
+    if report is not None:
+        if can_view_live(db, user, report):
+            return report, True
+        if can_view_snapshot(db, user, report):
+            return report, False
+    raise HTTPException(status.HTTP_404_NOT_FOUND, "Report not found")
+
+
+def require_editor(db: Session, user: User, report_id: uuid.UUID) -> Report:
+    report, live = get_report(db, user, report_id)
+    if not live or not can_edit(db, user, report):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot edit this report")
+    return report
+
+
+# ---------- create ----------
+def create_report(
+    db: Session, user: User, church_id: uuid.UUID, period: date, copy_from_previous: bool
+) -> Report:
+    church = access.ensure_can_edit_church(db, user, church_id)
+    if period.day != 1:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "The period must be the first day of a month"
+        )
+    if period > month_start(today_local()):
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST, "Reports cannot be created for future months"
+        )
+    exists = db.scalar(
+        select(Report.id).where(Report.church_id == church.id, Report.period == period)
+    )
+    if exists is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "A report for that month already exists")
+
+    previous_period = previous_month(period)
+    previous = db.scalar(
+        select(Report).where(Report.church_id == church.id, Report.period == previous_period)
+    )
+    previous_visible = previous is not None and can_view_live(db, user, previous)
+
+    report = Report(
+        church_id=church.id,
+        period=period,
+        place=church.place,
+        pastor_name=user.full_name,
+        created_by=user.id,
+        due_date=deadline_for(db, church, period),
+    )
+    if previous is not None:
+        # The balance is a number the church carries forward, not private report content.
+        report.previous_balance = compute_summary(db, previous).cash_balance
+    db.add(report)
+    db.flush()
+
+    position = 0
+    if previous is not None and copy_from_previous and previous_visible:
+        for donor in previous.donors:
+            db.add(
+                ReportDonor(
+                    report_id=report.id,
+                    directory_id=donor.directory_id,
+                    full_name=donor.full_name,
+                    document_id=donor.document_id,
+                    amount=donor.amount,
+                )
+            )
+        for line in previous.expenses:
+            db.add(
+                ExpenseLine(
+                    report_id=report.id,
+                    rubro_id=line.rubro_id,
+                    name=line.name,
+                    amount=line.amount,
+                    is_sent=line.is_sent,
+                    position=position,
+                )
+            )
+            position += 1
+    elif previous is not None and copy_from_previous:
+        # New pastor: only the structure (names), never amounts or donor figures.
+        for line in previous.expenses:
+            db.add(
+                ExpenseLine(
+                    report_id=report.id,
+                    rubro_id=line.rubro_id,
+                    name=line.name,
+                    amount=0,
+                    is_sent=line.is_sent,
+                    position=position,
+                )
+            )
+            position += 1
+
+    present = {
+        e.rubro_id
+        for e in db.scalars(select(ExpenseLine).where(ExpenseLine.report_id == report.id))
+    }
+    for rubro in free_rubros(applicable_rubros(db, church, period)):
+        if rubro.id not in present:
+            db.add(
+                ExpenseLine(
+                    report_id=report.id,
+                    rubro_id=rubro.id,
+                    name=rubro.name,
+                    amount=0,
+                    is_sent=rubro.is_sent,
+                    position=position,
+                )
+            )
+            position += 1
+
+    record_event(db, report, user, "created", {"copy_from_previous": copy_from_previous})
+    db.commit()
+    db.refresh(report)
+    return report
+
+
+# ---------- update ----------
+SCALARS = [
+    "place",
+    "pastor_name",
+    "converts",
+    "reinstated",
+    "integrated",
+    "transferred",
+    "retired",
+    "baptized_water",
+    "baptized_spirit",
+    "divine_healing",
+    "lay_members",
+    "deaths",
+    "active_members",
+    "inactive_members",
+    "adherents",
+    "averages",
+    "previous_balance",
+    "special_sunday_offering",
+    "various_offerings",
+]
+
+
+def _sync(
+    db: Session, report: Report, relation: str, model, items, fields: list[str]
+) -> set[uuid.UUID]:
+    """Upsert children by id and return the ids of the ones that were removed."""
+    existing = {row.id: row for row in getattr(report, relation)}
+    keep: set[uuid.UUID] = set()
+    for position, item in enumerate(items):
+        row = existing.get(item.id) if item.id else None
+        if row is None:
+            row = model(report_id=report.id)
+            if item.id:
+                row.id = item.id
+            getattr(report, relation).append(row)
+        for field in fields:
+            setattr(row, field, getattr(item, field))
+        if hasattr(row, "position"):
+            row.position = position
+        keep.add(row.id)
+    removed = set(existing) - keep
+    for row_id in removed:
+        getattr(report, relation).remove(existing[row_id])
+    return removed
+
+
+def update_report(db: Session, user: User, report: Report, payload: ReportUpdate) -> Report:
+    if report.version != payload.version:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            detail={"message": "The report changed since you loaded it", "version": report.version},
+        )
+    for field in SCALARS:
+        setattr(report, field, getattr(payload, field))
+
+    directory_ids = {d.directory_id for d in payload.donors if d.directory_id}
+    if directory_ids:
+        owned = set(
+            db.scalars(
+                select(DirectoryEntry.id).where(
+                    DirectoryEntry.church_id == report.church_id,
+                    DirectoryEntry.id.in_(directory_ids),
+                )
+            )
+        )
+        if owned != directory_ids:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "A donor is not in this church's directory"
+            )
+
+    removed = _sync(
+        db,
+        report,
+        "services",
+        ServiceRow,
+        payload.services,
+        ["date", "kind", "adults", "children", "tithes", "offerings"],
+    )
+    removed |= _sync(
+        db,
+        report,
+        "donors",
+        ReportDonor,
+        payload.donors,
+        ["directory_id", "full_name", "document_id", "amount"],
+    )
+    removed |= _sync(
+        db,
+        report,
+        "expenses",
+        ExpenseLine,
+        payload.expenses,
+        ["rubro_id", "name", "amount", "is_sent"],
+    )
+    attachments.purge_lines(db, report.id, removed)
+
+    report.version += 1
+    if report.status == ReportStatus.RECEIVED:
+        report.status = ReportStatus.DRAFT  # edited after review: must be sent again as an update
+    db.flush()
+    if report.status == ReportStatus.SUBMITTED:
+        report.snapshot = build_snapshot(db, report)  # not yet received: changes show up directly
+    record_event(db, report, user, "updated", {"version": report.version})
+    db.commit()
+    db.refresh(report)
+    return report
+
+
+def build_snapshot(db: Session, report: Report) -> dict:
+    db.refresh(report)
+    document = ReportDocument.model_validate(report).model_dump(mode="json")
+    return {"document": document, "summary": summary_to_dict(compute_summary(db, report))}
+
+
+# ---------- workflow ----------
+def submit_report(db: Session, user: User, report: Report) -> Report:
+    if report.status not in (ReportStatus.DRAFT, ReportStatus.RETURNED):
+        raise HTTPException(status.HTTP_409_CONFLICT, "The report was already sent")
+    if not report.services:
+        raise HTTPException(422, "Add at least one meeting date")
+    summary = compute_summary(db, report)
+    if not summary.is_consistent:
+        raise HTTPException(
+            422,
+            detail={
+                "message": "Donors and offerings do not match the collected amounts",
+                "tithes_match": summary.tithes_match,
+                "offerings_match": summary.offerings_match,
+            },
+        )
+    was_received = report.received_at is not None
+    report.snapshot = build_snapshot(db, report)
+    report.submitted_at = utcnow()
+    report.status = ReportStatus.RECEIVED if was_received else ReportStatus.SUBMITTED
+    event = "update_sent" if was_received else "submitted"
+    record_event(db, report, user, event, {"version": report.version})
+    db.commit()
+    notifications.notify_zonal(db, report, updated=was_received)
+    return report
+
+
+def receive_report(db: Session, user: User, report: Report) -> Report:
+    if report.status != ReportStatus.SUBMITTED:
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only sent reports can be received")
+    submitter = db.scalar(
+        select(ReportEvent.actor_id)
+        .where(ReportEvent.report_id == report.id, ReportEvent.event_type == "submitted")
+        .order_by(ReportEvent.created_at.desc())
+    )
+    report.status = ReportStatus.RECEIVED
+    report.received_at = utcnow()
+    report.received_by = user.id
+    report.self_reviewed = submitter == user.id
+    record_event(db, report, user, "received", {"self_reviewed": report.self_reviewed})
+    db.commit()
+    return report
+
+
+def return_report(
+    db: Session, user: User, report: Report, text: str, attachment_id: uuid.UUID | None
+) -> Observation:
+    if report.status not in (ReportStatus.SUBMITTED, ReportStatus.RECEIVED):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Only sent reports can be returned")
+    observation = Observation(
+        report_id=report.id, author_id=user.id, text=text, attachment_id=attachment_id
+    )
+    db.add(observation)
+    report.status = ReportStatus.RETURNED
+    report.received_at = None  # it must be sent and received again
+    report.received_by = None
+    record_event(db, report, user, "returned", {"observation": text[:200]})
+    db.commit()
+    notifications.notify_pastors(db, report, text)
+    return observation
+
+
+def effective_status(report: Report) -> tuple[str, bool]:
+    """Status shown to the zonal pastor and whether an update is pending behind it."""
+    if report.status == ReportStatus.DRAFT and report.received_at is not None:
+        return ReportStatus.RECEIVED.value, True
+    return report.status.value, False
+
+
+def period_label(period: date) -> str:
+    return period.strftime("%Y-%m")
+
+
+def now() -> datetime:
+    return utcnow()
