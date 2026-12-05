@@ -1,0 +1,55 @@
+import { Component, inject, input, output, signal } from '@angular/core';
+import { ApiService } from '../../core/api.service';
+import { Attachment } from '../../core/models';
+
+/** Receipts (photo or PDF, max 5 MB) linked to one service row or one expense line. */
+@Component({
+  selector: 'app-receipts',
+  template: `
+    @for (a of items(); track a.id) {
+      <span class="chip">
+        <a href="#" (click)="open($event, a)">{{ a.original_name }}</a>
+        @if (editable()) { <button type="button" class="secondary" (click)="remove(a)" aria-label="Eliminar comprobante">×</button> }
+      </span>
+    }
+    @if (editable() && persisted()) {
+      <label class="file">+ Comprobante
+        <input type="file" accept="image/*,application/pdf" capture="environment" (change)="pick($event)" hidden />
+      </label>
+    } @else if (editable()) { <small class="hint">Guarda para adjuntar comprobantes.</small> }
+    @if (error()) { <small class="error">{{ error() }}</small> }
+  `,
+  styles: `.chip { display: inline-flex; gap: .3rem; align-items: center; background: #eef2f6; padding: .1rem .5rem; border-radius: 12px; margin-right: .3rem; }
+    .file { display: inline-block; color: var(--c); cursor: pointer; }`,
+})
+export class Receipts {
+  private api = inject(ApiService);
+  reportId = input.required<string>();
+  lineType = input.required<'service' | 'expense'>();
+  lineId = input.required<string>();
+  all = input.required<Attachment[]>();
+  editable = input(false);
+  persisted = input(false);
+  changed = output<void>();
+  error = signal('');
+
+  items() { return this.all().filter((a) => a.line_id === this.lineId()); }
+
+  pick(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { this.error.set('El archivo supera 5 MB.'); return; }
+    this.error.set('');
+    this.api.upload(this.reportId(), file, this.lineType(), this.lineId()).subscribe({
+      next: () => this.changed.emit(),
+      error: (e) => this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo subir el archivo.'),
+    });
+  }
+  remove(a: Attachment) { this.api.deleteAttachment(a.id).subscribe(() => this.changed.emit()); }
+  open(event: Event, a: Attachment) {
+    event.preventDefault();
+    this.api.downloadUrl(a.id).subscribe((r) => window.open(r.url, '_blank', 'noopener'));
+  }
+}
