@@ -10,10 +10,19 @@ import { AuthService } from '../../core/auth.service';
     <section class="card">
       <h2>Verificación en dos pasos</h2>
       @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
+      @if (recovery().length) {
+        <div class="obs" role="alert">
+          <p><strong>Guarda estos códigos de recuperación.</strong> Cada uno sirve una sola vez si pierdes tu celular.
+            No volverán a mostrarse.</p>
+          <ul>@for (c of recovery(); track c) { <li><code>{{ c }}</code></li> }</ul>
+          <button type="button" class="secondary" (click)="recovery.set([])">Ya los guardé</button>
+        </div>
+      }
       @if (enabled()) {
-        <p>Está <strong>activada</strong>. Para desactivarla escribe tu contraseña y un código actual.</p>
+        <p>Está <strong>activada</strong>. Para cambiar los códigos de recuperación o desactivarla escribe tu contraseña y un código actual (o uno de recuperación).</p>
         <label>Contraseña <input type="password" name="pw" [(ngModel)]="password" autocomplete="current-password" /></label>
-        <label>Código <input name="c1" inputmode="numeric" maxlength="6" [(ngModel)]="code" /></label>
+        <label>Código <input name="c1" maxlength="12" [(ngModel)]="code" /></label>
+        <button type="button" (click)="regenerate()">Generar nuevos códigos de recuperación</button>
         <button type="button" class="secondary" (click)="disable()">Desactivar</button>
       } @else if (secret()) {
         <p>1. En tu aplicación autenticadora (Google Authenticator, Authy, etc.) agrega una cuenta con esta clave:</p>
@@ -36,6 +45,7 @@ export class Security {
   enabled = signal(inject(AuthService).user()?.totp_enabled ?? false);
   message = signal('');
   isError = signal(false);
+  recovery = signal<string[]>([]);
   code = '';
   password = '';
 
@@ -52,8 +62,14 @@ export class Security {
   }
   enable() {
     this.auth.twoFactorEnable(this.code).subscribe({
-      next: () => { this.enabled.set(true); this.secret.set(''); this.code = ''; this.say('Verificación en dos pasos activada.'); },
+      next: (r) => { this.enabled.set(true); this.secret.set(''); this.code = ''; this.recovery.set(r.recovery_codes); this.say('Verificación en dos pasos activada.'); },
       error: () => this.say('El código no es válido. Revisa la hora de tu celular e intenta de nuevo.', true),
+    });
+  }
+  regenerate() {
+    this.auth.newRecoveryCodes(this.password, this.code).subscribe({
+      next: (r) => { this.recovery.set(r.recovery_codes); this.code = ''; this.password = ''; this.say('Códigos nuevos generados; los anteriores ya no sirven.'); },
+      error: () => this.say('Contraseña o código incorrectos.', true),
     });
   }
   disable() {

@@ -72,4 +72,9 @@ export class ApiService {
   createChurch(zone_id: string, name: string, place: string) { return this.http.post<Church>(this.url('/churches'), { zone_id, name, place }); }
   inviteUser(body: Record<string, unknown>) { return this.http.post<User>(this.url('/users'), body); }
   resendInvitation(id: string) { return this.http.post(this.url(`/users/${id}/resend-invitation`), {}); }
+
+  zoneDrive(zoneId: string) { return this.http.get<{ configured: boolean; folder_id: string | null }>(this.url(`/zones/${zoneId}/drive`)); }
+  setZoneDrive(zoneId: string, refresh_token: string, folder_id: string) {
+    return this.http.put<{ configured: boolean; folder_id: string | null }>(this.url(`/zones/${zoneId}/drive`), { refresh_token, folder_id });
+  }
 }

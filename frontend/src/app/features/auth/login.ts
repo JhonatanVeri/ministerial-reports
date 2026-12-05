@@ -13,8 +13,8 @@ import { AuthService } from '../../core/auth.service';
         <label>Correo <input type="email" name="email" [(ngModel)]="email" required autocomplete="username" /></label>
         <label>Contraseña <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" /></label>
         @if (needsCode()) {
-          <label>Código de verificación (aplicación autenticadora)
-            <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" [(ngModel)]="code" />
+          <label>Código de verificación (o un código de recuperación)
+            <input name="code" autocomplete="one-time-code" maxlength="12" [(ngModel)]="code" />
           </label>
         }
         @if (error()) { <p class="error" role="alert">{{ error() }}</p> }

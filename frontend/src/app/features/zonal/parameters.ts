@@ -47,6 +47,18 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
     </section>
 
     <section class="card">
+      <h2>Archivo de comprobantes en Google Drive</h2>
+      <p class="hint">Los comprobantes de más de 90 días se copian a la cuenta de Drive de la zona y se borran del almacenamiento de trabajo.
+        Estado: <strong>{{ drive()?.configured ? 'conectado (carpeta ' + drive()?.folder_id + ')' : 'sin configurar' }}</strong></p>
+      <div class="row">
+        <input name="dtoken" type="password" placeholder="Token de actualización de Google" [(ngModel)]="driveForm.token" autocomplete="off" />
+        <input name="dfolder" placeholder="ID de la carpeta de Drive" [(ngModel)]="driveForm.folder" />
+        <button type="button" (click)="saveDrive()">Conectar Drive</button>
+      </div>
+      <p class="hint">Cómo obtener el token y la carpeta: guía de despliegue, sección «Google Drive archive».</p>
+    </section>
+
+    <section class="card">
       <h2>Rubros de gastos</h2>
       <table>
         <thead><tr><th>Nombre</th><th>Tipo</th><th>Aplica a</th><th>Desde</th><th>Hasta</th><th></th></tr></thead>
@@ -90,6 +102,8 @@ export class Parameters {
   params = signal<Parameter[]>([]);
   rubros = signal<Rubro[]>([]);
   churches = signal<Church[]>([]);
+  drive = signal<{ configured: boolean; folder_id: string | null } | null>(null);
+  driveForm = { token: '', folder: '' };
   message = signal('');
   isError = signal(false);
   label = (k: string) => PARAM_LABEL[k] ?? k;
@@ -103,6 +117,13 @@ export class Parameters {
   private reload() {
     this.api.parameters(this.zone.id).subscribe((p) => this.params.set(p));
     this.api.rubros(this.zone.id).subscribe((r) => this.rubros.set(r));
+    this.api.zoneDrive(this.zone.id).subscribe((d) => this.drive.set(d));
+  }
+  saveDrive() {
+    this.api.setZoneDrive(this.zone.id, this.driveForm.token, this.driveForm.folder).subscribe({
+      next: (d) => { this.drive.set(d); this.driveForm = { token: '', folder: '' }; this.say('Drive conectado.'); },
+      error: () => this.say('No se pudo guardar. Revisa el token y el ID de la carpeta.', true),
+    });
   }
   private say(text: string, error = false) { this.message.set(text); this.isError.set(error); }
   private detail(e: { error?: { detail?: unknown } }, fallback: string) {
