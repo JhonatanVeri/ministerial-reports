@@ -36,6 +36,7 @@ from app.schemas.auth import (
     TotpSetupOut,
     UserOut,
 )
+from app.services import login_code
 from app.services.invitations import send_password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -84,7 +85,13 @@ def login(payload: LoginIn, db: DbSession) -> TokenOut:
             "Too many failed attempts. Try again in a few minutes.",
         )
     valid = verify_password(payload.password, user.password_hash)
-    if valid and user.totp_enabled:
+    if valid and settings.email_login_code:
+        if not payload.code:
+            login_code.issue(user)
+            db.commit()
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "two_factor_required")
+        valid = login_code.verify(user, payload.code)
+    elif valid and user.totp_enabled:
         if not payload.code:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "two_factor_required")
         valid = _second_factor_ok(user, payload.code)
@@ -98,6 +105,12 @@ def login(payload: LoginIn, db: DbSession) -> TokenOut:
     user.failed_logins = 0
     user.locked_until = None
     return _open_session(user, db)
+
+
+@router.get("/config")
+def auth_config() -> dict[str, bool]:
+    """Lets the sign-in and security screens know which second factor is in use."""
+    return {"email_login_code": get_settings().email_login_code}
 
 
 @router.post("/accept-data-notice", response_model=UserOut)
