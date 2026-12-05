@@ -6,12 +6,15 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
+from app.core.crypto import decrypt, encrypt
 from app.core.security import (
     TokenError,
     create_access_token,
     decode_invitation_token,
     decode_reset_token,
     hash_password,
+    hash_recovery_code,
+    new_recovery_codes,
     new_totp_secret,
     password_fingerprint,
     totp_uri,
@@ -25,6 +28,7 @@ from app.schemas.auth import (
     ChangePasswordIn,
     ForgotPasswordIn,
     LoginIn,
+    RecoveryCodesOut,
     ResetPasswordIn,
     TokenOut,
     TotpCodeIn,
@@ -44,6 +48,19 @@ def _open_session(user: User, db) -> TokenOut:
         access_token=create_access_token(user.id, user.session_id),
         user=UserOut.model_validate(user),
     )
+
+
+def _second_factor_ok(user: User, code: str) -> bool:
+    """A current authenticator code, or an unused recovery code (which is then consumed)."""
+    if verify_totp(decrypt(user.totp_secret or ""), code):
+        return True
+    digest = hash_recovery_code(code)
+    remaining = list(user.recovery_code_hashes or [])
+    if digest in remaining:
+        remaining.remove(digest)
+        user.recovery_code_hashes = remaining
+        return True
+    return False
 
 
 def _aware(moment):
@@ -70,7 +87,7 @@ def login(payload: LoginIn, db: DbSession) -> TokenOut:
     if valid and user.totp_enabled:
         if not payload.code:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "two_factor_required")
-        valid = verify_totp(user.totp_secret or "", payload.code)
+        valid = _second_factor_ok(user, payload.code)
     if not valid:
         user.failed_logins += 1
         if user.failed_logins >= settings.max_failed_logins:
@@ -99,17 +116,44 @@ def totp_setup(user: CurrentUser, db: DbSession) -> TotpSetupOut:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Two-factor is for zonal pastors and admins")
     if user.totp_enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already enabled")
-    user.totp_secret = new_totp_secret()
+    secret = new_totp_secret()
+    user.totp_secret = encrypt(secret)
     db.commit()
-    return TotpSetupOut(secret=user.totp_secret, uri=totp_uri(user.totp_secret, user.email))
+    return TotpSetupOut(secret=secret, uri=totp_uri(secret, user.email))
 
 
-@router.post("/2fa/enable", status_code=status.HTTP_204_NO_CONTENT)
-def totp_enable(payload: TotpCodeIn, user: CurrentUser, db: DbSession) -> None:
-    if not user.totp_secret or not verify_totp(user.totp_secret, payload.code):
+def _store_new_recovery_codes(user: User) -> list[str]:
+    codes = new_recovery_codes()
+    user.recovery_code_hashes = [hash_recovery_code(code) for code in codes]
+    return codes
+
+
+@router.post("/2fa/enable", response_model=RecoveryCodesOut)
+def totp_enable(payload: TotpCodeIn, user: CurrentUser, db: DbSession) -> RecoveryCodesOut:
+    """Confirm enrolment. The one-time recovery codes are returned only here."""
+    if not user.totp_secret or not verify_totp(decrypt(user.totp_secret), payload.code):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid code")
     user.totp_enabled = True
+    codes = _store_new_recovery_codes(user)
     db.commit()
+    return RecoveryCodesOut(recovery_codes=codes)
+
+
+@router.post("/2fa/recovery-codes", response_model=RecoveryCodesOut)
+def totp_new_recovery_codes(
+    payload: TotpDisableIn, user: CurrentUser, db: DbSession
+) -> RecoveryCodesOut:
+    """Replace the recovery codes (the old ones stop working). Needs password and a code."""
+    ok = (
+        user.totp_enabled
+        and verify_password(payload.password, user.password_hash)
+        and _second_factor_ok(user, payload.code)
+    )
+    if not ok:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid password or code")
+    codes = _store_new_recovery_codes(user)
+    db.commit()
+    return RecoveryCodesOut(recovery_codes=codes)
 
 
 @router.post("/2fa/disable", status_code=status.HTTP_204_NO_CONTENT)
@@ -117,12 +161,13 @@ def totp_disable(payload: TotpDisableIn, user: CurrentUser, db: DbSession) -> No
     ok = (
         user.totp_enabled
         and verify_password(payload.password, user.password_hash)
-        and verify_totp(user.totp_secret or "", payload.code)
+        and _second_factor_ok(user, payload.code)
     )
     if not ok:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid password or code")
     user.totp_enabled = False
     user.totp_secret = None
+    user.recovery_code_hashes = None
     db.commit()
 
 

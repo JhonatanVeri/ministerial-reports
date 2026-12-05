@@ -69,4 +69,8 @@ class TotpCodeIn(BaseModel):
 
 class TotpDisableIn(BaseModel):
     password: str
-    code: str
+    code: str  # a current authenticator code or an unused recovery code
+
+
+class RecoveryCodesOut(BaseModel):
+    recovery_codes: list[str]
