@@ -7,8 +7,9 @@ from app.core.config import get_settings
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    if settings.secret_key.startswith("dev-only") and not settings.database_url.startswith("sqlite"):
-        raise RuntimeError("SECRET_KEY must be set to a strong random value outside local development")
+    insecure_key = settings.secret_key.startswith("dev-only")
+    if insecure_key and not settings.database_url.startswith("sqlite"):
+        raise RuntimeError("SECRET_KEY must be a strong random value outside local development")
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
