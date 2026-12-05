@@ -4,6 +4,7 @@ import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
+import { UploadQueue } from '../../core/upload-queue';
 import { Receipts } from './receipts';
 import { Attachment, Donor, EVENT_LABEL, Expense, Observation, Report, ReportEvent, STATUS_LABEL, Service, money } from '../../core/models';
 
@@ -152,6 +153,7 @@ export class ReportForm {
   history = signal<ReportEvent[] | null>(null);
   eventLabel = (t: string) => EVENT_LABEL[t] ?? t;
   private drafts = inject(DraftStore);
+  private uploads = inject(UploadQueue);
   observation = '';
   m = money;
   status = (s: string) => STATUS_LABEL[s] ?? s;
@@ -159,7 +161,10 @@ export class ReportForm {
 
   constructor() {
     this.load();
-    window.addEventListener('online', () => { if (this.unsynced() && this.report()?.editable) this.save(); });
+    window.addEventListener('online', () => {
+      if (this.unsynced() && this.report()?.editable) this.save();
+      this.uploads.flush(this.id).then((n) => { if (n > 0) this.loadFiles(); });
+    });
   }
 
   toggleHistory() {
@@ -193,14 +198,15 @@ export class ReportForm {
 
   private load() {
     this.api.report(this.id).subscribe({
-      next: (r) => {
-        const draft = r.editable ? this.drafts.usable(r.id, r.version) : null;
+      next: async (r) => {
+        const draft = r.editable ? await this.drafts.usable(r.id, r.version) : null;
         this.markSaved(r);
         if (draft) {
           r.document = draft.document;
           this.unsynced.set(true);
         }
         this.report.set(r);
+        this.uploads.flush(r.id).then((n) => { if (n > 0) this.loadFiles(); });
       },
       error: () => {
         this.fail('No se pudo abrir el reporte. Revisa tu conexión.');

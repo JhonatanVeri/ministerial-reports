@@ -1,5 +1,6 @@
 import { Component, inject, input, output, signal } from '@angular/core';
 import { ApiService } from '../../core/api.service';
+import { UploadQueue } from '../../core/upload-queue';
 import { Attachment } from '../../core/models';
 
 /** Receipts (photo or PDF, max 5 MB) linked to one service row or one expense line. */
@@ -17,6 +18,7 @@ import { Attachment } from '../../core/models';
         <input type="file" accept="image/*,application/pdf" capture="environment" (change)="pick($event)" hidden />
       </label>
     } @else if (editable()) { <small class="hint">Guarda para adjuntar comprobantes.</small> }
+    @if (queued() > 0) { <small class="hint">{{ queued() }} comprobante(s) esperan conexión para subirse.</small> }
     @if (error()) { <small class="error">{{ error() }}</small> }
   `,
   styles: `.chip { display: inline-flex; gap: .3rem; align-items: center; background: #eef2f6; padding: .1rem .5rem; border-radius: 12px; margin-right: .3rem; }
@@ -24,6 +26,7 @@ import { Attachment } from '../../core/models';
 })
 export class Receipts {
   private api = inject(ApiService);
+  private queue = inject(UploadQueue);
   reportId = input.required<string>();
   lineType = input.required<'service' | 'expense'>();
   lineId = input.required<string>();
@@ -31,6 +34,7 @@ export class Receipts {
   editable = input(false);
   persisted = input(false);
   changed = output<void>();
+  queued = signal(0);
   error = signal('');
 
   items() { return this.all().filter((a) => a.line_id === this.lineId()); }
@@ -44,7 +48,14 @@ export class Receipts {
     this.error.set('');
     this.api.upload(this.reportId(), file, this.lineType(), this.lineId()).subscribe({
       next: () => this.changed.emit(),
-      error: (e) => this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo subir el archivo.'),
+      error: (e) => {
+        if (e.status === 0) {
+          // offline: keep the file on the device and send it when the connection returns
+          this.queue.add(this.reportId(), this.lineType(), this.lineId(), file).then(() => this.queued.update((n) => n + 1));
+        } else {
+          this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo subir el archivo.');
+        }
+      },
     });
   }
   remove(a: Attachment) { this.api.deleteAttachment(a.id).subscribe(() => this.changed.emit()); }
