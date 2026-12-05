@@ -178,6 +178,16 @@ def create_report(
     if exists is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "A report for that month already exists")
 
+    arrival = _first_assignment_start(db, user, church.id)
+    if not (arrival is not None and period >= month_start(arrival)) and not has_access_grant(
+        db, user, church.id, period
+    ):
+        # Otherwise the pastor could create a report that he is then not allowed to open.
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "That month is before your arrival at this church; ask the zonal pastor for access",
+        )
+
     previous_period = previous_month(period)
     previous = db.scalar(
         select(Report).where(Report.church_id == church.id, Report.period == previous_period)
