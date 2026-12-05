@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { Attachment, Church, Consolidated, DirectoryEntry, Parameter, Rubro, Observation, Report, ReportDocument, ReportListItem } from './models';
+import { AccessRequest, Attachment, ReportEvent, Church, Consolidated, DirectoryEntry, Parameter, Rubro, Observation, Report, ReportDocument, ReportListItem } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -56,4 +56,12 @@ export class ApiService {
   updatePerson(churchId: string, id: string, body: { full_name: string; document_id: string; address?: string | null; is_active: boolean }) {
     return this.http.patch<DirectoryEntry>(this.url(`/churches/${churchId}/directory/${id}`), body);
   }
+
+  history(id: string) { return this.http.get<ReportEvent[]>(this.url(`/reports/${id}/history`)); }
+  resolveObservation(reportId: string, id: string) {
+    return this.http.post<Observation>(this.url(`/reports/${reportId}/observations/${id}/resolve`), {});
+  }
+  accessRequests() { return this.http.get<AccessRequest[]>(this.url('/access-requests')); }
+  requestAccess(church_id: string, period: string) { return this.http.post<AccessRequest>(this.url('/access-requests'), { church_id, period }); }
+  decideAccess(id: string, approve: boolean) { return this.http.post<AccessRequest>(this.url(`/access-requests/${id}/decision`), { approve }); }
 }

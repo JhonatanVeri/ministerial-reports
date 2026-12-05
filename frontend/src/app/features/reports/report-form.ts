@@ -5,7 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
 import { Receipts } from './receipts';
-import { Attachment, Donor, Expense, Observation, Report, STATUS_LABEL, Service, money } from '../../core/models';
+import { Attachment, Donor, EVENT_LABEL, Expense, Observation, Report, ReportEvent, STATUS_LABEL, Service, money } from '../../core/models';
 
 const MOVEMENTS: [string, string][] = [
   ['converts', 'Convertidos'], ['reinstated', 'Reintegrados'], ['integrated', 'Integrados'],
@@ -26,7 +26,11 @@ const MOVEMENTS: [string, string][] = [
         @if (r.pending_update) { · cambios pendientes de enviar }
       </p>
       @for (o of observations(); track o.id) {
-        @if (!o.resolved) { <p class="obs" role="note">Observación del pastor zonal: {{ o.text }}</p> }
+        @if (!o.resolved) {
+          <p class="obs" role="note">Observación del pastor zonal: {{ o.text }}
+            @if (r.editable && !isZonal()) { <button type="button" class="secondary" (click)="resolve(o)">Ya la atendí</button> }
+          </p>
+        }
       }
       @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
 
@@ -120,6 +124,15 @@ const MOVEMENTS: [string, string][] = [
         <button class="secondary" (click)="download('xlsx')">Excel</button>
         <button class="secondary" (click)="download('pdf')">PDF</button>
       </div>
+      <section class="card">
+        <h2>Historial de cambios</h2>
+        <button type="button" class="secondary" (click)="toggleHistory()">{{ history() ? 'Ocultar' : 'Ver historial' }}</button>
+        @if (history(); as events) {
+          <ul>
+            @for (ev of events; track ev.id) { <li>{{ ev.created_at.slice(0, 16).replace('T', ' ') }} · {{ eventLabel(ev.event_type) }}</li> }
+          </ul>
+        }
+      </section>
     } @else { <p>Cargando…</p> }
   `,
 })
@@ -136,6 +149,8 @@ export class ReportForm {
   files = signal<Attachment[]>([]);
   saved = signal<Set<string>>(new Set());
   unsynced = signal(false);
+  history = signal<ReportEvent[] | null>(null);
+  eventLabel = (t: string) => EVENT_LABEL[t] ?? t;
   private drafts = inject(DraftStore);
   observation = '';
   m = money;
@@ -145,6 +160,17 @@ export class ReportForm {
   constructor() {
     this.load();
     window.addEventListener('online', () => { if (this.unsynced() && this.report()?.editable) this.save(); });
+  }
+
+  toggleHistory() {
+    if (this.history()) { this.history.set(null); return; }
+    this.api.history(this.id).subscribe((h) => this.history.set(h));
+  }
+  resolve(o: Observation) {
+    this.api.resolveObservation(this.id, o.id).subscribe({
+      next: () => this.observations.update((list) => list.map((x) => (x.id === o.id ? { ...x, resolved: true } : x))),
+      error: (e) => this.fail(this.detail(e, 'No se pudo marcar la observación.')),
+    });
   }
 
   loadFiles() { this.api.attachments(this.id).subscribe({ next: (f) => this.files.set(f), error: () => undefined }); }

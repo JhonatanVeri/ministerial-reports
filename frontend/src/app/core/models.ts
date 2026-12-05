@@ -78,3 +78,13 @@ export interface DirectoryEntry { id: string; full_name: string; document_id: st
 export const PARAM_LABEL: Record<string, string> = {
   district_pct: 'Porcentaje Distrito', finca_pct: 'Fondo E. Finca', deadline_day: 'Día límite de entrega',
 };
+
+export interface ReportEvent { id: string; actor_id: string; event_type: string; payload: Record<string, unknown>; created_at: string }
+export interface AccessRequest { id: string; requester_id: string; church_id: string; period: string; status: 'pending' | 'approved' | 'denied'; created_at: string }
+export const EVENT_LABEL: Record<string, string> = {
+  created: 'Reporte creado', copy_from_previous: 'Copiado del mes anterior', updated: 'Cambios guardados',
+  submitted: 'Enviado al pastor zonal', received: 'Marcado como recibido', returned: 'Devuelto con observaciones',
+  observation_resolved: 'Observación atendida', attachment_added: 'Comprobante agregado',
+  attachment_removed: 'Comprobante eliminado', self_reviewed: 'Revisado por el mismo pastor zonal',
+};
+export const ACCESS_LABEL: Record<string, string> = { pending: 'Pendiente', approved: 'Aprobada', denied: 'Rechazada' };

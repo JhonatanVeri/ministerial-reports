@@ -6,11 +6,11 @@ reports with workflow, observations, history and access requests · receipts · 
 reminder jobs · CI/CD workflows.
 
 ## Done (frontend)
-PWA shell, login/activation/reset, report list and form, zonal overview with receive/return, zonal consolidated view, parameters and rubros screen, church directory, export download, receipt upload and local drafts that survive a lost connection (stored in `localStorage`; sync happens when the connection returns, protected by the report version).
+PWA shell, login/activation/reset, report list and form, zonal overview with receive/return, zonal consolidated view, parameters and rubros screen, church directory, change history, resolving observations, access requests, export download, receipt upload and local drafts that survive a lost connection (stored in `localStorage`; sync happens when the connection returns, protected by the report version).
 
 ## Next
-1. Frontend: move drafts to IndexedDB and queue receipt uploads while offline, access requests
-   screens, change history, user and church administration screens.
+1. Frontend: move drafts to IndexedDB and queue receipt uploads while offline, user and church
+   administration screens.
 2. Google Drive archive of old receipts (one account per zone) and clean-up job.
 3. TOTP two-factor authentication for zonal and admin; login rate limiting.
 4. Resolve open client questions (see questionnaire): percentages and rounding, members total
