@@ -1,5 +1,5 @@
 {
-  "name": "Informes ministeriales",
+  "name": "Informes Ministeriales",
   "short_name": "Informes",
   "display": "standalone",
   "scope": "./",
@@ -53,5 +53,8 @@
       "type": "image/png",
       "purpose": "maskable any"
     }
-  ]
+  ],
+  "theme_color": "#1b2a4a",
+  "background_color": "#f4f6fa",
+  "lang": "es"
 }

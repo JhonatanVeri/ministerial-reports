@@ -1,33 +1,83 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { LoginImage } from '../../core/models';
+import { Icon } from '../../shared/icon';
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule],
+  imports: [FormsModule, Icon],
   template: `
-    <main class="card narrow">
-      <h1>Informes ministeriales</h1>
-      <form (ngSubmit)="submit()">
-        <label>Correo <input type="email" name="email" [(ngModel)]="email" required autocomplete="username" /></label>
-        <label
-          >Contraseña
-          <input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password"
-        /></label>
-        @if (needsCode()) {
-          <label
-            >{{ emailCode() ? 'Código enviado a tu correo' : 'Código de verificación (o un código de recuperación)' }}
-            <input name="code" autocomplete="one-time-code" maxlength="12" [(ngModel)]="code" />
-          </label>
-        }
-        @if (error()) {
-          <p class="error" role="alert">{{ error() }}</p>
-        }
-        <button type="submit" [disabled]="busy()">Ingresar</button>
-      </form>
-    </main>
+    <div class="login" [style.--bg]="background() ? 'url(' + background() + ')' : 'none'">
+      <main class="glass">
+        <img class="login-logo" src="logo.png" alt="Logo de la Iglesia Cuadrangular" width="120" height="120" />
+        <h1>Informes Ministeriales</h1>
+        <div class="divider"><span></span></div>
+        <p class="tagline">Reportes mensuales de las iglesias de la zona</p>
+        <form (ngSubmit)="submit()">
+          <div class="field">
+            <span class="badge"><app-icon name="user" /></span>
+            <label
+              >Correo
+              <input
+                type="email"
+                name="email"
+                [(ngModel)]="email"
+                required
+                autocomplete="username"
+                placeholder="Ingrese su correo electrónico"
+            /></label>
+          </div>
+          <div class="field">
+            <span class="badge"><app-icon name="lock" /></span>
+            <label
+              >Contraseña
+              <span class="pw">
+                <input
+                  [type]="show() ? 'text' : 'password'"
+                  name="password"
+                  [(ngModel)]="password"
+                  required
+                  autocomplete="current-password"
+                  placeholder="Ingrese su contraseña"
+                />
+                <button
+                  type="button"
+                  class="eye"
+                  (click)="show.set(!show())"
+                  [attr.aria-label]="show() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                >
+                  <app-icon [name]="show() ? 'eyeoff' : 'eye'" />
+                </button>
+              </span>
+            </label>
+          </div>
+          @if (needsCode()) {
+            <div class="field">
+              <span class="badge"><app-icon name="shield" /></span>
+              <label
+                >{{ emailCode() ? 'Código enviado a tu correo' : 'Código de verificación (o de recuperación)' }}
+                <input name="code" autocomplete="one-time-code" maxlength="12" [(ngModel)]="code" />
+              </label>
+            </div>
+          }
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+          <button type="submit" class="cta" [disabled]="busy()"><app-icon name="login" /> Ingresar</button>
+        </form>
+        <div class="divider cross"><span>✝</span></div>
+      </main>
+      @if (gallery().length) {
+        <aside class="strip" aria-hidden="true">
+          @for (g of gallery(); track g.id) {
+            <img [src]="g.url" alt="" loading="lazy" />
+          }
+        </aside>
+      }
+    </div>
   `,
 })
 export class Login {
@@ -41,8 +91,13 @@ export class Login {
   needsCode = signal(false);
   code = '';
   emailCode = signal(false);
+  show = signal(false);
+  images = signal<LoginImage[]>([]);
+  background = computed(() => this.images().find((i) => i.slot === 'background')?.url ?? '');
+  gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
 
   constructor() {
+    this.api.loginImages().subscribe({ next: (i) => this.images.set(i), error: () => undefined });
     this.api.authConfig().subscribe({ next: (c) => this.emailCode.set(c.email_login_code), error: () => undefined });
   }
 

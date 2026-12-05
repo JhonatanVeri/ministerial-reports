@@ -96,3 +96,13 @@ create invitation links with `python -m app.cli invitation-link`.
 The administrator never sees reports. From *Administración → Soporte de cuentas* they can unlock an account
 locked by failed logins and reset two-factor authentication for someone who lost the phone and the recovery
 codes (the person enrols again after the next login).
+
+
+## Sign-in page pictures
+
+The administrator and zonal pastors upload a background and up to four gallery pictures from
+*Administración → Imágenes del inicio de sesión*. Pictures are validated, shrunk and stored through the same
+storage backend as the receipts, so production needs `STORAGE_BACKEND=cloudinary` (with the in-memory
+backend they disappear when the server restarts). They are served publicly by the API at
+`/api/public/login-images/<id>/file`; the Cloudinary assets themselves stay private. Without pictures the
+sign-in page shows a soft gradient.

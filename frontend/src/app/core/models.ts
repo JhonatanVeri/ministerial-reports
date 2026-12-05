@@ -216,3 +216,10 @@ export const EVENT_LABEL: Record<string, string> = {
   self_reviewed: 'Revisado por el mismo pastor zonal',
 };
 export const ACCESS_LABEL: Record<string, string> = { pending: 'Pendiente', approved: 'Aprobada', denied: 'Rechazada' };
+
+export interface LoginImage {
+  id: string;
+  slot: 'background' | 'gallery';
+  position: number;
+  url: string;
+}

@@ -70,10 +70,18 @@ def step(name: str) -> None:
     print(f"- {name}", flush=True)
 
 
+def make_picture() -> str:
+    from PIL import Image
+
+    path = "/tmp/e2e-picture.png"
+    Image.new("RGB", (900, 600), (180, 60, 60)).save(path)
+    return path
+
+
 def main() -> None:
     with sync_playwright() as p:
         browser = p.chromium.launch(executable_path=os.environ.get("CHROME_PATH", "/usr/bin/google-chrome"), args=["--no-sandbox"])
-        page = browser.new_page(viewport={"width": 420, "height": 900})
+        page = browser.new_page(viewport={"width": 1100, "height": 900})
         page.on("pageerror", lambda e: print("PAGE ERROR:", e))
         page.on("console", lambda m: print("CONSOLE:", m.text) if m.type == "error" else None)
 
@@ -156,7 +164,7 @@ def main() -> None:
         expect(page.locator("h1")).to_contain_text("La Laguna")  # now the zonal can open it
         page.goto(f"{BASE}/zone")
         page.fill("input[name=month]", "2026-11")
-        expect(page.locator("section.card")).to_contain_text("Consolidado")
+        expect(page.locator("section.card", has_text="Consolidado")).to_be_visible()
         page.screenshot(path=f"{SHOTS}/04-consolidated.png", full_page=True)
 
         step("export downloads work")
@@ -186,9 +194,25 @@ def main() -> None:
         expect(page.locator("li", has_text="Devuelto con observaciones")).to_be_visible()
         page.screenshot(path=f"{SHOTS}/05-history.png", full_page=True)
 
-        step("zonal enables two-factor, keeps recovery codes and logs in with one")
+        step("zonal uploads the sign-in pictures and the sign-in page shows them")
+        picture = make_picture()
         logout(page)
         login(page, "zonal@e2e.org")
+        page.goto(f"{BASE}/admin")
+        page.set_input_files("input[name=bg]", picture)
+        expect(page.locator("img[alt='Fondo actual']")).to_be_visible()
+        page.set_input_files("input[name=gallery]", picture)
+        expect(page.locator("img[alt='Imagen de la galería']")).to_have_count(1)
+        logout(page)
+        page.goto(f"{BASE}/login")
+        expect(page.locator(".strip img")).to_have_count(1)
+        page.screenshot(path=f"{SHOTS}/07-login.png")
+        login(page, "zonal@e2e.org")
+        page.goto(f"{BASE}/admin")
+        page.click("button:has-text('Quitar') >> nth=-1")
+        expect(page.locator("img[alt='Imagen de la galería']")).to_have_count(0)
+
+        step("zonal enables two-factor, keeps recovery codes and logs in with one")
         page.goto(f"{BASE}/security")
         page.click("button:has-text('Configurar')")
         secret = page.locator("code").first.inner_text().strip()
