@@ -82,6 +82,15 @@ Recommended: protect `main` and `develop`, require the CI check, and merge throu
 
 A personal Gmail account allows roughly 500 messages a day, far more than this zone needs.
 
+## Second factor by e-mail
+
+With `EMAIL_BACKEND=smtp` (or `resend`) working, set `EMAIL_LOGIN_CODE=true`. After the password, every user
+(administrator, zonal and pastors) receives a 6-digit code by e-mail that expires in 10 minutes, allows 5
+tries and is not re-sent within 30 seconds. While it is on, the authenticator-app flow is not used (the
+accounts that enrolled keep their data but are asked for the e-mailed code). Leave it `false` in development.
+Do not turn it on before sending e-mail is verified, or nobody can sign in; the administrator can still
+create invitation links with `python -m app.cli invitation-link`.
+
 ## Support (administrator)
 
 The administrator never sees reports. From *Administración → Soporte de cuentas* they can unlock an account
