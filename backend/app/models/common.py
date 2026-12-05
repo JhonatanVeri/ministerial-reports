@@ -23,3 +23,10 @@ def str_enum(enum_cls: type[enum.Enum]) -> sa.Enum:
 
 def is_active_on(start: date, end: date | None, on: date) -> bool:
     return start <= on and (end is None or end >= on)
+
+
+def today_local() -> date:
+    """Today's date in Colombia (the server runs in UTC)."""
+    from zoneinfo import ZoneInfo
+
+    return datetime.now(ZoneInfo("America/Bogota")).date()
