@@ -38,6 +38,11 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_refresh_token: str = ""
     google_drive_folder_id: str = ""  # root folder of the archive (shared by the zone)
+    # Second factor: a 6-digit code e-mailed after the password (needs a real e-mail backend)
+    email_login_code: bool = False
+    login_code_minutes: int = 10
+    login_code_max_attempts: int = 5
+    login_code_resend_seconds: int = 30
     max_failed_logins: int = 5
     lockout_minutes: int = 15
     logo_path: str = ""  # optional church logo (PNG/JPG) used in the exports

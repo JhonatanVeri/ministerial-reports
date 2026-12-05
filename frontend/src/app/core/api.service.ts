@@ -138,6 +138,9 @@ export class ApiService {
   inviteUser(body: Record<string, unknown>) {
     return this.http.post<User>(this.url('/users'), body);
   }
+  authConfig() {
+    return this.http.get<{ email_login_code: boolean }>(this.url('/auth/config'));
+  }
   accounts() {
     return this.http.get<Account[]>(this.url('/users'));
   }
