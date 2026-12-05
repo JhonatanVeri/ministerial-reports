@@ -4,11 +4,11 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Attachment
+from app.models import Attachment, Observation
 from app.services.storage import get_storage
 
 # content type -> (format, magic number prefix check)
@@ -39,7 +39,7 @@ def validate_upload(data: bytes, declared_type: str | None) -> str:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The file is empty")
     if len(data) > settings.max_upload_bytes:
         raise HTTPException(
-            status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            413,
             f"The file is larger than {settings.max_upload_mb} MB",
         )
     detected = detect_format(data)
@@ -53,6 +53,11 @@ def validate_upload(data: bytes, declared_type: str | None) -> str:
 def remove_attachment(db: Session, attachment: Attachment) -> None:
     """Delete the file from storage first, then the database row."""
     get_storage().delete(attachment.storage_key, attachment.resource_type)
+    db.execute(
+        update(Observation)
+        .where(Observation.attachment_id == attachment.id)
+        .values(attachment_id=None)
+    )
     db.delete(attachment)
 
 
