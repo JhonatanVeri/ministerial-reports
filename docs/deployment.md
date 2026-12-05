@@ -20,6 +20,15 @@ databases), `FRONTEND_URL`, `CORS_ORIGINS`, `JOBS_TOKEN`, `EMAIL_BACKEND`, `STOR
 Environment `production` with secrets: `DATABASE_URL_DIRECT`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
 `VERCEL_BACKEND_PROJECT_ID`, `API_URL`, `JOBS_TOKEN`.
 
+## First run
+
+1. Apply the migrations against Neon (direct URL): `cd backend && DATABASE_URL=<direct url> alembic upgrade head`
+   (the CD workflow does this on every push to `main`).
+2. Create the administrator and open the printed activation link in the browser:
+   `DATABASE_URL=<direct url> SECRET_KEY=<same as production> FRONTEND_URL=<web url> python -m app.cli create-admin --email you@example.org --name "Your Name"`
+3. As admin: create the zone and invite the zonal pastor. The zonal creates the churches and
+   invites each pastor.
+
 ## Frontend
 
 A second Vercel project with root `frontend/`. The app calls `/api`, so add a rewrite from

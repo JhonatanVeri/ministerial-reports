@@ -30,7 +30,7 @@ export class Login {
     this.busy.set(true);
     this.error.set('');
     this.auth.login(this.email, this.password).subscribe({
-      next: (out) => { this.auth.accept(out); this.router.navigateByUrl('/'); },
+      next: (out) => { this.auth.accept(out); this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/'); },
       error: (e) => {
         this.busy.set(false);
         this.error.set(e.status === 401 ? 'Correo o contraseña incorrectos.' : 'No se pudo iniciar sesión. Intenta de nuevo.');
