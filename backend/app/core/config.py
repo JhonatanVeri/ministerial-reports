@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     cloudinary_url: str = ""
     max_upload_mb: int = 5
     max_attachments_per_item: int = 5
+    # Archive of old receipts in Google Drive ("none" disables it)
+    drive_backend: str = "none"
+    archive_after_days: int = 90
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_refresh_token: str = ""
+    google_drive_folder_id: str = ""  # root folder of the archive (shared by the zone)
     max_failed_logins: int = 5
     lockout_minutes: int = 15
     logo_path: str = ""  # optional church logo (PNG/JPG) used in the exports
