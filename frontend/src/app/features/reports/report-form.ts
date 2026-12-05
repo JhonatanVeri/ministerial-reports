@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
@@ -28,7 +28,7 @@ const MOVEMENTS: [string, string][] = [
       </p>
       @for (o of observations(); track o.id) {
         @if (!o.resolved) {
-          <p class="obs" role="note">Observación del pastor zonal: {{ o.text }}
+          <p class="obs" role="note">Observación del pastor zonal: {{ o.text }}@if (fileName(o.attachment_id); as n) { (sobre el comprobante {{ n }}) }
             @if (r.editable && !isZonal()) { <button type="button" class="secondary" (click)="resolve(o)">Ya la atendí</button> }
           </p>
         }
@@ -118,12 +118,17 @@ const MOVEMENTS: [string, string][] = [
           <button (click)="save()" [disabled]="busy()">Guardar</button>
           <button (click)="send()" [disabled]="busy()">{{ r.status === 'received' || r.pending_update ? 'Enviar actualización' : 'Enviar al pastor zonal' }}</button>
         }
-        @if (isZonal() && r.status === 'submitted') {
-          <button (click)="receive()">Marcar como recibido</button>
+        @if (isZonal() && r.status === 'received') {
           <input placeholder="Observaciones para el pastor" [(ngModel)]="observation" name="obs" />
+          @if (files().length) {
+            <select name="obsfile" [(ngModel)]="observationFile">
+              <option [ngValue]="null">Sobre el reporte en general</option>
+              @for (f of files(); track f.id) { <option [ngValue]="f.id">Comprobante: {{ f.original_name }}</option> }
+            </select>
+          }
           <button class="secondary" (click)="returnIt()">Devolver con observaciones</button>
         }
-        <button class="secondary" (click)="download('xlsx')">Excel</button>
+                <button class="secondary" (click)="download('xlsx')">Excel</button>
         <button class="secondary" (click)="download('pdf')">PDF</button>
       </div>
       <section class="card">
@@ -142,6 +147,7 @@ export class ReportForm {
   private api = inject(ApiService);
   private id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
   private auth = inject(AuthService);
+  private router = inject(Router);
   isZonal = computed(() => this.auth.user()?.role === 'zonal');
   movements = MOVEMENTS;
   report = signal<Report | null>(null);
@@ -153,10 +159,12 @@ export class ReportForm {
   saved = signal<Set<string>>(new Set());
   unsynced = signal(false);
   history = signal<ReportEvent[] | null>(null);
+  fileName(id: string | null) { return id ? (this.files().find((f) => f.id === id)?.original_name ?? 'eliminado') : ''; }
   eventLabel = (t: string) => EVENT_LABEL[t] ?? t;
   private drafts = inject(DraftStore);
   private uploads = inject(UploadQueue);
   observation = '';
+  observationFile: string | null = null;
   m = money;
   status = (s: string) => STATUS_LABEL[s] ?? s;
   doc = computed(() => this.report()!.document as unknown as Record<string, number>);
@@ -257,10 +265,10 @@ export class ReportForm {
       error: (e) => { this.busy.set(false); this.fail(e.status === 0 ? 'Sin conexión: no se pudo enviar. Tus cambios siguen en este dispositivo.' : this.detail(e, 'No se pudo guardar.')); },
     });
   }
-  receive() { this.api.receive(this.id).subscribe({ next: (r) => { this.report.set(r); this.ok('Reporte recibido.'); }, error: (e) => this.fail(this.detail(e, 'No se pudo marcar como recibido.')) }); }
   returnIt() {
-    this.api.returnReport(this.id, this.observation).subscribe({
-      next: () => { this.ok('Devuelto con observaciones.'); this.observation = ''; this.load(); },
+    this.api.returnReport(this.id, this.observation, this.observationFile).subscribe({
+      // once returned, the zonal can no longer open the report: back to the zone table
+      next: () => { this.observation = ''; this.router.navigateByUrl('/zone'); },
       error: (e) => this.fail(this.detail(e, 'No se pudo devolver.')),
     });
   }
