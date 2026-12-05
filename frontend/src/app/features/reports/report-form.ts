@@ -95,7 +95,7 @@ const MOVEMENTS: [string, string][] = [
               <input type="number" min="0" placeholder="Niños" [name]="'c' + i" [(ngModel)]="s.children" />
               <input type="number" min="0" placeholder="Diezmos" [name]="'t' + i" [(ngModel)]="s.tithes" />
               <input type="number" min="0" placeholder="Ofrendas" [name]="'o' + i" [(ngModel)]="s.offerings" />
-              <button type="button" class="secondary" (click)="remove(r.document.services, i)">Quitar</button>
+              <button type="button" class="danger" (click)="remove(r.document.services, i)">Quitar</button>
             </div>
             <app-receipts
               [reportId]="r.id"
@@ -121,7 +121,7 @@ const MOVEMENTS: [string, string][] = [
               <input placeholder="Nombre completo" [name]="'dn' + i" [(ngModel)]="d.full_name" />
               <input placeholder="Cédula" [name]="'dc' + i" [(ngModel)]="d.document_id" />
               <input type="number" min="0" placeholder="Valor" [name]="'dv' + i" [(ngModel)]="d.amount" />
-              <button type="button" class="secondary" (click)="remove(r.document.donors, i)">Quitar</button>
+              <button type="button" class="danger" (click)="remove(r.document.donors, i)">Quitar</button>
             </div>
           }
           <button type="button" class="secondary" (click)="addDonor()">Agregar donante</button>
@@ -140,7 +140,7 @@ const MOVEMENTS: [string, string][] = [
             <div class="row">
               <input placeholder="Concepto" [name]="'en' + i" [(ngModel)]="e.name" />
               <input type="number" min="0" placeholder="Valor" [name]="'ev' + i" [(ngModel)]="e.amount" />
-              <button type="button" class="secondary" (click)="remove(r.document.expenses, i)">Quitar</button>
+              <button type="button" class="danger" (click)="remove(r.document.expenses, i)">Quitar</button>
             </div>
             <app-receipts
               [reportId]="r.id"
