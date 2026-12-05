@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 
 @Component({
@@ -17,7 +18,7 @@ import { AuthService } from '../../core/auth.service';
         /></label>
         @if (needsCode()) {
           <label
-            >Código de verificación (o un código de recuperación)
+            >{{ emailCode() ? 'Código enviado a tu correo' : 'Código de verificación (o un código de recuperación)' }}
             <input name="code" autocomplete="one-time-code" maxlength="12" [(ngModel)]="code" />
           </label>
         }
@@ -31,6 +32,7 @@ import { AuthService } from '../../core/auth.service';
 })
 export class Login {
   private auth = inject(AuthService);
+  private api = inject(ApiService);
   private router = inject(Router);
   email = '';
   password = '';
@@ -38,6 +40,11 @@ export class Login {
   error = signal('');
   needsCode = signal(false);
   code = '';
+  emailCode = signal(false);
+
+  constructor() {
+    this.api.authConfig().subscribe({ next: (c) => this.emailCode.set(c.email_login_code), error: () => undefined });
+  }
 
   submit() {
     this.busy.set(true);
@@ -51,7 +58,11 @@ export class Login {
         this.busy.set(false);
         if (e.status === 401 && e.error?.detail === 'two_factor_required') {
           this.needsCode.set(true);
-          this.error.set('Ingresa el código de tu aplicación autenticadora.');
+          this.error.set(
+            this.emailCode()
+              ? 'Te enviamos un código de 6 dígitos a tu correo. Ingrésalo para continuar.'
+              : 'Ingresa el código de tu aplicación autenticadora.',
+          );
         } else if (e.status === 429) {
           this.error.set('Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.');
         } else {
