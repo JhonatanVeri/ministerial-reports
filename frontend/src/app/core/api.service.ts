@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { Attachment, Church, Observation, Report, ReportDocument, ReportListItem } from './models';
+import { Attachment, Church, Consolidated, DirectoryEntry, Parameter, Rubro, Observation, Report, ReportDocument, ReportListItem } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -38,4 +38,22 @@ export class ApiService {
   }
   downloadUrl(id: string) { return this.http.get<{ url: string }>(this.url(`/attachments/${id}/download`)); }
   deleteAttachment(id: string) { return this.http.delete<void>(this.url(`/attachments/${id}`)); }
+
+  consolidated(zoneId: string, period: string) {
+    return this.http.get<Consolidated>(this.url(`/zones/${zoneId}/consolidated`), { params: { period } });
+  }
+  parameters(zoneId: string) { return this.http.get<Parameter[]>(this.url(`/zones/${zoneId}/parameters`)); }
+  putParameter(zoneId: string, body: { key: string; value: number; round_to: number; valid_from: string; church_id?: string | null }) {
+    return this.http.put<Parameter>(this.url(`/zones/${zoneId}/parameters`), body);
+  }
+  rubros(zoneId: string) { return this.http.get<Rubro[]>(this.url(`/zones/${zoneId}/rubros`)); }
+  createRubro(zoneId: string, body: Record<string, unknown>) { return this.http.post<Rubro>(this.url(`/zones/${zoneId}/rubros`), body); }
+  endRubro(id: string) { return this.http.post<Rubro>(this.url(`/rubros/${id}/end`), {}); }
+  directory(churchId: string) { return this.http.get<DirectoryEntry[]>(this.url(`/churches/${churchId}/directory`)); }
+  addPerson(churchId: string, body: { full_name: string; document_id: string; address?: string | null }) {
+    return this.http.post<DirectoryEntry>(this.url(`/churches/${churchId}/directory`), body);
+  }
+  updatePerson(churchId: string, id: string, body: { full_name: string; document_id: string; address?: string | null; is_active: boolean }) {
+    return this.http.patch<DirectoryEntry>(this.url(`/churches/${churchId}/directory/${id}`), body);
+  }
 }
