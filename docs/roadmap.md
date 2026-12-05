@@ -6,10 +6,10 @@ reports with workflow, observations, history and access requests · receipts · 
 reminder jobs · CI/CD workflows.
 
 ## Done (frontend)
-PWA shell, login/activation/reset, report list and form, zonal overview with receive/return, export download.
+PWA shell, login/activation/reset, report list and form, zonal overview with receive/return, export download, receipt upload and local drafts that survive a lost connection (stored in `localStorage`; sync happens when the connection returns, protected by the report version).
 
 ## Next
-1. Frontend: offline drafts (IndexedDB + version sync), receipt upload UI, zonal consolidated view,
+1. Frontend: move drafts to IndexedDB and queue receipt uploads while offline, zonal consolidated view,
    directory and parameters screens, access requests, change history.
 2. Google Drive archive of old receipts (one account per zone) and clean-up job.
 3. TOTP two-factor authentication for zonal and admin; login rate limiting.

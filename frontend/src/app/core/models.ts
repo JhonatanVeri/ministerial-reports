@@ -54,3 +54,8 @@ export const STATUS_LABEL: Record<string, string> = {
   returned: 'Con observaciones', missing: 'Sin reporte',
 };
 export const money = (v: number) => '$ ' + v.toLocaleString('es-CO');
+
+export interface Attachment {
+  id: string; line_type: 'service' | 'expense'; line_id: string;
+  original_name: string; content_type: string; size_bytes: number; retain: boolean;
+}

@@ -1,7 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { environment } from '../../environments/environment';
-import { Church, Observation, Report, ReportDocument, ReportListItem } from './models';
+import { Attachment, Church, Observation, Report, ReportDocument, ReportListItem } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -27,4 +27,15 @@ export class ApiService {
   exportFile(id: string, format: 'xlsx' | 'pdf') {
     return this.http.get(this.url(`/reports/${id}/export`), { params: { format }, responseType: 'blob' });
   }
+
+  attachments(reportId: string) { return this.http.get<Attachment[]>(this.url(`/reports/${reportId}/attachments`)); }
+  upload(reportId: string, file: File, line_type: string, line_id: string) {
+    const body = new FormData();
+    body.append('file', file);
+    body.append('line_type', line_type);
+    body.append('line_id', line_id);
+    return this.http.post<Attachment>(this.url(`/reports/${reportId}/attachments`), body);
+  }
+  downloadUrl(id: string) { return this.http.get<{ url: string }>(this.url(`/attachments/${id}/download`)); }
+  deleteAttachment(id: string) { return this.http.delete<void>(this.url(`/attachments/${id}`)); }
 }
