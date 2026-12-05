@@ -106,14 +106,14 @@ import { Icon } from '../../shared/icon';
     <section class="card">
       <h2 class="title-icon"><app-icon name="image" /> Imágenes del inicio de sesión</h2>
       <p class="hint">
-        Fondo y galería (hasta 4) que se ven en la pantalla de ingreso. Acepta JPG, PNG o WebP; se ajustan solas de
-        tamaño.
+        Fondo y galería (hasta 12; en el ingreso se muestran 4 que van rotando) que se ven en la pantalla de ingreso.
+        Acepta JPG, PNG o WebP; se ajustan solas de tamaño.
       </p>
       <h3>Fondo</h3>
       @if (background(); as b) {
         <div class="thumb wide">
           <img [src]="b.url" alt="Fondo actual" />
-          <button type="button" class="secondary" (click)="removeImage(b.id)">Quitar</button>
+          <button type="button" class="danger" (click)="removeImage(b.id)">Quitar</button>
         </div>
       }
       <label class="file"
@@ -124,16 +124,16 @@ import { Icon } from '../../shared/icon';
           accept="image/jpeg,image/png,image/webp"
           (change)="pickImage($event, 'background')"
       /></label>
-      <h3>Galería ({{ gallery().length }}/4)</h3>
+      <h3>Galería ({{ gallery().length }}/12)</h3>
       <div class="thumbs">
         @for (g of gallery(); track g.id) {
           <div class="thumb">
             <img [src]="g.url" alt="Imagen de la galería" />
-            <button type="button" class="secondary" (click)="removeImage(g.id)">Quitar</button>
+            <button type="button" class="danger" (click)="removeImage(g.id)">Quitar</button>
           </div>
         }
       </div>
-      @if (gallery().length < 4) {
+      @if (gallery().length < 12) {
         <label class="file"
           >Añadir a la galería
           <input

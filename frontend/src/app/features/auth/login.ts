@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -72,7 +72,7 @@ import { Icon } from '../../shared/icon';
       </main>
       @if (gallery().length) {
         <aside class="strip" aria-hidden="true">
-          @for (g of gallery(); track g.id) {
+          @for (g of visible(); track g.id) {
             <img [src]="g.url" alt="" loading="lazy" />
           }
         </aside>
@@ -95,8 +95,17 @@ export class Login {
   images = signal<LoginImage[]>([]);
   background = computed(() => this.images().find((i) => i.slot === 'background')?.url ?? '');
   gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
+  private offset = signal(0);
+  /** Four pictures at a time; with more than four they rotate softly every few seconds. */
+  visible = computed(() => {
+    const all = this.gallery();
+    if (all.length <= 4) return all;
+    return Array.from({ length: 4 }, (_, i) => all[(this.offset() + i) % all.length]);
+  });
 
   constructor() {
+    const timer = setInterval(() => this.offset.update((o) => o + 1), 6000);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
     this.api.loginImages().subscribe({ next: (i) => this.images.set(i), error: () => undefined });
     this.api.authConfig().subscribe({ next: (c) => this.emailCode.set(c.email_login_code), error: () => undefined });
   }

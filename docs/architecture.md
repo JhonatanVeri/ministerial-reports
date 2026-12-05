@@ -59,3 +59,12 @@ Every user accepts the data-processing notice (Ley 1581 de 2012) on first login;
 stored in `users.data_notice_accepted_at` and the router guard sends users to `/privacy` until then.
 The text lives in `frontend/src/app/features/auth/privacy.ts`; have the church's legal contact review it
 before production.
+
+
+## Visual identity
+
+The interface follows a formal, light "invitation" look: white background, pearl surfaces, silver lines,
+navy for titles, navigation and primary buttons. Titles use Times New Roman; forms, tables and figures use a
+highly legible sans-serif. The four institutional logos are used unchanged (`frontend/public/logo.png`).
+Status colours are functional and soft: green received, blue sent, yellow draft/pending, red returned.
+Global styles live in `frontend/src/styles.scss`; icons are inline SVG in `shared/icon.ts`.

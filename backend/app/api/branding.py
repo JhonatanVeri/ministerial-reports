@@ -16,7 +16,7 @@ from app.services.storage import get_storage
 
 router = APIRouter(tags=["branding"])
 Managers = Depends(require_roles(Role.ADMIN, Role.ZONAL))
-MAX_GALLERY = 4
+MAX_GALLERY = 12
 ALLOWED = {"JPEG", "PNG", "WEBP"}
 LIMITS = {BACKGROUND: 2000, GALLERY: 900}  # longest side in pixels after resizing
 

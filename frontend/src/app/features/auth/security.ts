@@ -44,7 +44,7 @@ import { AuthService } from '../../core/auth.service';
           /></label>
           <label>Código <input name="c1" maxlength="12" [(ngModel)]="code" /></label>
           <button type="button" (click)="regenerate()">Generar nuevos códigos de recuperación</button>
-          <button type="button" class="secondary" (click)="disable()">Desactivar</button>
+          <button type="button" class="danger" (click)="disable()">Desactivar</button>
         } @else if (secret()) {
           <p>1. En tu aplicación autenticadora (Google Authenticator, Authy, etc.) agrega una cuenta con esta clave:</p>
           <p>
