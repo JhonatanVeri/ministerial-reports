@@ -18,7 +18,11 @@ export class AuthService {
   readonly isLoggedIn = computed(() => this.state() !== null);
 
   private restore() {
-    try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; }
+    try {
+      return JSON.parse(localStorage.getItem(KEY) ?? 'null');
+    } catch {
+      return null;
+    }
   }
   private store(out: TokenOut) {
     const value = { token: out.access_token, user: out.user };
@@ -29,15 +33,30 @@ export class AuthService {
   login(email: string, password: string, code?: string) {
     return this.http.post<TokenOut>(`${environment.apiUrl}/auth/login`, { email, password, code: code || null });
   }
-  twoFactorSetup() { return this.http.post<{ secret: string; uri: string }>(`${environment.apiUrl}/auth/2fa/setup`, {}); }
-  twoFactorEnable(code: string) { return this.http.post<{ recovery_codes: string[] }>(`${environment.apiUrl}/auth/2fa/enable`, { code }); }
-  newRecoveryCodes(password: string, code: string) { return this.http.post<{ recovery_codes: string[] }>(`${environment.apiUrl}/auth/2fa/recovery-codes`, { password, code }); }
-  twoFactorDisable(password: string, code: string) { return this.http.post<void>(`${environment.apiUrl}/auth/2fa/disable`, { password, code }); }
-  accept(out: TokenOut) { this.store(out); }
+  twoFactorSetup() {
+    return this.http.post<{ secret: string; uri: string }>(`${environment.apiUrl}/auth/2fa/setup`, {});
+  }
+  twoFactorEnable(code: string) {
+    return this.http.post<{ recovery_codes: string[] }>(`${environment.apiUrl}/auth/2fa/enable`, { code });
+  }
+  newRecoveryCodes(password: string, code: string) {
+    return this.http.post<{ recovery_codes: string[] }>(`${environment.apiUrl}/auth/2fa/recovery-codes`, {
+      password,
+      code,
+    });
+  }
+  twoFactorDisable(password: string, code: string) {
+    return this.http.post<void>(`${environment.apiUrl}/auth/2fa/disable`, { password, code });
+  }
+  accept(out: TokenOut) {
+    this.store(out);
+  }
   acceptInvitation(token: string, new_password: string) {
     return this.http.post<TokenOut>(`${environment.apiUrl}/auth/invitation/accept`, { token, new_password });
   }
-  forgot(email: string) { return this.http.post(`${environment.apiUrl}/auth/forgot-password`, { email }); }
+  forgot(email: string) {
+    return this.http.post(`${environment.apiUrl}/auth/forgot-password`, { email });
+  }
   reset(token: string, new_password: string) {
     return this.http.post(`${environment.apiUrl}/auth/reset-password`, { token, new_password });
   }
@@ -58,6 +77,8 @@ export class AuthService {
     this.router.navigateByUrl('/login');
   }
   logout() {
-    this.http.post(`${environment.apiUrl}/auth/logout`, {}).subscribe({ complete: () => this.clear(), error: () => this.clear() });
+    this.http
+      .post(`${environment.apiUrl}/auth/logout`, {})
+      .subscribe({ complete: () => this.clear(), error: () => this.clear() });
   }
 }

@@ -11,11 +11,16 @@ import { AuthService } from '../../core/auth.service';
     <main class="card narrow">
       <h1>{{ invitation ? 'Activa tu cuenta' : 'Nueva contraseña' }}</h1>
       <form (ngSubmit)="submit()">
-        <label>Contraseña (mínimo 10 caracteres, con letras y números)
+        <label
+          >Contraseña (mínimo 10 caracteres, con letras y números)
           <input type="password" name="pw" [(ngModel)]="password" required autocomplete="new-password" />
         </label>
-        @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
-        @if (done()) { <p>Contraseña actualizada. Ya puedes ingresar.</p> }
+        @if (error()) {
+          <p class="error" role="alert">{{ error() }}</p>
+        }
+        @if (done()) {
+          <p>Contraseña actualizada. Ya puedes ingresar.</p>
+        }
         <button type="submit">Guardar</button>
       </form>
     </main>
@@ -32,15 +37,23 @@ export class SetPassword {
 
   submit() {
     const fail = (e: { error?: { detail?: unknown } }) =>
-      this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'El enlace no es válido o la contraseña es muy débil.');
+      this.error.set(
+        typeof e.error?.detail === 'string' ? e.error.detail : 'El enlace no es válido o la contraseña es muy débil.',
+      );
     if (this.invitation) {
       this.auth.acceptInvitation(this.token, this.password).subscribe({
-        next: (out) => { this.auth.accept(out); this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/'); },
+        next: (out) => {
+          this.auth.accept(out);
+          this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/');
+        },
         error: fail,
       });
     } else {
       this.auth.reset(this.token, this.password).subscribe({
-        next: () => { this.done.set(true); setTimeout(() => this.router.navigateByUrl('/login'), 1500); },
+        next: () => {
+          this.done.set(true);
+          setTimeout(() => this.router.navigateByUrl('/login'), 1500);
+        },
         error: fail,
       });
     }

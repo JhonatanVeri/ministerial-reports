@@ -4,8 +4,7 @@ import { Router, UrlTree, provideRouter } from '@angular/router';
 import { AuthService } from './auth.service';
 import { hasRole, loggedIn } from './guards';
 
-const run = (guard: typeof loggedIn) =>
-  TestBed.runInInjectionContext(() => guard({} as never, {} as never));
+const run = (guard: typeof loggedIn) => TestBed.runInInjectionContext(() => guard({} as never, {} as never));
 
 describe('route guards', () => {
   beforeEach(() => {
