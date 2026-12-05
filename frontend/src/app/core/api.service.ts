@@ -17,6 +17,7 @@ import {
   ReportDocument,
   ReportListItem,
   Account,
+  LoginImage,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -140,6 +141,18 @@ export class ApiService {
   }
   authConfig() {
     return this.http.get<{ email_login_code: boolean }>(this.url('/auth/config'));
+  }
+  loginImages() {
+    return this.http.get<LoginImage[]>(this.url('/public/login-images'));
+  }
+  addLoginImage(slot: string, file: File) {
+    const body = new FormData();
+    body.append('slot', slot);
+    body.append('file', file);
+    return this.http.post<LoginImage>(this.url('/login-images'), body);
+  }
+  deleteLoginImage(id: string) {
+    return this.http.delete<void>(this.url(`/login-images/${id}`));
   }
   accounts() {
     return this.http.get<Account[]>(this.url('/users'));
