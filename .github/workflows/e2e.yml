@@ -46,7 +46,7 @@ jobs:
           npx --yes wait-on http://localhost:8000/api/health http://localhost:4200 --timeout 120000
       - run: python e2e/smoke.py
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-screenshots
           path: /tmp/e2e/*.png
