@@ -11,6 +11,9 @@ export interface User {
   totp_enabled?: boolean;
   data_notice_accepted_at?: string | null;
 }
+export interface Account extends User {
+  is_locked: boolean;
+}
 export interface TokenOut {
   access_token: string;
   user: User;

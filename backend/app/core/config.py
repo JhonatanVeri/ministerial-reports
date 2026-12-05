@@ -18,9 +18,14 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:4200"
     jobs_token: str = ""
 
-    email_backend: str = "log"  # "log" | "resend"
+    email_backend: str = "log"  # "log" | "resend" | "smtp"
     email_from: str = "reports@example.org"
     resend_api_key: str = ""
+    # Gmail: smtp.gmail.com:587 with an app password (needs 2-step verification on the account)
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
 
     storage_backend: str = "memory"  # "memory" | "cloudinary"
     cloudinary_url: str = ""

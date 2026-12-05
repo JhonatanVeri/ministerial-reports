@@ -2,7 +2,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { Church, Zone } from '../../core/models';
+import { Account, Church, Zone } from '../../core/models';
 
 /** Admin: zones and zonal pastors. Zonal: churches and their pastors. */
 @Component({
@@ -42,6 +42,27 @@ import { Church, Zone } from '../../core/models';
           <input name="zend" type="date" title="Fin estimado del periodo" [(ngModel)]="zonal.expected_end_date" />
           <button type="button" (click)="inviteZonal()">Invitar</button>
         </div>
+      </section>
+      <section class="card">
+        <h2>Soporte de cuentas</h2>
+        <p class="hint">
+          Desbloquea cuentas tras intentos fallidos o restablece la doble autenticación de quien perdió su celular. No
+          da acceso a ningún reporte.
+        </p>
+        <ul>
+          @for (a of accounts(); track a.id) {
+            <li>
+              {{ a.full_name }} · {{ a.email }} · {{ a.role }}
+              @if (a.is_locked) {
+                <strong> · bloqueada</strong>
+                <button type="button" (click)="unlock(a.id)">Desbloquear</button>
+              }
+              @if (a.totp_enabled) {
+                <button type="button" (click)="resetTwoFactor(a.id)">Restablecer 2FA</button>
+              }
+            </li>
+          }
+        </ul>
       </section>
     } @else {
       <section class="card">
@@ -89,6 +110,7 @@ export class Administration {
   isAdmin = computed(() => this.auth.user()?.role === 'admin');
   zones = signal<Zone[]>([]);
   churches = signal<Church[]>([]);
+  accounts = signal<Account[]>([]);
   message = signal('');
   isError = signal(false);
   zoneName = '';
@@ -105,7 +127,8 @@ export class Administration {
       this.zones.set(z);
       this.zonal.zone_id ||= z[0]?.id ?? '';
     });
-    if (!this.isAdmin())
+    if (this.isAdmin()) this.api.accounts().subscribe((a) => this.accounts.set(a));
+    else
       this.api.churches().subscribe((c) => {
         this.churches.set(c);
         this.pastor.church_id ||= c[0]?.id ?? '';
@@ -118,6 +141,26 @@ export class Administration {
   private fail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
     this.isError.set(true);
     this.message.set(e.status === 409 && typeof e.error?.detail === 'string' ? e.error.detail : fallback);
+  }
+
+  unlock(id: string) {
+    this.api.unlockUser(id).subscribe({
+      next: () => {
+        this.done('Cuenta desbloqueada.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo desbloquear la cuenta.'),
+    });
+  }
+
+  resetTwoFactor(id: string) {
+    this.api.resetTwoFactor(id).subscribe({
+      next: () => {
+        this.done('Doble autenticación restablecida: deberá activarla de nuevo.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo restablecer la doble autenticación.'),
+    });
   }
 
   createZone() {
