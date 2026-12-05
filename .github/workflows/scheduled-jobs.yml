@@ -16,3 +16,14 @@ jobs:
         run: |
           curl --fail-with-body --silent --show-error --max-time 60 --retry 3 \
             -X POST -H "Authorization: Bearer $JOBS_TOKEN" "$API_URL/api/jobs/reminders"
+
+  archive-receipts:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Archive old receipts to Google Drive
+        env:
+          API_URL: ${{ secrets.API_URL }}
+          JOBS_TOKEN: ${{ secrets.JOBS_TOKEN }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 120 --retry 2 \
+            -X POST -H "Authorization: Bearer $JOBS_TOKEN" "$API_URL/api/jobs/attachments/archive"
