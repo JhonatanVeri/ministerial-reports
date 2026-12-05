@@ -1,0 +1,213 @@
+import uuid
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+
+from app.api.deps import CurrentUser, DbSession, require_roles
+from app.models import Church, DirectoryEntry, Role, User, Zone
+from app.schemas.auth import UserOut
+from app.schemas.org import (
+    AssignmentIn,
+    AssignmentOut,
+    ChurchIn,
+    ChurchOut,
+    DirectoryIn,
+    DirectoryOut,
+    UserCreate,
+    ZonalAssignmentIn,
+    ZoneIn,
+    ZoneOut,
+)
+from app.services import access, assignments
+from app.services.invitations import send_invitation
+
+router = APIRouter(tags=["organization"])
+AdminOnly = Depends(require_roles(Role.ADMIN))
+AdminOrZonal = Depends(require_roles(Role.ADMIN, Role.ZONAL))
+PastorOrZonal = Depends(require_roles(Role.PASTOR, Role.ZONAL))
+
+
+def _conflict(message: str) -> HTTPException:
+    return HTTPException(status.HTTP_409_CONFLICT, message)
+
+
+# ---------- zones ----------
+@router.post("/zones", response_model=ZoneOut, status_code=201, dependencies=[AdminOnly])
+def create_zone(payload: ZoneIn, db: DbSession) -> Zone:
+    zone = Zone(name=payload.name)
+    db.add(zone)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("A zone with that name already exists") from None
+    return zone
+
+
+@router.get("/zones", response_model=list[ZoneOut], dependencies=[AdminOrZonal])
+def list_zones(db: DbSession, user: CurrentUser) -> list[Zone]:
+    stmt = select(Zone).order_by(Zone.name)
+    if user.role == Role.ZONAL:
+        stmt = stmt.where(Zone.id.in_(access.zonal_zone_ids(db, user)))
+    return list(db.scalars(stmt))
+
+
+@router.post("/zones/{zone_id}/zonal", response_model=UserOut, dependencies=[AdminOnly])
+def set_zonal_pastor(zone_id: uuid.UUID, payload: ZonalAssignmentIn, db: DbSession) -> User:
+    if db.get(Zone, zone_id) is None:
+        raise HTTPException(404, "Zone not found")
+    user = db.get(User, payload.user_id)
+    if user is None:
+        raise HTTPException(404, "User not found")
+    assignments.assign_zonal(db, zone_id, user, payload.start_date, payload.expected_end_date)
+    return user
+
+
+# ---------- churches ----------
+@router.post("/churches", response_model=ChurchOut, status_code=201, dependencies=[AdminOrZonal])
+def create_church(payload: ChurchIn, db: DbSession, user: CurrentUser) -> Church:
+    access.ensure_can_manage_zone(db, user, payload.zone_id)
+    church = Church(zone_id=payload.zone_id, name=payload.name, place=payload.place)
+    db.add(church)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("A church with that name already exists in the zone") from None
+    return church
+
+
+@router.get("/churches", response_model=list[ChurchOut])
+def list_churches(db: DbSession, user: CurrentUser) -> list[Church]:
+    stmt = select(Church).order_by(Church.name)
+    if user.role != Role.ADMIN:
+        stmt = stmt.where(Church.id.in_(access.visible_church_ids(db, user)))
+    return list(db.scalars(stmt))
+
+
+@router.post(
+    "/churches/{church_id}/assignments",
+    response_model=AssignmentOut,
+    status_code=201,
+    dependencies=[AdminOrZonal],
+)
+def assign_pastor(church_id: uuid.UUID, payload: AssignmentIn, db: DbSession, user: CurrentUser):
+    church = access.get_church(db, church_id)
+    access.ensure_can_manage_zone(db, user, church.zone_id)
+    target = db.get(User, payload.user_id)
+    if target is None:
+        raise HTTPException(404, "User not found")
+    return assignments.assign_pastor(db, church, target, payload.kind, payload.start_date)
+
+
+# ---------- users ----------
+@router.post("/users", response_model=UserOut, status_code=201, dependencies=[AdminOrZonal])
+def create_user(payload: UserCreate, db: DbSession, user: CurrentUser) -> User:
+    if user.role == Role.ZONAL and payload.role != Role.PASTOR:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Zonal pastors can only create pastors")
+    church = zone_id = None
+    if payload.role == Role.PASTOR:
+        if payload.church_id is None:
+            raise HTTPException(400, "church_id is required for pastors")
+        church = access.get_church(db, payload.church_id)
+        access.ensure_can_manage_zone(db, user, church.zone_id)
+    elif payload.role == Role.ZONAL:
+        if payload.zone_id is None:
+            raise HTTPException(400, "zone_id is required for zonal pastors")
+        zone_id = payload.zone_id
+        access.ensure_can_manage_zone(db, user, zone_id)
+
+    new_user = User(
+        email=payload.email.lower(),
+        full_name=payload.full_name,
+        phone=payload.phone,
+        role=payload.role,
+    )
+    db.add(new_user)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("That email is already registered") from None
+
+    if church is not None:
+        assignments.assign_pastor(db, church, new_user, payload.kind, payload.start_date)
+    if zone_id is not None:
+        assignments.assign_zonal(
+            db, zone_id, new_user, payload.start_date, payload.expected_end_date
+        )
+    send_invitation(new_user)
+    return new_user
+
+
+@router.post("/users/{user_id}/resend-invitation", status_code=202, dependencies=[AdminOrZonal])
+def resend_invitation(user_id: uuid.UUID, db: DbSession) -> dict[str, str]:
+    target = db.get(User, user_id)
+    if target is None or target.password_hash is not None:
+        raise HTTPException(404, "No pending invitation for that user")
+    send_invitation(target)
+    return {"detail": "Invitation sent"}
+
+
+@router.post("/users/{user_id}/deactivate", response_model=UserOut, dependencies=[AdminOnly])
+def deactivate_user(user_id: uuid.UUID, db: DbSession) -> User:
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(404, "User not found")
+    assignments.deactivate_user(db, target)
+    return target
+
+
+# ---------- church directory (people known to ONE church) ----------
+@router.get(
+    "/churches/{church_id}/directory",
+    response_model=list[DirectoryOut],
+    dependencies=[PastorOrZonal],
+)
+def list_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    access.ensure_can_edit_church(db, user, church_id)
+    stmt = select(DirectoryEntry).where(DirectoryEntry.church_id == church_id)
+    return list(db.scalars(stmt.order_by(DirectoryEntry.full_name)))
+
+
+@router.post(
+    "/churches/{church_id}/directory",
+    response_model=DirectoryOut,
+    status_code=201,
+    dependencies=[PastorOrZonal],
+)
+def add_directory_entry(
+    church_id: uuid.UUID, payload: DirectoryIn, db: DbSession, user: CurrentUser
+):
+    access.ensure_can_edit_church(db, user, church_id)
+    entry = DirectoryEntry(church_id=church_id, **payload.model_dump())
+    db.add(entry)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("That document is already in this church's directory") from None
+    return entry
+
+
+@router.patch(
+    "/churches/{church_id}/directory/{entry_id}",
+    response_model=DirectoryOut,
+    dependencies=[PastorOrZonal],
+)
+def update_directory_entry(
+    church_id: uuid.UUID,
+    entry_id: uuid.UUID,
+    payload: DirectoryIn,
+    db: DbSession,
+    user: CurrentUser,
+):
+    access.ensure_can_edit_church(db, user, church_id)
+    entry = db.get(DirectoryEntry, entry_id)
+    if entry is None or entry.church_id != church_id:
+        raise HTTPException(404, "Entry not found")
+    for field, value in payload.model_dump().items():
+        setattr(entry, field, value)
+    db.commit()
+    return entry
