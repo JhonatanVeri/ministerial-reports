@@ -66,9 +66,14 @@ def cop(value: int) -> str:
     return f"$ {value:,.0f}".replace(",", ".")
 
 
+DEFAULT_LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+
+
 def _logo_path() -> Path | None:
-    path = Path(get_settings().logo_path) if get_settings().logo_path else None
-    return path if path and path.is_file() else None
+    configured = Path(get_settings().logo_path) if get_settings().logo_path else None
+    if configured and configured.is_file():
+        return configured
+    return DEFAULT_LOGO if DEFAULT_LOGO.is_file() else None
 
 
 def _sent_lines(summary: dict) -> list[tuple[str, int]]:
