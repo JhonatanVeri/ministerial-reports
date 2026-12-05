@@ -1,11 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api import auth
 from app.core.config import get_settings
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    if settings.secret_key.startswith("dev-only") and not settings.database_url.startswith("sqlite"):
+        raise RuntimeError("SECRET_KEY must be set to a strong random value outside local development")
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
@@ -20,6 +23,7 @@ def create_app() -> FastAPI:
         # Lightweight on purpose: the PWA calls it to wake the backend up.
         return {"status": "ok"}
 
+    app.include_router(auth.router, prefix="/api")
     return app
 
 

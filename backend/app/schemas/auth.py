@@ -1,0 +1,54 @@
+import uuid
+
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+
+from app.core.security import validate_password_strength
+from app.models import Role
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    full_name: str
+    phone: str
+    role: Role
+    is_active: bool
+
+
+class LoginIn(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserOut
+
+
+class _NewPassword(BaseModel):
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def strong(cls, value: str) -> str:
+        validate_password_strength(value)
+        return value
+
+
+class AcceptInvitationIn(_NewPassword):
+    token: str
+
+
+class ForgotPasswordIn(BaseModel):
+    email: EmailStr
+
+
+class ResetPasswordIn(_NewPassword):
+    token: str
+
+
+class ChangePasswordIn(_NewPassword):
+    current_password: str
