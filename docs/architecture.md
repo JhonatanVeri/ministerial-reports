@@ -40,3 +40,13 @@ backend/api       Vercel entrypoint
 `GET /api/reports/{id}/export?format=xlsx|pdf` follows the same visibility rules and produces the
 report faces, the money-to-send table and the donors list. An optional logo is read from
 `LOGO_PATH`.
+
+## Login protection and two-factor
+
+- Five consecutive failed logins lock the account for 15 minutes (`MAX_FAILED_LOGINS`,
+  `LOCKOUT_MINUTES`). Unknown e-mails get the same 401 answer. Limitation: attempts against
+  non-existent accounts are not counted; add an edge rate limit (Vercel firewall) for volume attacks.
+- Optional TOTP (RFC 6238, implemented with the standard library) for zonal pastors and admins:
+  `POST /auth/2fa/setup`, `/enable`, `/disable`. The login answers `401 two_factor_required` when the
+  code is missing. The secret is stored unencrypted in `users.totp_secret`; encrypt it at rest before
+  handling data beyond this district, and add recovery codes (not built yet).
