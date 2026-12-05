@@ -37,3 +37,4 @@ client-files/
 *.xlsx
 *.pdf
 !docs/**/*.pdf
+*.db
