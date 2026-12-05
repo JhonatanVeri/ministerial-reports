@@ -7,7 +7,7 @@
 | Neon | PostgreSQL. Use the **pooled** URL for the app and the **direct** URL for migrations |
 | Vercel | API (`backend/`, entrypoint `api/index.py`) and, later, the Angular app |
 | Cloudinary | Receipt storage (`STORAGE_BACKEND=cloudinary`, `CLOUDINARY_URL`) |
-| Resend | Transactional e-mail (`EMAIL_BACKEND=resend`) |
+| Resend or Gmail | Transactional e-mail (`EMAIL_BACKEND=resend` or `smtp`) |
 
 ## Environment variables (API)
 
@@ -70,3 +70,20 @@ Recommended: protect `main` and `develop`, require the CI check, and merge throu
 
 > The Vercel deployment and the workflows have not been run yet; expect small adjustments on the
 > first execution.
+
+
+## Sending e-mail with Gmail (app password)
+
+1. Use a Google account dedicated to the system and turn on 2-step verification.
+2. Create an app password (Google Account → Security → App passwords).
+3. Set in the API project: `EMAIL_BACKEND=smtp`, `SMTP_USER=<account>@gmail.com`,
+   `SMTP_PASSWORD=<app password>`, `EMAIL_FROM=<account>@gmail.com` (`SMTP_HOST`/`SMTP_PORT` default to
+   `smtp.gmail.com`/587). Invitations and password resets are then delivered by e-mail.
+
+A personal Gmail account allows roughly 500 messages a day, far more than this zone needs.
+
+## Support (administrator)
+
+The administrator never sees reports. From *Administración → Soporte de cuentas* they can unlock an account
+locked by failed logins and reset two-factor authentication for someone who lost the phone and the recovery
+codes (the person enrols again after the next login).
