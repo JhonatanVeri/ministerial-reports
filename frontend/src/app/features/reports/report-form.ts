@@ -3,7 +3,9 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { Donor, Expense, Observation, Report, STATUS_LABEL, Service, money } from '../../core/models';
+import { DraftStore } from '../../core/draft-store';
+import { Receipts } from './receipts';
+import { Attachment, Donor, Expense, Observation, Report, STATUS_LABEL, Service, money } from '../../core/models';
 
 const MOVEMENTS: [string, string][] = [
   ['converts', 'Convertidos'], ['reinstated', 'Reintegrados'], ['integrated', 'Integrados'],
@@ -15,7 +17,7 @@ const MOVEMENTS: [string, string][] = [
 
 @Component({
   selector: 'app-report-form',
-  imports: [FormsModule],
+  imports: [FormsModule, Receipts],
   template: `
     @if (report(); as r) {
       <h1>{{ r.church_name }} · {{ r.period.slice(0, 7) }}</h1>
@@ -28,7 +30,8 @@ const MOVEMENTS: [string, string][] = [
       }
       @if (message()) { <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p> }
 
-      <fieldset [disabled]="!r.editable">
+      @if (unsynced()) { <p class="obs" role="status">Tienes cambios guardados en este dispositivo que aún no están en el servidor.</p> }
+      <fieldset [disabled]="!r.editable" (input)="stash()" (change)="stash()">
         <section class="card">
           <h2>Datos generales</h2>
           <label>Pastor <input name="pastor" [(ngModel)]="r.document.pastor_name" /></label>
@@ -52,6 +55,7 @@ const MOVEMENTS: [string, string][] = [
               <input type="number" min="0" placeholder="Ofrendas" [name]="'o' + i" [(ngModel)]="s.offerings" />
               <button type="button" class="secondary" (click)="remove(r.document.services, i)">Quitar</button>
             </div>
+            <app-receipts [reportId]="r.id" lineType="service" [lineId]="s.id" [all]="files()" [editable]="r.editable" [persisted]="saved().has(s.id)" (changed)="loadFiles()" />
           }
           <button type="button" class="secondary" (click)="addService()">Agregar culto</button>
           <label>Ofrenda especial dominical <input type="number" min="0" name="special" [(ngModel)]="r.document.special_sunday_offering" /></label>
@@ -80,6 +84,7 @@ const MOVEMENTS: [string, string][] = [
               <input type="number" min="0" placeholder="Valor" [name]="'ev' + i" [(ngModel)]="e.amount" />
               <button type="button" class="secondary" (click)="remove(r.document.expenses, i)">Quitar</button>
             </div>
+            <app-receipts [reportId]="r.id" lineType="expense" [lineId]="e.id" [all]="files()" [editable]="r.editable" [persisted]="saved().has(e.id)" (changed)="loadFiles()" />
           }
           <button type="button" class="secondary" (click)="addExpense()">Agregar gasto</button>
           <label>Balance del mes anterior <input type="number" name="prev" [(ngModel)]="r.document.previous_balance" /></label>
@@ -128,18 +133,54 @@ export class ReportForm {
   message = signal('');
   isError = signal(false);
   busy = signal(false);
+  files = signal<Attachment[]>([]);
+  saved = signal<Set<string>>(new Set());
+  unsynced = signal(false);
+  private drafts = inject(DraftStore);
   observation = '';
   m = money;
   status = (s: string) => STATUS_LABEL[s] ?? s;
   doc = computed(() => this.report()!.document as unknown as Record<string, number>);
 
-  constructor() { this.load(); }
+  constructor() {
+    this.load();
+    window.addEventListener('online', () => { if (this.unsynced() && this.report()?.editable) this.save(); });
+  }
+
+  loadFiles() { this.api.attachments(this.id).subscribe({ next: (f) => this.files.set(f), error: () => undefined }); }
+  /** Remember what the server already has, so receipts can only attach to saved rows. */
+  private markSaved(r: Report) {
+    this.saved.set(new Set([...r.document.services, ...r.document.expenses].map((x) => x.id)));
+  }
+  stash() {
+    const r = this.report();
+    if (!r?.editable) return;
+    this.drafts.put(r.id, r.document, r.version);
+    this.unsynced.set(true);
+  }
+  private applySaved(r: Report) {
+    this.report.set(r);
+    this.markSaved(r);
+    this.drafts.clear(r.id);
+    this.unsynced.set(false);
+  }
 
   private load() {
     this.api.report(this.id).subscribe({
-      next: (r) => this.report.set(r),
-      error: () => this.fail('No se pudo abrir el reporte.'),
+      next: (r) => {
+        const draft = r.editable ? this.drafts.usable(r.id, r.version) : null;
+        this.markSaved(r);
+        if (draft) {
+          r.document = draft.document;
+          this.unsynced.set(true);
+        }
+        this.report.set(r);
+      },
+      error: () => {
+        this.fail('No se pudo abrir el reporte. Revisa tu conexión.');
+      },
     });
+    this.loadFiles();
     this.api.observations(this.id).subscribe({ next: (o) => this.observations.set(o), error: () => undefined });
   }
   private ok(text: string) { this.message.set(text); this.isError.set(false); }
@@ -165,8 +206,8 @@ export class ReportForm {
     const r = this.report()!;
     this.busy.set(true);
     this.api.saveReport(r.id, r.document, r.version).subscribe({
-      next: (saved) => { this.report.set(saved); this.busy.set(false); this.ok('Guardado.'); },
-      error: (e) => { this.busy.set(false); this.fail(this.detail(e, 'No se pudo guardar.')); },
+      next: (saved) => { this.applySaved(saved); this.busy.set(false); this.ok('Guardado.'); },
+      error: (e) => { this.busy.set(false); this.fail(e.status === 0 ? 'Sin conexión: tus cambios quedaron en este dispositivo y se enviarán al volver internet.' : this.detail(e, 'No se pudo guardar.')); },
     });
   }
   send() {
@@ -174,10 +215,10 @@ export class ReportForm {
     this.busy.set(true);
     this.api.saveReport(r.id, r.document, r.version).subscribe({
       next: (saved) => this.api.submit(saved.id).subscribe({
-        next: (sent) => { this.report.set(sent); this.busy.set(false); this.ok('Reporte enviado.'); },
-        error: (e) => { this.report.set(saved); this.busy.set(false); this.fail(this.detail(e, 'No se pudo enviar.')); },
+        next: (sent) => { this.applySaved(sent); this.busy.set(false); this.ok('Reporte enviado.'); },
+        error: (e) => { this.applySaved(saved); this.busy.set(false); this.fail(this.detail(e, 'No se pudo enviar.')); },
       }),
-      error: (e) => { this.busy.set(false); this.fail(this.detail(e, 'No se pudo guardar.')); },
+      error: (e) => { this.busy.set(false); this.fail(e.status === 0 ? 'Sin conexión: no se pudo enviar. Tus cambios siguen en este dispositivo.' : this.detail(e, 'No se pudo guardar.')); },
     });
   }
   receive() { this.api.receive(this.id).subscribe({ next: (r) => { this.report.set(r); this.ok('Reporte recibido.'); }, error: (e) => this.fail(this.detail(e, 'No se pudo marcar como recibido.')) }); }
