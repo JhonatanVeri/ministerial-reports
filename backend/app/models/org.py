@@ -26,6 +26,9 @@ class Zone(Base):
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str] = mapped_column(sa.String(120), unique=True)
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
+    # Google Drive account of the zone for the receipt archive (token stored encrypted)
+    drive_refresh_token: Mapped[str | None] = mapped_column(sa.String(1000))
+    drive_folder_id: Mapped[str | None] = mapped_column(sa.String(128))
 
     churches: Mapped[list["Church"]] = relationship(back_populates="zone")
 
@@ -61,9 +64,11 @@ class User(Base):
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     # Optional TOTP two-factor authentication (zonal and admin).
-    totp_secret: Mapped[str | None] = mapped_column(sa.String(64))
+    totp_secret: Mapped[str | None] = mapped_column(sa.String(255))  # encrypted
     data_notice_accepted_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
+    # SHA-256 hashes of the unused one-time recovery codes for two-factor
+    recovery_code_hashes: Mapped[list[str] | None] = mapped_column(sa.JSON)
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
 

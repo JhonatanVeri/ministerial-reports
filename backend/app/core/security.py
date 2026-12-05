@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import os
+import secrets
 import struct
 import time
 import uuid
@@ -121,3 +122,19 @@ def totp_uri(secret: str, email: str, issuer: str = "Informes Ministeriales") ->
     from urllib.parse import quote
 
     return f"otpauth://totp/{quote(issuer)}:{quote(email)}?secret={secret}&issuer={quote(issuer)}"
+
+
+# ---------------------------------------------------------------- recovery codes
+def new_recovery_codes(count: int = 8) -> list[str]:
+    """One-time codes such as ``k3f9-x2m7q`` (about 40 bits each), shown to the user once."""
+    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
+    return [
+        "".join(secrets.choice(alphabet) for _ in range(4))
+        + "-"
+        + "".join(secrets.choice(alphabet) for _ in range(5))
+        for _ in range(count)
+    ]
+
+
+def hash_recovery_code(code: str) -> str:
+    return hashlib.sha256(code.strip().lower().encode()).hexdigest()
