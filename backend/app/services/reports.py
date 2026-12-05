@@ -452,3 +452,9 @@ def period_label(period: date) -> str:
 
 def now() -> datetime:
     return utcnow()
+
+
+def mark_changed_after_review(report: Report) -> None:
+    """Changing receipts of a received report is an update that must be sent again."""
+    if report.status == ReportStatus.RECEIVED:
+        report.status = ReportStatus.DRAFT
