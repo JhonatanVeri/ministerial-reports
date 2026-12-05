@@ -10,7 +10,14 @@
     <path d="M280 950 C 600 880, 900 1010, 1200 950 S 1500 900, 1600 920"/>
     <path d="M280 970 C 600 900, 900 1030, 1200 970 S 1500 920, 1600 940"/>
   </g>
-  <g fill="#c4cad6" opacity=".38">
+  <g fill="#c4cad6" opacity=".3">
+    <g transform="translate(70 970) rotate(38) scale(.6)">
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z"/>
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z" transform="translate(60 -40) rotate(25)"/>
+      <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z" transform="translate(-60 -40) rotate(-25)"/>
+    </g>
+  </g>
+  <g fill="#c4cad6" opacity=".3">
     <g transform="translate(1530 960) rotate(-38) scale(.7)">
       <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z"/>
       <path d="M0 0 C 40 -20, 60 -70, 0 -120 C -60 -70, -40 -20, 0 0z" transform="translate(60 -40) rotate(25)"/>

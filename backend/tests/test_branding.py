@@ -55,10 +55,10 @@ def test_zonal_pastors_can_manage_but_pastors_cannot(client, db_session):
     )
 
 
-def test_the_gallery_holds_four_and_the_background_is_replaced(client, db_session):
+def test_the_gallery_holds_twelve_and_the_background_is_replaced(client, db_session):
     set_storage(MemoryStorage())
     headers = _headers(client, db_session)
-    for _ in range(4):
+    for _ in range(12):
         assert _upload(client, headers).status_code == 201
     assert _upload(client, headers).status_code == 409
     first = _upload(client, headers, slot="background").json()
