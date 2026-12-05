@@ -4,10 +4,15 @@ Prerequisites: API on :8000, `ng serve` on :4200 (proxying /api), a fresh databa
 `pip install playwright`. Run:  python e2e/smoke.py  (set BACKEND_PY to the backend venv python).
 """
 
+import base64
+import hashlib
+import hmac
 import os
 import re
+import struct
 import subprocess
 import sys
+import time
 
 from playwright.sync_api import Page, expect, sync_playwright
 
@@ -52,6 +57,13 @@ def login(page: Page, email: str) -> None:
 def logout(page: Page) -> None:
     page.click("button:has-text('Salir')")
     page.wait_for_url(re.compile(r"/login"))
+
+
+def totp(secret: str) -> str:
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
+    digest = hmac.new(key, struct.pack(">Q", int(time.time() // 30)), hashlib.sha1).digest()
+    offset = digest[-1] & 0x0F
+    return f"{(struct.unpack('>I', digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
 
 
 def step(name: str) -> None:
@@ -173,6 +185,28 @@ def main() -> None:
         page.click("button:has-text('Ver historial')")
         expect(page.locator("li", has_text="Devuelto con observaciones")).to_be_visible()
         page.screenshot(path=f"{SHOTS}/05-history.png", full_page=True)
+
+        step("zonal enables two-factor, keeps recovery codes and logs in with one")
+        logout(page)
+        login(page, "zonal@e2e.org")
+        page.goto(f"{BASE}/security")
+        page.click("button:has-text('Configurar')")
+        secret = page.locator("code").first.inner_text().strip()
+        page.fill("input[name=c2]", totp(secret))
+        page.click("button:has-text('Activar')")
+        expect(page.locator("[role=alert]")).to_contain_text("códigos de recuperación")
+        recovery = [c.strip() for c in page.locator("[role=alert] code").all_inner_texts()]
+        assert len(recovery) == 8, recovery
+        logout(page)
+        page.goto(f"{BASE}/login")
+        page.fill("input[name=email]", "zonal@e2e.org")
+        page.fill("input[name=password]", PASSWORD)
+        page.click("button:has-text('Ingresar')")
+        expect(page.locator("input[name=code]")).to_be_visible()  # second factor requested
+        page.fill("input[name=code]", recovery[0])
+        page.click("button:has-text('Ingresar')")
+        page.wait_for_url(re.compile(r"/$"))
+        page.screenshot(path=f"{SHOTS}/06-after-recovery-login.png")
 
         browser.close()
     print("E2E OK")

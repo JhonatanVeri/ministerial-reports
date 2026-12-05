@@ -53,9 +53,11 @@ zone's Google Drive and removed from Cloudinary, which keeps the free storage sm
 4. Set `DRIVE_BACKEND=google`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`,
    `GOOGLE_DRIVE_FOLDER_ID` in the API project.
 
-The archive is organised as `<church>/<yyyy-mm>/<file>`. Limitations: one Drive account for the
-whole deployment (the requirement is one account per zone; with a single zone today this is
-equivalent); the client has not been run against the real Google API yet, only against a mocked one.
+Each zone connects its **own** Drive account from the *Parámetros* screen (refresh token + folder
+ID, stored encrypted); zones without one fall back to the deployment-wide `GOOGLE_*` variables, and
+zones with neither keep their receipts in Cloudinary. The archive is organised as
+`<church>/<yyyy-mm>/<file>`. The client has not been run against the real Google API yet, only
+against a mocked one.
 
 ## Pipelines
 

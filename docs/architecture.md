@@ -48,8 +48,10 @@ report faces, the money-to-send table and the donors list. An optional logo is r
   non-existent accounts are not counted; add an edge rate limit (Vercel firewall) for volume attacks.
 - Optional TOTP (RFC 6238, implemented with the standard library) for zonal pastors and admins:
   `POST /auth/2fa/setup`, `/enable`, `/disable`. The login answers `401 two_factor_required` when the
-  code is missing. The secret is stored unencrypted in `users.totp_secret`; encrypt it at rest before
-  handling data beyond this district, and add recovery codes (not built yet).
+  code is missing. The seed is encrypted at rest (AES-256-GCM, key derived from `SECRET_KEY`, see
+  `app/core/crypto.py`), and eight one-time recovery codes (stored as SHA-256 hashes) are shown once at
+  enrolment; they can be regenerated with `POST /auth/2fa/recovery-codes`. Rotating `SECRET_KEY`
+  invalidates stored seeds and Drive tokens, so re-enrol 2FA and reconnect Drive when you do.
 
 ## Personal-data notice
 
