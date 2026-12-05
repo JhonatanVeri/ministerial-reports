@@ -11,7 +11,7 @@ import { AuthService } from './core/auth.service';
         <strong>Informes ministeriales</strong>
         <nav>
           <a routerLink="/">Reportes</a>
-          @if (u.role !== 'admin') { <a routerLink="/directory">Directorio</a> }
+          @if (u.role !== 'admin') { <a routerLink="/directory">Directorio</a> <a routerLink="/access">Accesos</a> }
           @if (u.role === 'zonal') { <a routerLink="/zone">Mi zona</a> <a routerLink="/zone/parameters">Parámetros</a> }
           <span>{{ u.full_name }}</span>
           <button class="secondary" (click)="auth.logout()">Salir</button>
