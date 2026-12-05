@@ -35,3 +35,10 @@ def test_create_admin_twice_reuses_the_pending_user(db_session):
     cli.create_admin("admin@example.org", "Admin")
     cli.create_admin("admin@example.org", "Admin")
     assert len(db_session.scalars(select(User)).all()) == 1
+
+
+def test_invitation_link_for_pending_user_only(db_session):
+    cli.create_admin("admin@example.org", "Admin")
+    assert "/activate?token=" in cli.invitation_link("admin@example.org")
+    with pytest.raises(SystemExit):
+        cli.invitation_link("nobody@example.org")

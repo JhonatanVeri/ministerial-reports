@@ -43,7 +43,8 @@ import { ACCESS_LABEL, AccessRequest, Church } from '../../core/models';
 })
 export class AccessRequests {
   private api = inject(ApiService);
-  isZonal = computed(() => inject(AuthService).user()?.role === 'zonal');
+  private auth = inject(AuthService);
+  isZonal = computed(() => this.auth.user()?.role === 'zonal');
   churches = signal<Church[]>([]);
   requests = signal<AccessRequest[]>([]);
   error = signal('');

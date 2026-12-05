@@ -47,7 +47,7 @@ import { Church, Zone } from '../../core/models';
       </section>
       <section class="card">
         <h2>Invitar pastor</h2>
-        <p class="hint">Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal.</p>
+        <p class="hint">Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal. "Desde" es el día que llegó a la iglesia (si lo dejas vacío, hoy): solo puede abrir reportes desde ese mes.</p>
         <div class="row">
           <select name="pchurch" [(ngModel)]="pastor.church_id">
             @for (c of churches(); track c.id) { <option [value]="c.id">{{ c.name }}</option> }
@@ -58,6 +58,7 @@ import { Church, Zone } from '../../core/models';
           <input name="pn" placeholder="Nombre completo" [(ngModel)]="pastor.full_name" />
           <input name="pe" type="email" placeholder="Correo" [(ngModel)]="pastor.email" />
           <input name="pp" placeholder="Teléfono" [(ngModel)]="pastor.phone" />
+          <label class="inline">Desde <input name="ps" type="date" [(ngModel)]="pastor.start_date" /></label>
           <button type="button" (click)="invitePastor()">Invitar</button>
         </div>
       </section>
@@ -66,7 +67,8 @@ import { Church, Zone } from '../../core/models';
 })
 export class Administration {
   private api = inject(ApiService);
-  isAdmin = computed(() => inject(AuthService).user()?.role === 'admin');
+  private auth = inject(AuthService);
+  isAdmin = computed(() => this.auth.user()?.role === 'admin');
   zones = signal<Zone[]>([]);
   churches = signal<Church[]>([]);
   message = signal('');
@@ -74,7 +76,7 @@ export class Administration {
   zoneName = '';
   zonal = { zone_id: '', full_name: '', email: '', phone: '', expected_end_date: '' };
   church = { name: '', place: '' };
-  pastor = { church_id: '', kind: 'titular', full_name: '', email: '', phone: '' };
+  pastor = { church_id: '', kind: 'titular', full_name: '', email: '', phone: '', start_date: '' };
 
   constructor() { this.load(); }
 
@@ -111,7 +113,7 @@ export class Administration {
   }
   invitePastor() {
     const p = this.pastor;
-    this.api.inviteUser({ ...p, role: 'pastor' }).subscribe({
+    this.api.inviteUser({ ...p, role: 'pastor', start_date: p.start_date || null }).subscribe({
       next: () => { this.done('Invitación enviada al pastor.'); this.pastor = { ...p, full_name: '', email: '', phone: '' }; },
       error: (e) => this.fail(e, 'No se pudo invitar. Revisa los datos.'),
     });
