@@ -30,7 +30,15 @@ def activate(page: Page, link: str) -> None:
     page.goto(link)
     page.fill("input[name=pw]", PASSWORD)
     page.click("button:has-text('Guardar')")
-    page.wait_for_url(re.compile(r"/(admin)?$"))
+    accept_notice(page)
+
+
+def accept_notice(page: Page) -> None:
+    """The personal-data notice (Ley 1581) appears the first time a user logs in."""
+    page.wait_for_url(re.compile(r"/(privacy|admin)?$"))
+    if page.url.endswith("/privacy"):
+        page.click("button:has-text('Acepto y continúo')")
+        page.wait_for_url(re.compile(r"/(admin)?$"))
 
 
 def login(page: Page, email: str) -> None:
@@ -145,6 +153,26 @@ def main() -> None:
             with page.expect_download() as info:
                 page.click(f"button:has-text('{fmt}')")
             assert info.value.suggested_filename.endswith(".xlsx" if fmt == "Excel" else ".pdf")
+
+        step("zonal returns the report with an observation about the receipt")
+        page.goto(report_url)
+        page.fill("input[name=obs]", "El comprobante no es legible")
+        page.select_option("select[name=obsfile]", label="Comprobante: receipt.jpg")
+        page.click("button:has-text('Devolver con observaciones')")
+        page.wait_for_url(re.compile(r"/zone$"))
+        logout(page)
+
+        step("pastor sees the observation, resolves it and sends the report again")
+        login(page, "pastor@e2e.org")
+        page.goto(report_url)
+        expect(page.locator(".obs").first).to_contain_text("sobre el comprobante receipt.jpg")
+        page.click("button:has-text('Ya la atendí')")
+        expect(page.locator(".obs")).to_have_count(0)
+        page.click("button:has-text('Enviar al pastor zonal')")
+        expect(page.locator("[role=status]")).to_contain_text("enviado")
+        page.click("button:has-text('Ver historial')")
+        expect(page.locator("li", has_text="Devuelto con observaciones")).to_be_visible()
+        page.screenshot(path=f"{SHOTS}/05-history.png", full_page=True)
 
         browser.close()
     print("E2E OK")

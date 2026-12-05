@@ -50,3 +50,10 @@ report faces, the money-to-send table and the donors list. An optional logo is r
   `POST /auth/2fa/setup`, `/enable`, `/disable`. The login answers `401 two_factor_required` when the
   code is missing. The secret is stored unencrypted in `users.totp_secret`; encrypt it at rest before
   handling data beyond this district, and add recovery codes (not built yet).
+
+## Personal-data notice
+
+Every user accepts the data-processing notice (Ley 1581 de 2012) on first login; the acceptance time is
+stored in `users.data_notice_accepted_at` and the router guard sends users to `/privacy` until then.
+The text lives in `frontend/src/app/features/auth/privacy.ts`; have the church's legal contact review it
+before production.
