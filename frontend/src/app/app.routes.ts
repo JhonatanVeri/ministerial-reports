@@ -4,6 +4,7 @@ import { Login } from './features/auth/login';
 import { SetPassword } from './features/auth/set-password';
 import { ReportForm } from './features/reports/report-form';
 import { ReportList } from './features/reports/report-list';
+import { AccessRequests } from './features/reports/access-requests';
 import { Directory } from './features/reports/directory';
 import { Overview } from './features/zonal/overview';
 import { Parameters } from './features/zonal/parameters';
@@ -16,6 +17,7 @@ export const routes: Routes = [
   { path: 'zone', canActivate: [loggedIn, hasRole('zonal')], component: Overview },
   { path: 'zone/parameters', canActivate: [loggedIn, hasRole('zonal')], component: Parameters },
   { path: 'directory', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Directory },
+  { path: 'access', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: AccessRequests },
   { path: 'reports/:id', canActivate: [loggedIn], component: ReportForm },
   { path: '**', redirectTo: '' },
 ];
