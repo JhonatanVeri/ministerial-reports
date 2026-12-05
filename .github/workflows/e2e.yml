@@ -1,0 +1,52 @@
+name: End-to-end
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U app" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://app:app@localhost:5432/app_e2e
+      SECRET_KEY: ci-only-secret-key-with-more-than-32-characters
+      FRONTEND_URL: http://localhost:4200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: |
+          python -m venv backend/.venv
+          backend/.venv/bin/pip install -r backend/requirements.txt
+          pip install playwright
+      - run: npm ci
+        working-directory: frontend
+      - run: ./e2e/reset-db.sh
+      - name: Start API and web server
+        run: |
+          (cd backend && nohup .venv/bin/uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &)
+          (cd frontend && nohup npx ng serve --port 4200 > /tmp/web.log 2>&1 &)
+          npx --yes wait-on http://localhost:8000/api/health http://localhost:4200 --timeout 120000
+      - run: python e2e/smoke.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: /tmp/e2e/*.png
