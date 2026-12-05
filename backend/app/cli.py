@@ -27,15 +27,31 @@ def create_admin(email: str, name: str) -> str:
     return f"{get_settings().frontend_url}/activate?token={token}"
 
 
+def invitation_link(email: str) -> str:
+    """Activation link for a user who has not set a password yet (when e-mail is unavailable)."""
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.email == email.lower()))
+        if user is None:
+            raise SystemExit("No user with that e-mail.")
+        if user.password_hash is not None:
+            raise SystemExit("That user already has a password; use the reset flow instead.")
+        token = create_invitation_token(user.id)
+    return f"{get_settings().frontend_url}/activate?token={token}"
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="app.cli")
     sub = parser.add_subparsers(dest="command", required=True)
     admin = sub.add_parser("create-admin", help="create the first administrator")
     admin.add_argument("--email", required=True)
     admin.add_argument("--name", required=True)
+    link = sub.add_parser("invitation-link", help="print the activation link of a pending user")
+    link.add_argument("--email", required=True)
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         print(create_admin(args.email, args.name))
+    elif args.command == "invitation-link":
+        print(invitation_link(args.email))
 
 
 if __name__ == "__main__":
