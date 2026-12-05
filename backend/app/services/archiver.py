@@ -5,7 +5,7 @@ import re
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Church, Report
+from app.models import Church, Report, Zone
 from app.models.common import utcnow
 from app.services import attachments
 from app.services.drive import get_archive
@@ -18,17 +18,20 @@ def _clean(text: str) -> str:
 
 def archive_stale_receipts(db: Session, limit: int = 50) -> dict[str, int]:
     """Archive up to `limit` receipts older than the configured age. Safe to re-run."""
-    archive = get_archive()
-    if archive is None:
-        return {"archived": 0, "failed": 0, "skipped": 1}
     storage = get_storage()
-    archived = failed = 0
-    stale = attachments.stale_attachments(db, get_settings().archive_after_days)[:limit]
+    archived = failed = skipped = 0
+    stale = attachments.stale_attachments(db, get_settings().archive_after_days)
     for item in stale:
+        if archived + failed >= limit:
+            break
         report = db.get(Report, item.report_id)
         church = db.get(Church, report.church_id) if report else None
         if report is None or church is None:
             failed += 1
+            continue
+        archive = get_archive(db.get(Zone, church.zone_id))
+        if archive is None:
+            skipped += 1  # this zone has no Drive configured: leave its receipts where they are
             continue
         try:
             data = storage.read(item.storage_key, item.resource_type, item.file_format)
@@ -50,4 +53,4 @@ def archive_stale_receipts(db: Session, limit: int = 50) -> dict[str, int]:
         except Exception:  # noqa: BLE001 - the copy is safe; the leftover can be removed later
             pass
         archived += 1
-    return {"archived": archived, "failed": failed, "skipped": 0}
+    return {"archived": archived, "failed": failed, "skipped": skipped}

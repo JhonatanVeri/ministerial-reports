@@ -12,6 +12,8 @@ from typing import Protocol
 import httpx
 
 from app.core.config import get_settings
+from app.core.crypto import decrypt
+from app.models import Zone
 
 TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 - public endpoint, not a secret
 API = "https://www.googleapis.com/drive/v3"
@@ -30,8 +32,18 @@ class DriveArchive(Protocol):
 
 
 class GoogleDriveArchive:
-    def __init__(self, client: httpx.Client | None = None) -> None:
+    """One Drive account. The OAuth app (client id/secret) is shared; the refresh token and the
+    root folder belong to the zone's account."""
+
+    def __init__(
+        self,
+        client: httpx.Client | None = None,
+        refresh_token: str | None = None,
+        folder_id: str | None = None,
+    ) -> None:
         self.settings = get_settings()
+        self.refresh_token = refresh_token or self.settings.google_refresh_token
+        self.folder_id = folder_id or self.settings.google_drive_folder_id
         self.http = client or httpx.Client(timeout=30)
         self._token: str | None = None
         self._folders: dict[tuple[str, str], str] = {}
@@ -43,7 +55,7 @@ class GoogleDriveArchive:
                 data={
                     "client_id": self.settings.google_client_id,
                     "client_secret": self.settings.google_client_secret,
-                    "refresh_token": self.settings.google_refresh_token,
+                    "refresh_token": self.refresh_token,
                     "grant_type": "refresh_token",
                 },
             )
@@ -79,7 +91,7 @@ class GoogleDriveArchive:
         return folder_id
 
     def upload(self, path: list[str], name: str, content_type: str, data: bytes) -> DriveFile:
-        parent = self.settings.google_drive_folder_id
+        parent = self.folder_id
         for part in path:
             parent = self._folder(parent, part)
         boundary = "mr-boundary-7f3a"
@@ -106,17 +118,28 @@ class GoogleDriveArchive:
         return DriveFile(payload["id"], payload.get("webViewLink", ""))
 
 
-_archive: DriveArchive | None = None
+_override: DriveArchive | None = None
+_cache: dict[str, GoogleDriveArchive] = {}
 
 
-def get_archive() -> DriveArchive | None:
-    global _archive
-    if _archive is None and get_settings().drive_backend == "google":
-        _archive = GoogleDriveArchive()
-    return _archive
+def get_archive(zone: "Zone | None" = None) -> DriveArchive | None:
+    """The archive for a zone: its own Drive account, else the deployment-wide one, else None."""
+    if _override is not None:
+        return _override
+    settings = get_settings()
+    if zone is not None and zone.drive_refresh_token and zone.drive_folder_id:
+        key = f"{zone.id}:{zone.drive_folder_id}:{zone.drive_refresh_token[-12:]}"
+        if key not in _cache:
+            _cache[key] = GoogleDriveArchive(
+                refresh_token=decrypt(zone.drive_refresh_token), folder_id=zone.drive_folder_id
+            )
+        return _cache[key]
+    if settings.drive_backend == "google" and settings.google_refresh_token:
+        return _cache.setdefault("global", GoogleDriveArchive())
+    return None
 
 
 def set_archive(archive: DriveArchive | None) -> None:
-    """Override the archive (tests)."""
-    global _archive
-    _archive = archive
+    """Force one archive for every zone (tests)."""
+    global _override
+    _override = archive

@@ -73,3 +73,13 @@ class DirectoryIn(BaseModel):
 class DirectoryOut(DirectoryIn):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+
+
+class ZoneDriveIn(BaseModel):
+    refresh_token: str = Field(min_length=10, max_length=1000)
+    folder_id: str = Field(min_length=5, max_length=128)
+
+
+class ZoneDriveOut(BaseModel):
+    configured: bool
+    folder_id: str | None = None

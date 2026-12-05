@@ -5,6 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, require_roles
+from app.core.crypto import encrypt
 from app.models import Church, DirectoryEntry, Role, User, Zone
 from app.schemas.auth import UserOut
 from app.schemas.org import (
@@ -16,6 +17,8 @@ from app.schemas.org import (
     DirectoryOut,
     UserCreate,
     ZonalAssignmentIn,
+    ZoneDriveIn,
+    ZoneDriveOut,
     ZoneIn,
     ZoneOut,
 )
@@ -62,6 +65,30 @@ def set_zonal_pastor(zone_id: uuid.UUID, payload: ZonalAssignmentIn, db: DbSessi
         raise HTTPException(404, "User not found")
     assignments.assign_zonal(db, zone_id, user, payload.start_date, payload.expected_end_date)
     return user
+
+
+@router.put("/zones/{zone_id}/drive", response_model=ZoneDriveOut, dependencies=[AdminOrZonal])
+def set_zone_drive(
+    zone_id: uuid.UUID, payload: ZoneDriveIn, db: DbSession, user: CurrentUser
+) -> ZoneDriveOut:
+    """Connect the zone's Google Drive account for the receipt archive (token kept encrypted)."""
+    access.ensure_can_manage_zone(db, user, zone_id)
+    zone = db.get(Zone, zone_id)
+    if zone is None:
+        raise HTTPException(404, "Zone not found")
+    zone.drive_refresh_token = encrypt(payload.refresh_token.strip())
+    zone.drive_folder_id = payload.folder_id.strip()
+    db.commit()
+    return ZoneDriveOut(configured=True, folder_id=zone.drive_folder_id)
+
+
+@router.get("/zones/{zone_id}/drive", response_model=ZoneDriveOut, dependencies=[AdminOrZonal])
+def get_zone_drive(zone_id: uuid.UUID, db: DbSession, user: CurrentUser) -> ZoneDriveOut:
+    access.ensure_can_manage_zone(db, user, zone_id)
+    zone = db.get(Zone, zone_id)
+    if zone is None:
+        raise HTTPException(404, "Zone not found")
+    return ZoneDriveOut(configured=bool(zone.drive_refresh_token), folder_id=zone.drive_folder_id)
 
 
 # ---------- churches ----------
