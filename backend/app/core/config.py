@@ -1,0 +1,52 @@
+from functools import lru_cache
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    app_name: str = "Ministerial Reports API"
+    database_url: str = "sqlite:///./dev.db"
+    secret_key: str = "dev-only-secret-change-me"
+    access_token_minutes: int = 720
+    invitation_hours: int = 48
+    password_reset_minutes: int = 45
+
+    frontend_url: str = "http://localhost:4200"
+    cors_origins: str = "http://localhost:4200"
+    jobs_token: str = ""
+
+    email_backend: str = "log"  # "log" | "resend"
+    email_from: str = "reports@example.org"
+    resend_api_key: str = ""
+
+    storage_backend: str = "memory"  # "memory" | "cloudinary"
+    cloudinary_url: str = ""
+    max_upload_mb: int = 5
+    max_attachments_per_item: int = 5
+    logo_path: str = ""  # optional church logo (PNG/JPG) used in the exports
+
+    @field_validator("database_url")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        """Make Neon / Heroku style URLs usable with the psycopg 3 driver."""
+        if value.startswith("postgres://"):
+            return value.replace("postgres://", "postgresql+psycopg://", 1)
+        if value.startswith("postgresql://"):
+            return value.replace("postgresql://", "postgresql+psycopg://", 1)
+        return value
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self.max_upload_mb * 1024 * 1024
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

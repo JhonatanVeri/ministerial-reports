@@ -1,0 +1,32 @@
+# Deployment
+
+## Services
+
+| Service | Use |
+| --- | --- |
+| Neon | PostgreSQL. Use the **pooled** URL for the app and the **direct** URL for migrations |
+| Vercel | API (`backend/`, entrypoint `api/index.py`) and, later, the Angular app |
+| Cloudinary | Receipt storage (`STORAGE_BACKEND=cloudinary`, `CLOUDINARY_URL`) |
+| Resend | Transactional e-mail (`EMAIL_BACKEND=resend`) |
+
+## Environment variables (API)
+
+`DATABASE_URL`, `SECRET_KEY` (≥ 32 random chars; the app refuses the dev key on non-SQLite
+databases), `FRONTEND_URL`, `CORS_ORIGINS`, `JOBS_TOKEN`, `EMAIL_BACKEND`, `STORAGE_BACKEND`,
+`CLOUDINARY_URL`, `LOGO_PATH`. See `backend/.env.example`.
+
+## GitHub configuration
+
+Environment `production` with secrets: `DATABASE_URL_DIRECT`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
+`VERCEL_BACKEND_PROJECT_ID`, `API_URL`, `JOBS_TOKEN`.
+
+## Pipelines
+
+- `backend-ci.yml`: ruff check/format, migrations up/down/up and tests against PostgreSQL.
+- `backend-cd.yml`: on `main`, runs `alembic upgrade head` on Neon, then deploys to Vercel.
+- `scheduled-jobs.yml`: daily reminders at 08:00 Bogotá.
+
+Recommended: protect `main` and `develop`, require the CI check, and merge through pull requests.
+
+> The Vercel deployment and the workflows have not been run yet; expect small adjustments on the
+> first execution.

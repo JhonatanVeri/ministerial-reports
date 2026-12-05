@@ -1,0 +1,36 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api import attachments, auth, jobs, org, params, reports
+from app.core.config import get_settings
+
+
+def create_app() -> FastAPI:
+    settings = get_settings()
+    insecure_key = settings.secret_key.startswith("dev-only")
+    if insecure_key and not settings.database_url.startswith("sqlite"):
+        raise RuntimeError("SECRET_KEY must be a strong random value outside local development")
+    app = FastAPI(title=settings.app_name, version="0.1.0")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    @app.get("/api/health", tags=["system"])
+    def health() -> dict[str, str]:
+        # Lightweight on purpose: the PWA calls it to wake the backend up.
+        return {"status": "ok"}
+
+    app.include_router(auth.router, prefix="/api")
+    app.include_router(org.router, prefix="/api")
+    app.include_router(params.router, prefix="/api")
+    app.include_router(reports.router, prefix="/api")
+    app.include_router(attachments.router, prefix="/api")
+    app.include_router(jobs.router, prefix="/api")
+    return app
+
+
+app = create_app()

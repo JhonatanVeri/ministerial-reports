@@ -1,0 +1,42 @@
+# Architecture
+
+## Layout
+
+```
+backend/app
+  api/        HTTP routers (auth, org, params, reports, attachments, jobs)
+  services/   business logic (access, calculations, parameters, reports, exports, reminders…)
+  models/     SQLAlchemy 2 models
+  schemas/    pydantic request/response models
+  core/       settings and security helpers
+backend/alembic   migrations
+backend/api       Vercel entrypoint
+```
+
+## Key decisions
+
+- **Money** is stored as integer COP; **percentages** as basis points (1000 = 10.00 %).
+  `percent_amount` rounds down to the configured step (e.g. 6,110,700 → 611,000).
+- **Parameters** (percentages, deadline day, rubros) have `valid_from/valid_to` and optional
+  per-church overrides, so a change never rewrites past months.
+- **Roles**: `admin`, `zonal`, `pastor`. Visibility is centralized in `services/access.py` and
+  `services/reports.py`; the admin never sees report or directory data. A zonal sees a report only
+  after marking it received, and then sees the last *sent* snapshot, not live edits.
+- **Workflow**: Draft → Submitted → Received, plus Returned (with observations). Editing a
+  received report requires sending an update, which is auto-received and notifies the zonal.
+- **Concurrency**: optimistic locking with `Report.version` (409 returns the current version).
+  Child rows use client-generated UUIDs so offline drafts can sync.
+- **Sessions**: one active session per user (`User.session_id` rotates at login).
+- **Receipts**: behind a storage interface (`MemoryStorage`, `CloudinaryStorage`). Cloudinary assets
+  are `authenticated` and served through signed URLs. Uploads are validated by magic bytes, max 5 MB,
+  at most 5 per item. The Cloudinary adapter has not been exercised against a real account yet and
+  free plans may restrict PDF delivery: verify before production.
+- **Scheduled work**: GitHub Actions calls token-protected `/api/jobs/*` endpoints (no server cron
+  on Vercel's free tier).
+- **Serverless database**: Neon pooled connection with a small SQLAlchemy pool.
+
+## Exports
+
+`GET /api/reports/{id}/export?format=xlsx|pdf` follows the same visibility rules and produces the
+report faces, the money-to-send table and the donors list. An optional logo is read from
+`LOGO_PATH`.
