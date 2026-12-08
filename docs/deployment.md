@@ -106,3 +106,11 @@ storage backend as the receipts, so production needs `STORAGE_BACKEND=cloudinary
 backend they disappear when the server restarts). They are served publicly by the API at
 `/api/public/login-images/<id>/file`; the Cloudinary assets themselves stay private. Without pictures the
 sign-in page shows a soft gradient.
+
+
+## Scheduled jobs
+
+`scheduled-jobs.yml` calls the protected job endpoints every day (reminders and receipt archiving). It needs the
+repository secrets `API_URL` (the API's base URL, no trailing slash) and `JOBS_TOKEN` (the same value as the
+API's `JOBS_TOKEN` variable). Until both exist the workflow only prints a warning and succeeds, so no
+failure e-mails are sent. After adding them, run it once from Actions → Scheduled jobs → Run workflow.
