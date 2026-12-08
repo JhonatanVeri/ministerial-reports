@@ -14,6 +14,10 @@ jobs:
           API_URL: ${{ secrets.API_URL }}
           JOBS_TOKEN: ${{ secrets.JOBS_TOKEN }}
         run: |
+          if [ -z "$API_URL" ] || [ -z "$JOBS_TOKEN" ]; then
+            echo "::warning::API_URL or JOBS_TOKEN is not configured; skipping (see docs/deployment.md)."
+            exit 0
+          fi
           curl --fail-with-body --silent --show-error --max-time 60 --retry 3 \
             -X POST -H "Authorization: Bearer $JOBS_TOKEN" "$API_URL/api/jobs/reminders"
 
@@ -25,5 +29,9 @@ jobs:
           API_URL: ${{ secrets.API_URL }}
           JOBS_TOKEN: ${{ secrets.JOBS_TOKEN }}
         run: |
+          if [ -z "$API_URL" ] || [ -z "$JOBS_TOKEN" ]; then
+            echo "::warning::API_URL or JOBS_TOKEN is not configured; skipping (see docs/deployment.md)."
+            exit 0
+          fi
           curl --fail-with-body --silent --show-error --max-time 120 --retry 2 \
             -X POST -H "Authorization: Bearer $JOBS_TOKEN" "$API_URL/api/jobs/attachments/archive"
