@@ -11,7 +11,7 @@ from datetime import date
 from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Church, Report, ReportStatus
+from app.models import Church, HistoricalTotal, Report, ReportStatus
 from app.services import consolidation
 
 MAX_MONTHS = 24
@@ -73,6 +73,15 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
         )
     ).all()
     snapshots = {(r.church_id, r.period): r.snapshot or {} for r in received}
+    historical = {
+        (h.church_id, h.period): h
+        for h in db.scalars(
+            select(HistoricalTotal).where(
+                HistoricalTotal.church_id.in_([c.id for c in churches]),
+                HistoricalTotal.period.in_(months),
+            )
+        )
+    }
 
     per_church = {
         c.id: {
@@ -81,6 +90,8 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
             "reports_expected": 0,
             "reports_delivered": 0,
             "reports_received": 0,
+            "historical_months": 0,
+            "tithes_received": 0,
             "late_reports": 0,
             "active_members": 0,
             "donors_total": 0,
@@ -99,6 +110,7 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
                 "expected": len(overview),
                 "delivered": 0,
                 "received": 0,
+                "historical": 0,
                 "late": 0,
                 "late_delivered": 0,
             },
@@ -120,10 +132,24 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
                     month["counts"]["late_delivered"] += 1
             snapshot = snapshots.get((item.church_id, period))
             if item.status != "received" or snapshot is None:
+                old = historical.get((item.church_id, period))
+                if old is not None and item.status == "missing":
+                    # money only: no detail exists for this month (first load of the system)
+                    church["historical_months"] += 1
+                    month["counts"]["historical"] += 1
+                    for field, value in (
+                        ("tithes", old.tithes),
+                        ("offerings", old.offerings),
+                        ("total_entries", old.total_entries),
+                        ("total_expenses", old.total_expenses),
+                    ):
+                        church[field] += value
+                        month[field] += value
                 continue
             church["reports_received"] += 1
             month["counts"]["received"] += 1
             summary, document = snapshot.get("summary", {}), snapshot.get("document", {})
+            church["tithes_received"] += summary.get("tithes", 0)
             for field in MONEY:
                 church[field] += summary.get(field, 0)
                 month[field] += summary.get(field, 0)
@@ -143,12 +169,14 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
     rows = []
     for church in per_church.values():
         got = church["reports_received"]
-        church["avg_monthly_entries"] = church["total_entries"] // got if got else 0
+        with_data = got + church["historical_months"]
+        church["avg_monthly_entries"] = church["total_entries"] // with_data if with_data else 0
         church["tithe_per_member"] = (
-            church["tithes"] // got // church["active_members"]
+            church.pop("tithes_received") // got // church["active_members"]
             if got and church["active_members"]
             else None
         )
+        church.pop("tithes_received", None)
         rows.append(church)
 
     delivered = sum(m["counts"]["delivered"] for m in series)

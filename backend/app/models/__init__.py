@@ -15,6 +15,7 @@ from app.models.report import (  # noqa: F401
     AccessRequestStatus,
     Attachment,
     ExpenseLine,
+    HistoricalTotal,
     Observation,
     Report,
     ReportDonor,

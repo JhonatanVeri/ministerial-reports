@@ -188,3 +188,25 @@ class AccessRequest(Base):
     decided_by: Mapped[uuid.UUID | None] = mapped_column(sa.ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
     decided_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+
+
+class HistoricalTotal(Base):
+    """Money totals of a past month with no detailed report (first load of the system)."""
+
+    __tablename__ = "historical_totals"
+    __table_args__ = (
+        sa.UniqueConstraint("church_id", "period", name="uq_historical_church_period"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    church_id: Mapped[uuid.UUID] = mapped_column(sa.ForeignKey("churches.id"), index=True)
+    period: Mapped[date] = mapped_column(sa.Date)
+    tithes: Mapped[int] = mapped_column(default=0)
+    offerings: Mapped[int] = mapped_column(default=0)
+    total_expenses: Mapped[int] = mapped_column(default=0)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(sa.Uuid, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
+
+    @property
+    def total_entries(self) -> int:
+        return self.tithes + self.offerings
