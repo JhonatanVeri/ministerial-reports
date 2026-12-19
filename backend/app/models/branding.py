@@ -1,17 +1,16 @@
 import uuid
-from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
-from app.models.common import utcnow, uuid_pk
+from app.models.common import Timestamped, uuid_pk
 
 BACKGROUND = "background"
 GALLERY = "gallery"
 
 
-class LoginImage(Base):
+class LoginImage(Base, Timestamped):
     """Pictures shown on the sign-in page: one background and a small gallery (system-wide)."""
 
     __tablename__ = "login_images"
@@ -24,4 +23,3 @@ class LoginImage(Base):
     file_format: Mapped[str] = mapped_column(sa.String(8))
     size_bytes: Mapped[int] = mapped_column(default=0)
     created_by: Mapped[uuid.UUID | None] = mapped_column(sa.Uuid, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)

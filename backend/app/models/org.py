@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-from app.models.common import str_enum, utcnow, uuid_pk
+from app.models.common import Timestamped, str_enum, uuid_pk
 
 
 class Role(enum.StrEnum):
@@ -20,12 +20,11 @@ class AssignmentKind(enum.StrEnum):
     CARETAKER = "caretaker"
 
 
-class Zone(Base):
+class Zone(Base, Timestamped):
     __tablename__ = "zones"
 
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str] = mapped_column(sa.String(120), unique=True)
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
     # Google Drive account of the zone for the receipt archive (token stored encrypted)
     drive_refresh_token: Mapped[str | None] = mapped_column(sa.String(1000))
     drive_folder_id: Mapped[str | None] = mapped_column(sa.String(128))
@@ -33,7 +32,7 @@ class Zone(Base):
     churches: Mapped[list["Church"]] = relationship(back_populates="zone")
 
 
-class Church(Base):
+class Church(Base, Timestamped):
     __tablename__ = "churches"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -41,14 +40,13 @@ class Church(Base):
     name: Mapped[str] = mapped_column(sa.String(160))
     place: Mapped[str] = mapped_column(sa.String(160), default="")
     is_active: Mapped[bool] = mapped_column(default=True)
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
     zone: Mapped[Zone] = relationship(back_populates="churches")
 
     __table_args__ = (sa.UniqueConstraint("zone_id", "name", name="uq_church_zone_name"),)
 
 
-class User(Base):
+class User(Base, Timestamped):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -74,10 +72,9 @@ class User(Base):
     login_code_expires_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     login_code_attempts: Mapped[int] = mapped_column(default=0, server_default="0")
     login_code_sent_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
 
-class ZoneAssignment(Base):
+class ZoneAssignment(Base, Timestamped):
     """Period during which a zonal pastor is responsible for a zone."""
 
     __tablename__ = "zone_assignments"
@@ -90,7 +87,7 @@ class ZoneAssignment(Base):
     expected_end_date: Mapped[date | None]  # informational, from the statutes (3 + 3 years)
 
 
-class PastorAssignment(Base):
+class PastorAssignment(Base, Timestamped):
     """Links a pastor to a church. History is kept; reports belong to the church."""
 
     __tablename__ = "pastor_assignments"
@@ -103,7 +100,7 @@ class PastorAssignment(Base):
     end_date: Mapped[date | None]
 
 
-class DirectoryEntry(Base):
+class DirectoryEntry(Base, Timestamped):
     """A person known to one church. Deliberately NOT shared between churches."""
 
     __tablename__ = "directory_entries"
