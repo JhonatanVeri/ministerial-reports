@@ -48,7 +48,7 @@ End-to-end browser test of the whole flow: [e2e/README.md](e2e/README.md).
 
 ## Documentation
 
-- [Architecture](docs/architecture.md) · [Decision records](docs/adr/README.md)
+- [Architecture](docs/architecture.md) · [Decision records](docs/adr/README.md) · [Analytics and consolidated export](docs/analytics.md)
 - [Deployment](docs/deployment.md)
 - [Roadmap](docs/roadmap.md)
 - [Business rules (ES)](docs/business-rules.md) · [Client questionnaire (ES)](docs/client-questionnaire.md)

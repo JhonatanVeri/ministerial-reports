@@ -93,10 +93,16 @@ def consolidate(db: Session, zone_id: uuid.UUID, period: date) -> dict:
     overview = zone_overview(db, zone_id, period)
     totals = dict.fromkeys(TOTAL_FIELDS + DOCUMENT_FIELDS, 0)
     rows = []
+    received_ids = [i.id for i in overview if i.id and i.status == ReportStatus.RECEIVED.value]
+    reports = (
+        {r.id: r for r in db.scalars(select(Report).where(Report.id.in_(received_ids)))}
+        if received_ids
+        else {}
+    )
     for item in overview:
         if item.id is None or item.status != ReportStatus.RECEIVED.value:
             continue
-        report = db.get(Report, item.id)
+        report = reports[item.id]
         snapshot = report.snapshot or {}
         summary, document = snapshot.get("summary", {}), snapshot.get("document", {})
         row = {"church_id": str(item.church_id), "church_name": item.church_name}
@@ -111,4 +117,20 @@ def consolidate(db: Session, zone_id: uuid.UUID, period: date) -> dict:
     for state in ("received", "submitted", "returned", "missing"):
         counts[state] = sum(1 for i in overview if i.status == state)
     counts["late"] = sum(1 for i in overview if i.late_days > 0 and i.status != "received")
-    return {"period": period.isoformat(), "counts": counts, "totals": totals, "churches": rows}
+    pending = [
+        {
+            "church_id": str(i.church_id),
+            "church_name": i.church_name,
+            "status": i.status,
+            "late_days": i.late_days,
+        }
+        for i in overview
+        if i.status != ReportStatus.RECEIVED.value
+    ]
+    return {
+        "period": period.isoformat(),
+        "counts": counts,
+        "totals": totals,
+        "churches": rows,
+        "pending": pending,
+    }
