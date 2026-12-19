@@ -18,6 +18,8 @@ import {
   ReportListItem,
   Account,
   LoginImage,
+  Analytics,
+  HistoricalMonth,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -175,5 +177,26 @@ export class ApiService {
       refresh_token,
       folder_id,
     });
+  }
+  analytics(zoneId: string, start: string, end: string) {
+    return this.http.get<Analytics>(this.url(`/zones/${zoneId}/analytics`), { params: { start, end } });
+  }
+  exportConsolidated(zoneId: string, period: string, format: 'xlsx' | 'pdf') {
+    return this.http.get(this.url(`/zones/${zoneId}/consolidated/export`), {
+      params: { period, format },
+      responseType: 'blob',
+    });
+  }
+  historical(churchId: string) {
+    return this.http.get<HistoricalMonth[]>(this.url(`/churches/${churchId}/historical`));
+  }
+  saveHistorical(
+    churchId: string,
+    months: { period: string; tithes: number; offerings: number; total_expenses: number }[],
+  ) {
+    return this.http.put<HistoricalMonth[]>(this.url(`/churches/${churchId}/historical`), { months });
+  }
+  deleteHistorical(churchId: string, period: string) {
+    return this.http.delete<void>(this.url(`/churches/${churchId}/historical/${period}`));
   }
 }

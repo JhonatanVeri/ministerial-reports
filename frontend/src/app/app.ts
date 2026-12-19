@@ -35,11 +35,13 @@ import { Icon } from './shared/icon';
             @if (u.role !== 'admin') {
               <a routerLink="/directory" routerLinkActive="active"> <app-icon name="users" /> Directorio </a>
               <a routerLink="/access" routerLinkActive="active"> <app-icon name="lock" /> Accesos </a>
+              <a routerLink="/historical" routerLinkActive="active"> <app-icon name="history" /> Meses anteriores </a>
             }
             @if (u.role === 'zonal') {
               <a routerLink="/zone" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
                 <app-icon name="user" /> Mi zona
               </a>
+              <a routerLink="/zone/dashboard" routerLinkActive="active"> <app-icon name="chart" /> Tablero </a>
               <a routerLink="/zone/parameters" routerLinkActive="active"> <app-icon name="sliders" /> Parámetros </a>
             }
             @if (u.role !== 'pastor') {
