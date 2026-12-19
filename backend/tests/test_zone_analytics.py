@@ -30,10 +30,13 @@ def test_analytics_matches_the_consolidated_view(client, world):
     data = _analytics(client, world, zonal).json()
     month = data["series"][0]
     assert month["total_entries"] == consolidated["totals"]["total_entries"] > 0
-    assert month["counts"] == {
-        "expected": 2, "delivered": 1, "received": 1, "late": month["counts"]["late"],
-        "late_delivered": month["counts"]["late_delivered"],
-    }  # fmt: skip
+    counts = month["counts"]
+    assert (counts["expected"], counts["delivered"], counts["received"], counts["historical"]) == (
+        2,
+        1,
+        1,
+        0,
+    )
     assert data["kpis"]["total_entries_total"] == month["total_entries"]
     central = next(c for c in data["churches"] if c["church_name"] == "Iglesia Central")
     assert central["reports_received"] == 1 and central["total_entries"] == month["total_entries"]
