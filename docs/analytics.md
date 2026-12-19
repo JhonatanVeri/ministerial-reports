@@ -37,3 +37,10 @@ amounts are whole COP, never negative.
 In the analytics they add to income and expenses of the month and of the church, and are shown in
 `counts.historical` / `historical_months`. They are **not** reports received, do not count for on-time
 delivery, and do not enter `tithe_per_member` (there is no member count for those months).
+
+## Screens
+
+- **Tablero** (`/zone/dashboard`, zonal pastor): range of months, KPIs, bar chart of income vs expenses, church
+  comparison, spending by rubro, and download buttons for the consolidated of the last month in Excel and PDF.
+- **Meses anteriores** (`/historical`): the pastor types tithes, offerings and expenses for the last 24 months;
+  the zonal pastor sees them read-only.
