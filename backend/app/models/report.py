@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-from app.models.common import str_enum, utcnow, uuid_pk
+from app.models.common import Timestamped, str_enum, uuid_pk
 
 
 class ReportStatus(enum.StrEnum):
@@ -21,7 +21,7 @@ class ServiceKind(enum.StrEnum):
     WEEKDAY = "weekday"
 
 
-class Report(Base):
+class Report(Base, Timestamped):
     """One report = one church + one month (period is the first day of that month)."""
 
     __tablename__ = "reports"
@@ -63,10 +63,6 @@ class Report(Base):
     submitted_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     received_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     received_by: Mapped[uuid.UUID | None] = mapped_column(sa.ForeignKey("users.id"))
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
-    updated_at: Mapped[datetime] = mapped_column(
-        sa.DateTime(timezone=True), default=utcnow, onupdate=utcnow
-    )
 
     services: Mapped[list["ServiceRow"]] = relationship(
         cascade="all, delete-orphan", order_by="ServiceRow.date"
@@ -79,7 +75,7 @@ class Report(Base):
     __table_args__ = (sa.UniqueConstraint("church_id", "period", name="uq_report_church_period"),)
 
 
-class ServiceRow(Base):
+class ServiceRow(Base, Timestamped):
     """Attendance and collections for one date (Sunday or weekday meeting)."""
 
     __tablename__ = "report_services"
@@ -94,7 +90,7 @@ class ServiceRow(Base):
     offerings: Mapped[int] = mapped_column(sa.BigInteger, default=0)
 
 
-class ReportDonor(Base):
+class ReportDonor(Base, Timestamped):
     """A named tither of the month (name and document copied, so the report is self-contained)."""
 
     __tablename__ = "report_donors"
@@ -107,7 +103,7 @@ class ReportDonor(Base):
     amount: Mapped[int] = mapped_column(sa.BigInteger, default=0)
 
 
-class ExpenseLine(Base):
+class ExpenseLine(Base, Timestamped):
     __tablename__ = "report_expenses"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -119,7 +115,7 @@ class ExpenseLine(Base):
     position: Mapped[int] = mapped_column(default=0)
 
 
-class Attachment(Base):
+class Attachment(Base, Timestamped):
     """Receipt (photo or PDF) tied to one income or expense line of a report."""
 
     __tablename__ = "attachments"
@@ -135,14 +131,13 @@ class Attachment(Base):
     content_type: Mapped[str] = mapped_column(sa.String(100))
     size_bytes: Mapped[int]
     uploaded_by: Mapped[uuid.UUID] = mapped_column(sa.ForeignKey("users.id"))
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
     archived_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
     retain: Mapped[bool] = mapped_column(default=False)  # zonal can pin it against clean-up
     drive_file_id: Mapped[str | None] = mapped_column(sa.String(128))
     drive_url: Mapped[str | None] = mapped_column(sa.String(500))
 
 
-class ReportEvent(Base):
+class ReportEvent(Base, Timestamped):
     """Append-only history: who changed what and when."""
 
     __tablename__ = "report_events"
@@ -152,10 +147,9 @@ class ReportEvent(Base):
     actor_id: Mapped[uuid.UUID] = mapped_column(sa.ForeignKey("users.id"))
     event_type: Mapped[str] = mapped_column(sa.String(40))
     payload: Mapped[dict] = mapped_column(sa.JSON, default=dict)
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
 
-class Observation(Base):
+class Observation(Base, Timestamped):
     __tablename__ = "observations"
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -164,7 +158,6 @@ class Observation(Base):
     attachment_id: Mapped[uuid.UUID | None] = mapped_column(sa.ForeignKey("attachments.id"))
     text: Mapped[str] = mapped_column(sa.Text)
     resolved: Mapped[bool] = mapped_column(default=False)
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
 
 class AccessRequestStatus(enum.StrEnum):
@@ -173,7 +166,7 @@ class AccessRequestStatus(enum.StrEnum):
     DENIED = "denied"
 
 
-class AccessRequest(Base):
+class AccessRequest(Base, Timestamped):
     """A new pastor asks the zonal to open one previous report of the church."""
 
     __tablename__ = "access_requests"
@@ -186,11 +179,10 @@ class AccessRequest(Base):
         str_enum(AccessRequestStatus), default=AccessRequestStatus.PENDING
     )
     decided_by: Mapped[uuid.UUID | None] = mapped_column(sa.ForeignKey("users.id"))
-    created_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
     decided_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
 
 
-class HistoricalTotal(Base):
+class HistoricalTotal(Base, Timestamped):
     """Money totals of a past month with no detailed report (first load of the system)."""
 
     __tablename__ = "historical_totals"
@@ -205,7 +197,6 @@ class HistoricalTotal(Base):
     offerings: Mapped[int] = mapped_column(default=0)
     total_expenses: Mapped[int] = mapped_column(default=0)
     created_by: Mapped[uuid.UUID | None] = mapped_column(sa.Uuid, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(sa.DateTime(timezone=True), default=utcnow)
 
     @property
     def total_entries(self) -> int:

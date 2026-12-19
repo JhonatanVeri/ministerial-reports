@@ -10,6 +10,17 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+class Timestamped:
+    """Audit columns every table carries: when the row was created and last changed (UTC)."""
+
+    created_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), default=utcnow, server_default=sa.func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), default=utcnow, onupdate=utcnow, server_default=sa.func.now()
+    )
+
+
 def uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(sa.Uuid, primary_key=True, default=uuid.uuid4)
 
