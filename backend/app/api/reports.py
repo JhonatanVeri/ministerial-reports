@@ -17,7 +17,7 @@ from app.models import (
     Role,
     Zone,
 )
-from app.models.common import utcnow
+from app.models.common import today_local, utcnow
 from app.schemas.report import (
     AccessDecisionIn,
     AccessRequestIn,
@@ -32,7 +32,7 @@ from app.schemas.report import (
     ReportUpdate,
     SummaryOut,
 )
-from app.services import access, consolidation, exports
+from app.services import access, analytics, consolidation, exports
 from app.services import reports as service
 
 router = APIRouter(tags=["reports"])
@@ -208,6 +208,51 @@ def zone_consolidated(zone_id: uuid.UUID, period: date, db: DbSession, user: Cur
         raise HTTPException(404, "Zone not found")
     access.ensure_can_manage_zone(db, user, zone_id)
     return consolidation.consolidate(db, zone_id, period.replace(day=1))
+
+
+@router.get("/zones/{zone_id}/consolidated/export", dependencies=[Zonal])
+def export_zone_consolidated(
+    zone_id: uuid.UUID,
+    period: date,
+    format: Literal["xlsx", "pdf"],
+    db: DbSession,
+    user: CurrentUser,
+) -> Response:
+    zone = db.get(Zone, zone_id)
+    if zone is None:
+        raise HTTPException(404, "Zone not found")
+    access.ensure_can_manage_zone(db, user, zone_id)
+    period = period.replace(day=1)
+    data = consolidation.consolidate(db, zone_id, period)
+    build = exports.build_consolidated_xlsx if format == "xlsx" else exports.build_consolidated_pdf
+    slug = "".join(c if c.isalnum() else "-" for c in zone.name.lower()).strip("-")
+    filename = f"consolidado-{slug}-{period:%Y-%m}.{format}"
+    return Response(
+        build(zone.name, period, data),
+        media_type=MEDIA[format],
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/zones/{zone_id}/analytics", dependencies=[Zonal])
+def zone_analytics(
+    zone_id: uuid.UUID,
+    db: DbSession,
+    user: CurrentUser,
+    start: date | None = None,
+    end: date | None = None,
+):
+    """Trends, compliance and church comparison (default: the last six months)."""
+    if db.get(Zone, zone_id) is None:
+        raise HTTPException(404, "Zone not found")
+    access.ensure_can_manage_zone(db, user, zone_id)
+    end = (end or today_local()).replace(day=1)
+    start = (start or analytics.shift_months(end, -5)).replace(day=1)
+    if start > end:
+        raise HTTPException(422, "start must not be after end")
+    if len(analytics.month_range(start, end)) > analytics.MAX_MONTHS:
+        raise HTTPException(422, f"The range is limited to {analytics.MAX_MONTHS} months")
+    return analytics.analytics(db, zone_id, start, end)
 
 
 # ---------- access to previous reports ----------
