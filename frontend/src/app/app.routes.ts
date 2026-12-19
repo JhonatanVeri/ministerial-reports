@@ -12,6 +12,8 @@ import { AccessRequests } from './features/reports/access-requests';
 import { Directory } from './features/reports/directory';
 import { Administration } from './features/zonal/administration';
 import { Overview } from './features/zonal/overview';
+import { Dashboard } from './features/zonal/dashboard';
+import { Historical } from './features/reports/historical';
 import { Parameters } from './features/zonal/parameters';
 
 export const routes: Routes = [
@@ -26,6 +28,8 @@ export const routes: Routes = [
     component: ReportList,
   },
   { path: 'zone', canActivate: [loggedIn, hasRole('zonal')], component: Overview },
+  { path: 'zone/dashboard', canActivate: [loggedIn, hasRole('zonal')], component: Dashboard },
+  { path: 'historical', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Historical },
   { path: 'zone/parameters', canActivate: [loggedIn, hasRole('zonal')], component: Parameters },
   { path: 'directory', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Directory },
   { path: 'access', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: AccessRequests },

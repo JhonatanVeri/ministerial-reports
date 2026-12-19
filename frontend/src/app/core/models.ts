@@ -223,3 +223,49 @@ export interface LoginImage {
   position: number;
   url: string;
 }
+
+export interface AnalyticsMonth {
+  period: string;
+  tithes: number;
+  offerings: number;
+  total_entries: number;
+  total_expenses: number;
+  counts: { expected: number; delivered: number; received: number; historical: number; late: number };
+}
+export interface AnalyticsChurch {
+  church_id: string;
+  church_name: string;
+  reports_expected: number;
+  reports_received: number;
+  historical_months: number;
+  late_reports: number;
+  total_entries: number;
+  total_expenses: number;
+  avg_monthly_entries: number;
+  active_members: number;
+  tithe_per_member: number | null;
+}
+export interface Analytics {
+  range: { start: string; end: string };
+  kpis: {
+    total_entries_total: number;
+    total_expenses_total: number;
+    total_to_send_total: number;
+    reports_expected: number;
+    reports_delivered: number;
+    reports_received: number;
+    late_reports: number;
+    on_time_rate_bp: number | null;
+    last_month?: { period: string; total_entries: number; entries_change_bp: number | null };
+  };
+  series: AnalyticsMonth[];
+  churches: AnalyticsChurch[];
+  expenses_by_rubro: { name: string; amount: number; share_bp: number }[];
+}
+export interface HistoricalMonth {
+  period: string;
+  tithes: number;
+  offerings: number;
+  total_entries: number;
+  total_expenses: number;
+}
