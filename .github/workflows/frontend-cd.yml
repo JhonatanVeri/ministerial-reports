@@ -22,11 +22,27 @@ jobs:
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
     steps:
+      - name: Check deployment secrets
+        id: ready
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_FRONTEND_PROJECT_ID: ${{ secrets.VERCEL_FRONTEND_PROJECT_ID }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_FRONTEND_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Deployment secrets are missing in the production environment; skipping (see docs/deployment.md)."
+          fi
       - uses: actions/checkout@v7
+        if: steps.ready.outputs.ready == 'true'
       - uses: actions/setup-node@v7
+        if: steps.ready.outputs.ready == 'true'
         with:
           node-version: 22
-      - run: |
+      - name: Build and deploy
+        if: steps.ready.outputs.ready == 'true'
+        run: |
           npm install --global vercel@latest
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
