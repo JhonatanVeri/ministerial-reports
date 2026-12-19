@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime
 
 import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
@@ -23,3 +24,13 @@ class LoginImage(Base, Timestamped):
     file_format: Mapped[str] = mapped_column(sa.String(8))
     size_bytes: Mapped[int] = mapped_column(default=0)
     created_by: Mapped[uuid.UUID | None] = mapped_column(sa.Uuid, nullable=True)
+
+
+class LoginThrottle(Base, Timestamped):
+    """Failed sign-in counters by e-mail or address, so unknown e-mails are limited too."""
+
+    __tablename__ = "login_throttles"
+
+    key: Mapped[str] = mapped_column(sa.String(64), primary_key=True)
+    failures: Mapped[int] = mapped_column(default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True), nullable=True)

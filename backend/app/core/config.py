@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     login_code_resend_seconds: int = 30
     max_failed_logins: int = 5
     lockout_minutes: int = 15
+    ip_max_failed_logins: int = 30  # per address, in the same lockout window
+    backup_passphrase: str = ""  # encrypts database backups; falls back to SECRET_KEY
     logo_path: str = ""  # optional church logo (PNG/JPG) used in the exports
 
     @field_validator("database_url")

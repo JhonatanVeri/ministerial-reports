@@ -1,0 +1,95 @@
+"""Encrypted backup of the whole database, kept in the zone's Google Drive.
+
+The dump is plain JSON (every table, every row), compressed and sealed with AES-256-GCM using
+BACKUP_PASSPHRASE (or SECRET_KEY when it is not set). Keep the passphrase somewhere other than
+Vercel: without it the backup cannot be opened. Receipts are not copied here: they already live in
+Cloudinary or in the Drive archive.
+"""
+
+import base64
+import enum
+import gzip
+import hashlib
+import json
+import os
+import uuid
+from datetime import date, datetime
+from decimal import Decimal
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.db import Base
+from app.models import Zone
+from app.models.common import utcnow
+from app.services.drive import get_archive
+
+MAGIC = b"MRB1"
+SKIP = {"login_throttles"}
+
+
+def _default(value: object) -> object:
+    if isinstance(value, datetime | date):
+        return value.isoformat()
+    if isinstance(value, uuid.UUID | Decimal):
+        return str(value)
+    if isinstance(value, enum.Enum):
+        return value.value
+    if isinstance(value, bytes):
+        return base64.b64encode(value).decode()
+    raise TypeError(f"Cannot serialise {type(value)}")
+
+
+def _key() -> bytes:
+    settings = get_settings()
+    secret = settings.backup_passphrase or settings.secret_key
+    return hashlib.sha256(b"ministerial-reports/backup/" + secret.encode()).digest()
+
+
+def dump(db: Session) -> dict:
+    tables = {}
+    for table in Base.metadata.sorted_tables:
+        if table.name in SKIP:
+            continue
+        rows = db.execute(select(table)).mappings().all()
+        tables[table.name] = [dict(row) for row in rows]
+    return {"created_at": utcnow().isoformat(), "tables": tables}
+
+
+def seal(payload: dict) -> bytes:
+    raw = gzip.compress(json.dumps(payload, default=_default).encode())
+    nonce = os.urandom(12)
+    return MAGIC + nonce + AESGCM(_key()).encrypt(nonce, raw, None)
+
+
+def open_sealed(blob: bytes) -> dict:
+    if not blob.startswith(MAGIC):
+        raise ValueError("Not a backup file")
+    nonce, sealed = blob[4:16], blob[16:]
+    return json.loads(gzip.decompress(AESGCM(_key()).decrypt(nonce, sealed, None)))
+
+
+def run_backup(db: Session) -> dict[str, object]:
+    """Upload today's backup to the first zone (or the deployment) that has a Drive configured."""
+    archive = get_archive(None)
+    if archive is None:
+        for zone in db.scalars(select(Zone)):
+            archive = get_archive(zone)
+            if archive is not None:
+                break
+    if archive is None:
+        return {"status": "skipped", "reason": "no Drive configured"}
+    payload = dump(db)
+    blob = seal(payload)
+    name = f"respaldo-{utcnow():%Y-%m-%d-%H%M}.mrb"
+    stored = archive.upload(["Respaldos"], name, "application/octet-stream", blob)
+    rows = sum(len(r) for r in payload["tables"].values())
+    return {
+        "status": "ok",
+        "file": name,
+        "bytes": len(blob),
+        "rows": rows,
+        "drive_id": stored.file_id,
+    }
