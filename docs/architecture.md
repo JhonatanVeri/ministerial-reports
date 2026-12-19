@@ -68,3 +68,9 @@ navy for titles, navigation and primary buttons. Titles use Times New Roman; for
 highly legible sans-serif. The four institutional logos are used unchanged (`frontend/public/logo.png`).
 Status colours are functional and soft: green received, blue sent, yellow draft/pending, red returned.
 Global styles live in `frontend/src/styles.scss`; icons are inline SVG in `shared/icon.ts`.
+
+## Audit columns
+
+Every table has `created_at` and `updated_at` (UTC, set by the database on insert and refreshed by the
+application on every update), defined once in the `Timestamped` mixin (`app/models/common.py`). Reports,
+historical totals and login images also keep `created_by`. Migration `0009` added the missing columns.

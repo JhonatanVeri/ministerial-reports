@@ -6,7 +6,7 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
-from app.models.common import str_enum, uuid_pk
+from app.models.common import Timestamped, str_enum, uuid_pk
 
 
 class ParamKey(enum.StrEnum):
@@ -15,7 +15,7 @@ class ParamKey(enum.StrEnum):
     DEADLINE_DAY = "deadline_day"  # day of the following month
 
 
-class Parameter(Base):
+class Parameter(Base, Timestamped):
     """A configurable value with validity dates and an optional per-church override.
 
     Rows are never edited in place: a change closes the previous row and opens a new one so
@@ -39,7 +39,7 @@ class RubroKind(enum.StrEnum):
     FREE_AMOUNT = "free_amount"  # each pastor types the amount (e.g. special offering)
 
 
-class Rubro(Base):
+class Rubro(Base, Timestamped):
     """Expense item added by the zonal pastor (permanent, one month or n months)."""
 
     __tablename__ = "rubros"
@@ -57,7 +57,7 @@ class Rubro(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
 
 
-class RubroChurch(Base):
+class RubroChurch(Base, Timestamped):
     __tablename__ = "rubro_churches"
 
     rubro_id: Mapped[uuid.UUID] = mapped_column(sa.ForeignKey("rubros.id"), primary_key=True)
