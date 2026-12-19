@@ -1,7 +1,7 @@
 import uuid
 from datetime import timedelta
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
@@ -36,7 +36,7 @@ from app.schemas.auth import (
     TotpSetupOut,
     UserOut,
 )
-from app.services import login_code
+from app.services import login_code, throttle
 from app.services.invitations import send_password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -72,12 +72,19 @@ def _aware(moment):
 
 
 @router.post("/login", response_model=TokenOut)
-def login(payload: LoginIn, db: DbSession) -> TokenOut:
+def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
     settings = get_settings()
     invalid = HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
+    keys = throttle.keys_for(request, payload.email)
+    if throttle.is_locked(db, keys):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many failed attempts. Try again in a few minutes.",
+        )
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not user.is_active:
-        # Same answer for unknown accounts, so e-mails cannot be probed through the message.
+        # Same answer (and the same limit) for unknown accounts, so e-mails cannot be probed.
+        throttle.record_failure(db, keys)
         raise invalid
     if user.locked_until is not None and _aware(user.locked_until) > utcnow():
         raise HTTPException(
@@ -101,6 +108,7 @@ def login(payload: LoginIn, db: DbSession) -> TokenOut:
             user.locked_until = utcnow() + timedelta(minutes=settings.lockout_minutes)
             user.failed_logins = 0
         db.commit()
+        throttle.record_failure(db, keys[1:])  # the account has its own lock; count the address
         raise invalid
     user.failed_logins = 0
     user.locked_until = None

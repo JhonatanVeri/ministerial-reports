@@ -47,11 +47,24 @@ def main(argv: list[str] | None = None) -> None:
     admin.add_argument("--name", required=True)
     link = sub.add_parser("invitation-link", help="print the activation link of a pending user")
     link.add_argument("--email", required=True)
+    opened = sub.add_parser("open-backup", help="decrypt a backup file (.mrb) into a JSON file")
+    opened.add_argument("source")
+    opened.add_argument("target")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         print(create_admin(args.email, args.name))
     elif args.command == "invitation-link":
         print(invitation_link(args.email))
+    elif args.command == "open-backup":
+        import json
+
+        from app.services.backup import open_sealed
+
+        with open(args.source, "rb") as source:
+            payload = open_sealed(source.read())
+        with open(args.target, "w", encoding="utf-8") as target:
+            json.dump(payload, target, ensure_ascii=False, indent=1)
+        print(f"{sum(len(r) for r in payload['tables'].values())} rows written to {args.target}")
 
 
 if __name__ == "__main__":

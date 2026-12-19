@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
-from app.services import archiver, attachments, reminders
+from app.services import archiver, attachments, backup, reminders
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -35,3 +35,9 @@ def stale_attachments(db: DbSession, days: int = 180) -> dict[str, int]:
 def archive_receipts(db: DbSession) -> dict[str, int]:
     """Copy old receipts to Google Drive and free the working storage."""
     return archiver.archive_stale_receipts(db)
+
+
+@router.post("/backup", dependencies=[Depends(require_jobs_token)])
+def run_backup(db: DbSession) -> dict[str, object]:
+    """Encrypted copy of the whole database to Google Drive (folder "Respaldos")."""
+    return backup.run_backup(db)

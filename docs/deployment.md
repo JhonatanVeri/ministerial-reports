@@ -114,3 +114,24 @@ sign-in page shows a soft gradient.
 repository secrets `API_URL` (the API's base URL, no trailing slash) and `JOBS_TOKEN` (the same value as the
 API's `JOBS_TOKEN` variable). Until both exist the workflow only prints a warning and succeeds, so no
 failure e-mails are sent. After adding them, run it once from Actions → Scheduled jobs → Run workflow.
+
+
+## Database backup
+
+A scheduled job (`backup-database`, every day) calls `POST /api/jobs/backup`. It writes every table to a JSON
+file, compresses it, encrypts it (AES-256-GCM) and uploads it to the zone's Google Drive, folder `Respaldos`
+(the same Drive used for old receipts). If no Drive is configured it answers `skipped` and does nothing.
+
+- Set `BACKUP_PASSPHRASE` in Vercel **and keep a copy somewhere else** (password manager). Without it a
+  backup cannot be opened. If it is empty, `SECRET_KEY` is used.
+- Receipts are not included: they are in Cloudinary or in the Drive archive.
+- Old backups are not deleted automatically; remove the old ones from Drive from time to time.
+- To read one: download the `.mrb` file and run
+  `BACKUP_PASSPHRASE=... python -m app.cli open-backup respaldo-....mrb salida.json`.
+  The JSON has one list of rows per table, ready to restore by hand or with a script.
+
+## Sign-in rate limit
+
+Besides the lock of each account (5 failures, 15 minutes), an e-mail that does not exist is locked after the
+same number of failures and an address that fails 30 times is blocked for the same window (setting
+`IP_MAX_FAILED_LOGINS`). Counters are in the `login_throttles` table, so they work across serverless instances.
