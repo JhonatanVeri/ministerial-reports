@@ -4,7 +4,7 @@ If the real app cannot start (bad configuration, unreachable import), a tiny fal
 every request with the error class and message so the deployment can be diagnosed from the browser.
 Secrets are never included: only the exception type and message are shown.
 
-`app` is assigned at the top level on purpose: Vercel finds Python functions by looking for it there.
+`app` is assigned at the top level on purpose: Vercel looks for it there to find the function.
 """
 
 from fastapi import FastAPI
