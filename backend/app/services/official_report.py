@@ -1,4 +1,4 @@
-"""The monthly report as PDF, laid out like the district's official workbook.
+"""The monthly report as PDF and Excel, laid out like the district's official workbook.
 
 Three documents, on legal paper: the monthly report, the money to send and the donations. Column
 widths, row heights, merged cells, font sizes, wording and logos are the ones of that workbook, so
@@ -9,6 +9,10 @@ import io
 from datetime import date
 from pathlib import Path
 
+from openpyxl import Workbook
+from openpyxl.drawing.image import Image as XlImage
+from openpyxl.styles import Alignment, Border, Font, Side
+from openpyxl.utils import get_column_letter
 from reportlab.lib.pagesizes import legal
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -35,13 +39,24 @@ def cop(value: int) -> str:
     return f"$ {number(value)}"
 
 
-def count(value: int | None) -> str:
+def blank_if_none(value: int | None) -> int | None:
     """Like on paper: what did not happen is left blank."""
-    return str(value) if value else ""
+    return value or None
+
+
+# how a figure is written: the text for the PDF and the number format for Excel
+FORMATS = {
+    "int": (str, "0"),
+    "thousands": (number, "#,##0"),
+    "cop": (cop, '"$ "#,##0'),
+    "peso": (number, '_("$"* #,##0_);_("$"* (#,##0);_("$"* 0_)'),
+    "month": (lambda d: f"{MONTHS_SHORT[d.month - 1]}-{d.year}", "mmm-yyyy"),
+    "month_short": (lambda d: f"{MONTHS_SHORT[d.month - 1]}-{d.year % 100:02d}", "mmm-yy"),
+}
 
 
 class Sheet:
-    """Draws on a page using the workbook's rows and columns. Rows are numbered from 1."""
+    """Draws on a PDF page using the workbook's rows and columns. Rows are numbered from 1."""
 
     def __init__(self, canvas: Canvas, columns: list[float], heights: dict[int, float],
                  default_height: float, left: float, top: float, scale: float):  # fmt: skip
@@ -103,26 +118,165 @@ class Sheet:
                 self.canvas.line(x, base - 1.4, x + width, base - 1.4)
             base -= size * 1.2
 
-    def accounting(self, cell: str, value: int, size: float = 11) -> None:
-        """Peso sign at the left of the cell, figure at the right."""
-        self.text(cell, "$", size)
-        self.text(cell, number(value), size, align="right")
+    def value(self, cells: str, value, kind: str = "int", size: float = 11, font: str = REGULAR,
+              align: str = "center") -> None:  # fmt: skip
+        if value is None:
+            return
+        if kind == "peso":  # peso sign at the left of the cell, figure at the right
+            self.text(cells, "$", size, font)
+            align = "right"
+        self.text(cells, FORMATS[kind][0](value), size, font, align)
+
+    def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
+        """A title placed by hand, as it floats over the workbook's columns."""
+        self.canvas.setFont(BOLD, size)
+        self.canvas.drawString(x, self.y(int(cells[1:].split(":")[0]) + 1) + lift, value)
+
+    def picture(self, name: str, cell: str, x: float, top: float, width: float,
+                height: float) -> None:  # fmt: skip
+        self.canvas.drawImage(str(ASSETS / "official" / name), x, PAGE_H - top - height, width,
+                              height, preserveAspectRatio=True, mask="auto")  # fmt: skip
 
 
-def picture(canvas: Canvas, name: str, x: float, top: float, width: float, height: float) -> None:
-    canvas.drawImage(str(ASSETS / "official" / name), x, PAGE_H - top - height, width, height,
-                     preserveAspectRatio=True, mask="auto")  # fmt: skip
+class PdfBook:
+    paged = True  # long lists must be split into pages by hand
+
+    def __init__(self, title: str):
+        self.buffer = io.BytesIO()
+        self.canvas = Canvas(self.buffer, pagesize=legal)
+        self.canvas.setTitle(title)
+        self.pages = 0
+
+    def sheet(self, name: str, widths: list[float], heights: dict[int, float], left: float,
+              top: float, scale: float, points: list[float] | None = None) -> Sheet:  # fmt: skip
+        if self.pages:
+            self.canvas.showPage()
+        self.pages += 1
+        columns = points or [w * UNIT for w in widths]
+        return Sheet(self.canvas, columns, heights, 14.4, left, top, scale)
+
+    def content(self) -> bytes:
+        self.canvas.showPage()
+        self.canvas.save()
+        return self.buffer.getvalue()
+
+
+THIN = Side(style="thin")
+FONTS = {REGULAR: (False, False), BOLD: (True, False), ITALIC: (True, True)}
+
+
+class ExcelSheet:
+    """The same calls as `Sheet`, written into a worksheet."""
+
+    def __init__(self, ws, scale: float):
+        self.ws, self.scale = ws, scale
+        self.merged: set[str] = set()
+
+    def merge(self, cells: str) -> None:
+        if ":" in cells and cells not in self.merged:
+            self.merged.add(cells)
+            self.ws.merge_cells(cells)
+
+    def box(self, cells: str, sides: str = "lrtb") -> None:
+        if len(sides) == 4:
+            self.merge(cells)
+        first, _, last = cells.partition(":")
+        rows = self.ws[f"{first}:{last or first}"]
+        for r, row in enumerate(rows):
+            for c, cell in enumerate(row):
+                old = cell.border
+                edge = {"l": c == 0, "r": c == len(row) - 1, "t": r == 0, "b": r == len(rows) - 1}
+                new = {k: THIN if k in sides and edge[k] else None for k in edge}
+                cell.border = Border(
+                    left=new["l"] or old.left, right=new["r"] or old.right,
+                    top=new["t"] or old.top, bottom=new["b"] or old.bottom,
+                )  # fmt: skip
+
+    def _put(self, cells: str, value, size: float, font: str, align: str, middle: bool = False,
+             underline: bool = False):  # fmt: skip
+        if align != "left":
+            self.merge(cells)
+        cell = self.ws[cells.split(":")[0]]
+        cell.value = value
+        bold, italic = FONTS[font]
+        cell.font = Font(name="Calibri", size=size, bold=bold, italic=italic,
+                         underline="single" if underline else None)  # fmt: skip
+        cell.alignment = Alignment(
+            horizontal=align, vertical="center" if middle else "bottom", wrap_text=middle,
+            shrink_to_fit=not middle and ":" in cells and align != "left",
+        )  # fmt: skip
+        return cell
+
+    def text(self, cells: str, value: str, size: float = 11, font: str = REGULAR,
+             align: str = "left", middle: bool = False, underline: bool = False) -> None:  # noqa: E501  # fmt: skip
+        if value:
+            cell = self._put(cells, value, size, font, align, middle, underline)
+            if cell.data_type == "f":  # typed by a person: never a formula
+                cell.data_type = "s"
+
+    def value(self, cells: str, value, kind: str = "int", size: float = 11, font: str = REGULAR,
+              align: str = "center") -> None:  # fmt: skip
+        if value is not None:
+            if kind == "peso":
+                align = "right"
+            self._put(cells, value, size, font, align).number_format = FORMATS[kind][1]
+
+    def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
+        self.text(cells, value, round(size), BOLD)
+
+    def picture(self, name: str, cell: str, x: float, top: float, width: float,
+                height: float) -> None:  # fmt: skip
+        image = XlImage(str(ASSETS / "official" / name))
+        # Excel shrinks the page when printing; pictures are sized before that
+        image.width, image.height = width / self.scale / 0.75, height / self.scale / 0.75
+        self.ws.add_image(image, cell)
+
+
+class ExcelBook:
+    paged = False
+    MARGINS = {"Reporte": (0.24, 0.35), "Dineros a enviar": (0.43, 0.35),
+               "Donaciones": (0.71, 0.39)}  # fmt: skip
+
+    def __init__(self):
+        self.wb = Workbook()
+        self.wb.remove(self.wb.active)
+
+    def sheet(self, name: str, widths: list[float], heights: dict[int, float], left: float,
+              top: float, scale: float, points: list[float] | None = None) -> ExcelSheet:  # noqa: E501  # fmt: skip
+        ws = self.wb.create_sheet(name)
+        for index, width in enumerate(widths, start=1):
+            ws.column_dimensions[get_column_letter(index)].width = width
+        for row, height in heights.items():
+            ws.row_dimensions[row].height = height
+        ws.sheet_view.showGridLines = False
+        ws.page_setup.paperSize = ws.PAPERSIZE_LEGAL
+        ws.page_setup.orientation = "portrait"
+        ws.sheet_properties.pageSetUpPr.fitToPage = True
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0 if name == "Donaciones" else 1
+        if name == "Donaciones":
+            ws.print_title_rows = "5:5"  # column names again on a second page
+        side, upper = self.MARGINS[name]
+        ws.page_margins.left = ws.page_margins.right = side
+        ws.page_margins.top = ws.page_margins.bottom = upper
+        ws.page_margins.header = ws.page_margins.footer = 0
+        return ExcelSheet(ws, scale)
+
+    def content(self) -> bytes:
+        buffer = io.BytesIO()
+        self.wb.save(buffer)
+        return buffer.getvalue()
 
 
 # ------------------------------------------------------------------ 1. monthly report
 UNIT = 5.5  # points per unit of column width
-REPORT_COLUMNS = [w * UNIT for w in (12.11, 13.33, 8.66, 15.0, 14.44, 16.55, 18.11, 18.0)]
+REPORT_WIDTHS = [12.11, 13.33, 8.66, 15.0, 14.44, 16.55, 18.11, 18.0]
 REPORT_HEIGHTS = {1: 32.4, 2: 23.4, 3: 18, 4: 18, 6: 24, **dict.fromkeys(range(8, 15), 17.4),
                   15: 18, 16: 18}  # fmt: skip
 MIN_SERVICE_ROWS = 6
 
 
-def report_page(canvas: Canvas, church: str, period: date, document: dict, summary: dict) -> None:
+def report_page(book, church: str, period: date, document: dict, summary: dict) -> None:
     services = sorted(document["services"], key=lambda s: str(s["date"]))
     expenses = [("Porcentaje Distrito", summary["district"]), ("Fondo E. Finca", summary["finca"])]
     expenses += [(line["name"], line["amount"]) for line in summary["percent_lines"]]
@@ -139,12 +293,12 @@ def report_page(canvas: Canvas, church: str, period: date, document: dict, summa
     heights.update({previous: 18.75, entries: 24, combined: 25.5})
     total_height = sum(heights.get(r, 14.4) for r in range(1, combined + 1))
     scale = min(0.78, (PAGE_H - 50) / total_height)
-    s = Sheet(canvas, REPORT_COLUMNS, heights, 14.4, 18, 25, scale)
+    s = book.sheet("Reporte", REPORT_WIDTHS, heights, 18, 25, scale)
 
-    picture(canvas, "emblem-blue.jpeg", 27, 27, 82, 75)
-    picture(canvas, "flag.png", 437, 25, 70, 78)
-    s.text("C1:H1", "Iglesia Cristiana Cuadrangular", 25, BOLD)
-    s.text("E2:H2", "Distrito Nororiente", 18, ITALIC)
+    s.picture("emblem-blue.jpeg", "A1", 27, 27, 82, 75)
+    s.picture("flag.png", "H1", 437, 25, 70, 78)
+    s.text("C1:G1", "Iglesia Cristiana Cuadrangular", 25, BOLD)
+    s.text("E2:G2", "Distrito Nororiente", 18, ITALIC)
     s.text("C3:G3", "Personería Jurídia Especial N° 2002 Diciembre 19 de 1996", 14, align="center")
     s.text("E4:G4", "Nit. 890.200.937-3", 14)
     s.text("A6:H6", "REPORTE MENSUAL", 20, BOLD, "center")
@@ -163,18 +317,18 @@ def report_page(canvas: Canvas, church: str, period: date, document: dict, summa
 
     s.text("B8:E8", document["pastor_name"], 13, underline=True)
     s.text("G8:H8", document["place"] or church, 13)
-    s.text("B9", f"{MONTHS_SHORT[period.month - 1]}-{period.year}", 11, align="right")
+    s.value("B9", period, "month", align="right")
     for cell, key in (
         ("C10", "converts"), ("C11", "reinstated"), ("C12", "integrated"),
         ("E11", "transferred"), ("E12", "retired"), ("H9", "baptized_water"),
         ("H10", "baptized_spirit"), ("H11", "divine_healing"), ("H12", "lay_members"),
         ("H13", "deaths"),
     ):  # fmt: skip
-        s.text(cell, count(document[key]), 13, align="center")
-    s.text("D14", str(document["active_members"]), 13, align="center")
-    s.text("D15", str(document["inactive_members"]), 14, align="center")
-    s.text("D16", str(summary["members_total"]), 14, align="center")
-    s.text("G14", count(document["adherents"]), 13, align="center")
+        s.value(cell, blank_if_none(document[key]), size=13)
+    s.value("D14", document["active_members"], size=13)
+    s.value("D15", document["inactive_members"], size=14)
+    s.value("D16", summary["members_total"], size=14)
+    s.value("G14", blank_if_none(document["adherents"]), size=13)
     for cells in ("G8:H8", "B9", "H9", "C10", "H10", "C11", "E11", "H11", "C12", "H12", "H13",
                   "D14", "G14", "D15", "D16"):  # fmt: skip
         s.box(cells, "b")
@@ -192,7 +346,7 @@ def report_page(canvas: Canvas, church: str, period: date, document: dict, summa
         if index < len(expenses):
             name, amount = expenses[index]
             s.text(f"F{row}:G{row}", name, 11)
-            s.text(f"H{row}", cop(amount), 12, align="center")
+            s.value(f"H{row}", amount, "cop", 12)
 
     # left side: dated services
     for column, label in zip("ABC", ("DIA", "ADULTOS", "NIÑOS"), strict=True):
@@ -206,23 +360,24 @@ def report_page(canvas: Canvas, church: str, period: date, document: dict, summa
             s.box(f"{column}{row}")
         if index < len(services):
             item = services[index]
-            values = (str(int(str(item["date"])[-2:])), str(item["adults"]), str(item["children"]),
-                      number(item["tithes"]), number(item["offerings"]))  # fmt: skip
-            for column, value in zip("ABCDE", values, strict=True):
-                s.text(f"{column}{row}", value, 11, align="center")
+            s.value(f"A{row}", int(str(item["date"])[-2:]))
+            s.value(f"B{row}", item["adults"])
+            s.value(f"C{row}", item["children"])
+            s.value(f"D{row}", item["tithes"], "thousands")
+            s.value(f"E{row}", item["offerings"], "thousands")
 
     special = document["special_sunday_offering"]
     row = 26 + extra
     for cells in (f"A{row}:C{row}", f"D{row}", f"E{row}"):
         s.box(cells)
     s.text(f"A{row}:C{row}", "SUB TOTAL", 11, align="center")
-    s.text(f"D{row}", number(summary["tithes"]), 12, align="center")
-    s.text(f"E{row}", number(summary["offerings"] - special), 12, align="center")
+    s.value(f"D{row}", summary["tithes"], "thousands", 12)
+    s.value(f"E{row}", summary["offerings"] - special, "thousands", 12)
     row += 1
     for cells in (f"A{row}:C{row}", f"D{row}", f"E{row}"):
         s.box(cells)
     s.text(f"A{row}:C{row}", "Ofrenda Especial Dominical", 11, align="center")
-    s.text(f"E{row}", number(special) if special else "", 11, align="center")
+    s.value(f"E{row}", blank_if_none(special), "thousands")
 
     # averages
     head = row + 1
@@ -256,7 +411,7 @@ def report_page(canvas: Canvas, church: str, period: date, document: dict, summa
         for column in "BCDE":
             s.box(f"{column}{row}")
         s.text(f"B{row}", labels.get(offset, ""), 11, align="center")
-        s.text(f"C{row}", count(averages.get(keys.get(offset, ""))), 11, align="center")
+        s.value(f"C{row}", blank_if_none(averages.get(keys.get(offset, ""))))
 
     # blank rows down to the totals, paired in column A as on paper
     row = head + 16
@@ -272,10 +427,10 @@ def report_page(canvas: Canvas, church: str, period: date, document: dict, summa
                   f"F{totals}:G{totals}", f"H{totals}"):  # fmt: skip
         s.box(cells)
     s.text(f"B{totals}:C{totals}", "TOTALES $", 11, BOLD, "center")
-    s.text(f"D{totals}", number(summary["tithes"]), 14, BOLD, "center")
-    s.text(f"E{totals}", number(summary["offerings"]), 14, BOLD, "center")
+    s.value(f"D{totals}", summary["tithes"], "thousands", 14, BOLD)
+    s.value(f"E{totals}", summary["offerings"], "thousands", 14, BOLD)
     s.text(f"F{totals}:G{totals}", "SALIDAS $", 11, BOLD, "center")
-    s.text(f"H{totals}", number(summary["total_expenses"]), 14, BOLD, "center")
+    s.value(f"H{totals}", summary["total_expenses"], "thousands", 14, BOLD)
 
     # balance
     before = document["previous_balance"]
@@ -285,14 +440,14 @@ def report_page(canvas: Canvas, church: str, period: date, document: dict, summa
         (combined, "Total de Entradas y Balances", before + summary["total_entries"]),
     ):
         s.text(f"A{row}:C{row}", label, 11)
-        s.text(f"D{row}", number(value), 14, BOLD, "center")
+        s.value(f"D{row}", value, "thousands", 14, BOLD)
         s.box(f"D{row}", "b")
     for row, label, value in (
         (entries, "Total de Gastos", summary["total_expenses"]),
         (combined, "Balance en Caja", summary["cash_balance"]),
     ):
         s.text(f"F{row}:G{row}", label, 11, align="center")
-        s.text(f"H{row}", number(value), 14, BOLD, "center")
+        s.value(f"H{row}", value, "thousands", 14, BOLD)
         s.box(f"H{row}", "b")
 
 
@@ -320,17 +475,18 @@ def send_lines(summary: dict) -> tuple[list[int | None], list[tuple[str, int]]]:
     return named, others
 
 
-def send_page(canvas: Canvas, period: date, summary: dict) -> None:
+def send_page(book, period: date, summary: dict) -> None:
     named, others = send_lines(summary)
     total_row = max(23, 14 + len(others) + 1)
     heights = dict.fromkeys(range(6, total_row + 1), 20.1)
     heights.update({1: 38.4, 3: 23.4})
-    s = Sheet(canvas, [482, 0, 0, 0, 0, 0, 226, 0], heights, 14.4, 31, 30, 0.78)
+    widths = [8.43, 8.43, 8.43, 8.43, 8.43, 28.66, 8.43, 28.66]
+    s = book.sheet("Dineros a enviar", widths, heights, 31, 30, 0.78,
+                   points=[482, 0, 0, 0, 0, 0, 226, 0])  # fmt: skip
 
-    canvas.setFont(BOLD, 24.5)
-    canvas.drawString(186, s.y(2) + 8, "DINEROS A ENVIAR")
-    canvas.setFont(BOLD, 14)
-    canvas.drawString(72, s.y(4) + 6, f"MES DE:{MONTHS[period.month - 1]} DE {period.year}")
+    s.heading("D1", "DINEROS A ENVIAR", 24.5 if book.paged else 30, 186, 8)
+    month = f"MES DE:{MONTHS[period.month - 1]} DE {period.year}"
+    s.heading("B3", month, 14 if book.paged else 18, 72, 6)
 
     labels = {6: "DETALLE", 7: "% AL DISTRITO", 8: "A FINCA", 9: "OFRENDA MISIONERA",
               10: "SUB-TOTAL", 11: "SEGURIDAD SOCIAL PASTOR",
@@ -353,42 +509,39 @@ def send_page(canvas: Canvas, period: date, summary: dict) -> None:
             s.text(figure, "CANTIDAD", 14, align="center")
         elif row == total_row:
             s.text(cells, label, 16, BOLD, "right")
-            s.text(figure, number(summary["total_to_send"]), 18, BOLD, "right")
+            s.value(figure, summary["total_to_send"], "thousands", 18, BOLD, "right")
         else:
             if row == 10:
                 s.text(cells, label, 14, BOLD, "right")
             else:
                 s.text(cells, label, 14)
-            s.text(figure, "" if amount is None else number(amount), 14, align="center")
+            s.value(figure, amount, "thousands", 14)
 
 
 # ------------------------------------------------------------------ 3. donations
-DONATION_COLUMNS = [w * UNIT for w in (35.11, 29.0, 21.89)]
+DONATION_WIDTHS = [35.11, 29.0, 21.89]
 MIN_DONOR_ROWS = 34
 DONOR_ROWS_PER_PAGE = 52
 
 
-def donation_pages(canvas: Canvas, church: str, period: date, document: dict,
-                   summary: dict) -> None:  # fmt: skip
+def donation_pages(book, church: str, period: date, document: dict, summary: dict) -> None:
     donors = document["donors"]
-    chunks = [
-        donors[i : i + DONOR_ROWS_PER_PAGE] for i in range(0, len(donors), DONOR_ROWS_PER_PAGE)
-    ] or [[]]
+    size = DONOR_ROWS_PER_PAGE if book.paged else max(len(donors), 1)
+    chunks = [donors[i : i + size] for i in range(0, len(donors), size)] or [[]]
     for page, chunk in enumerate(chunks):
         final = page == len(chunks) - 1
         rows = max(MIN_DONOR_ROWS, len(chunk)) if len(chunks) == 1 else len(chunk)
         end = 5 + rows  # last donor row
         heights = {1: 88.5, 2: 30, 3: 19.5, 4: 19.5, 5: 44.25, end + 4: 18}
-        s = Sheet(canvas, DONATION_COLUMNS, heights, 14.4, 50, 28, 0.87)
+        s = book.sheet("Donaciones", DONATION_WIDTHS, heights, 50, 28, 0.87)
 
-        picture(canvas, "seal.png", 49, 28, 94, 83)
-        picture(canvas, "banner.png", 221, 40, 252, 70)
+        s.picture("seal.png", "A1", 49, 28, 94, 83)
+        s.picture("banner.png", "B1", 221, 40, 252, 70)
         s.text("B2", "DONACIONES", 14, BOLD, "center")
         s.text("A3", "Lugar:")
         s.text("B3:C3", f"Iglesia Cristiana Cuadrangular de {church}", 11, align="center")
         s.text("A4", "Fecha:")
-        s.text("B4:C4", f"{MONTHS_SHORT[period.month - 1]}-{period.year % 100:02d}", 11,
-               align="center")  # fmt: skip
+        s.value("B4:C4", period, "month_short")
         s.box("B3:C3", "b")
         s.box("B4:C4", "b")
         for column, label, align in (("A", "NOMBRE", "left"), ("B", "CEDULA", "center"),
@@ -404,7 +557,7 @@ def donation_pages(canvas: Canvas, church: str, period: date, document: dict,
                 donor = chunk[index]
                 s.text(f"A{row}", donor["full_name"])
                 s.text(f"B{row}", donor["document_id"], align="center")
-                s.accounting(f"C{row}", donor["amount"])
+                s.value(f"C{row}", donor["amount"], "peso")
 
         if final:
             for row in range(end + 1, end + 4):
@@ -414,7 +567,7 @@ def donation_pages(canvas: Canvas, church: str, period: date, document: dict,
             s.box(f"A{row}:B{row}", "lrb")
             s.box(f"C{row}")
             s.text(f"A{row}:B{row}", "SUBTOTAL", 14, BOLD, "center")
-            s.accounting(f"C{row}", summary["donors_total"])
+            s.value(f"C{row}", summary["donors_total"], "peso")
             various = document["various_offerings"]
             for row, label, value in (
                 (end + 6, "VARIOS", various),
@@ -422,20 +575,20 @@ def donation_pages(canvas: Canvas, church: str, period: date, document: dict,
             ):
                 s.text(f"A{row}", label, 11, BOLD)
                 s.box(f"B{row}")
-                s.text(f"B{row}", cop(value), 11, align="center")
-        else:
-            canvas.showPage()
+                s.value(f"B{row}", value, "cop")
+
+
+def _write(book, church: str, period: date, document: dict, summary: dict) -> bytes:
+    report_page(book, church, period, document, summary)
+    send_page(book, period, summary)
+    donation_pages(book, church, period, document, summary)
+    return book.content()
 
 
 def build_pdf(church: str, period: date, document: dict, summary: dict) -> bytes:
-    buffer = io.BytesIO()
-    canvas = Canvas(buffer, pagesize=legal)
-    canvas.setTitle(f"Reporte mensual - {church} - {period:%Y-%m}")
-    report_page(canvas, church, period, document, summary)
-    canvas.showPage()
-    send_page(canvas, period, summary)
-    canvas.showPage()
-    donation_pages(canvas, church, period, document, summary)
-    canvas.showPage()
-    canvas.save()
-    return buffer.getvalue()
+    title = f"Reporte mensual - {church} - {period:%Y-%m}"
+    return _write(PdfBook(title), church, period, document, summary)
+
+
+def build_xlsx(church: str, period: date, document: dict, summary: dict) -> bytes:
+    return _write(ExcelBook(), church, period, document, summary)

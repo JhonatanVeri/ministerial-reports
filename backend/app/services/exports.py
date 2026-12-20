@@ -7,7 +7,7 @@ from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as XlImage
-from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import landscape, letter
@@ -23,7 +23,7 @@ from reportlab.platypus import (
 )
 
 from app.core.config import get_settings
-from app.services.official_report import build_pdf  # noqa: F401
+from app.services.official_report import build_pdf, build_xlsx  # noqa: F401
 
 ORG_LINES = [
     "Iglesia Cristiana Cuadrangular",
@@ -33,30 +33,6 @@ ORG_LINES = [
 ]
 MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto",
           "septiembre", "octubre", "noviembre", "diciembre"]  # fmt: skip
-MOVEMENTS = [
-    ("converts", "Convertidos"), ("reinstated", "Reintegrados"), ("integrated", "Integrados"),
-    ("transferred", "Trasladados"), ("retired", "Retirados"),
-    ("baptized_water", "Bautizados en agua"),
-    ("baptized_spirit", "Bautizados con el Espíritu Santo"),
-    ("divine_healing", "Sanidad divina"), ("lay_members", "Miembros laicos"),
-    ("deaths", "Defunciones"), ("adherents", "Adherentes"),
-]  # fmt: skip
-AVERAGE_LABELS = {
-    "sunday_school_adults": "Escuela dominical (adultos)",
-    "sunday_school_children": "Escuela dominical (niños)",
-    "sunday_night_adults": "Domingos noches (adultos)",
-    "sunday_night_children": "Domingos noches (niños)",
-    "family_groups": "No. grupos familiares",
-    "family_group_adults": "Grupos familiares (adultos)",
-    "family_group_children": "Grupos familiares (niños)",
-    "weekly_adults": "Reunión semanal (adultos)",
-    "weekly_children": "Reunión semanal (niños)",
-    "groups_women": "Reuniones grupos: damas",
-    "groups_men": "Reuniones grupos: caballeros",
-    "groups_youth": "Reuniones grupos: jóvenes",
-    "groups_children": "Reuniones grupos: niños",
-}
-KIND = {"sunday": "Domingo", "weekday": "Entre semana"}
 
 
 def month_label(period: date) -> str:
@@ -77,17 +53,6 @@ def _logo_path() -> Path | None:
     return DEFAULT_LOGO if DEFAULT_LOGO.is_file() else None
 
 
-def _sent_lines(summary: dict) -> list[tuple[str, int]]:
-    return [(line["name"], line["amount"]) for line in summary["to_send"]]
-
-
-def _expense_rows(document: dict, summary: dict) -> list[tuple[str, int]]:
-    rows = [("Porcentaje Distrito", summary["district"]), ("Fondo E. Finca", summary["finca"])]
-    rows += [(line["name"], line["amount"]) for line in summary["percent_lines"]]
-    rows += [(e["name"], e["amount"]) for e in document["expenses"]]
-    return rows
-
-
 def _no_formulas(wb: Workbook) -> None:
     """Names and places are typed by people: a leading "=" must never become a formula."""
     for sheet in wb.worksheets:
@@ -95,126 +60,6 @@ def _no_formulas(wb: Workbook) -> None:
             for cell in row:
                 if cell.data_type == "f":
                     cell.data_type = "s"
-
-
-# ------------------------------------------------------------------ Excel
-def build_xlsx(church: str, period: date, document: dict, summary: dict) -> bytes:
-    wb = Workbook()
-    bold = Font(bold=True)
-    head = PatternFill("solid", fgColor="DDE6F0")
-    money = '"$" #,##0'
-
-    def put_header(ws, title: str) -> int:
-        row = 1
-        logo = _logo_path()
-        if logo:
-            image = XlImage(str(logo))
-            image.width, image.height = 70, 70
-            ws.add_image(image, "A1")
-        for text in ORG_LINES:
-            ws.cell(row=row, column=3, value=text).font = Font(
-                bold=row == 1, size=12 if row == 1 else 10
-            )
-            row += 1
-        ws.cell(row=row + 1, column=1, value=title).font = Font(bold=True, size=14)
-        return row + 3
-
-    def table(
-        ws, row: int, headers: list[str], rows: list[list], money_cols: tuple[int, ...] = ()
-    ) -> int:
-        for index, header in enumerate(headers, start=1):
-            cell = ws.cell(row=row, column=index, value=header)
-            cell.font, cell.fill = bold, head
-        for values in rows:
-            row += 1
-            for index, value in enumerate(values, start=1):
-                cell = ws.cell(row=row, column=index, value=value)
-                if index in money_cols:
-                    cell.number_format = money
-        return row + 2
-
-    # --- Sheet 1: monthly report
-    ws = wb.active
-    ws.title = "Reporte"
-    row = put_header(ws, "REPORTE MENSUAL")
-    ws.cell(row=row, column=1, value="Nombre:").font = bold
-    ws.cell(row=row, column=2, value=document["pastor_name"])
-    ws.cell(row=row, column=5, value="Lugar:").font = bold
-    ws.cell(row=row, column=6, value=document["place"] or church)
-    ws.cell(row=row + 1, column=1, value="Mes y año:").font = bold
-    ws.cell(row=row + 1, column=2, value=month_label(period))
-    row += 3
-    row = table(
-        ws, row, ["Movimiento", "Cantidad"], [[label, document[key]] for key, label in MOVEMENTS]
-    )
-    row = table(
-        ws, row, ["Miembros", "Cantidad"],
-        [["Activos", document["active_members"]], ["Inactivos", document["inactive_members"]],
-         ["Total", summary["members_total"]]],
-    )  # fmt: skip
-    services = [
-        [s["date"], KIND[s["kind"]], s["adults"], s["children"], s["tithes"], s["offerings"]]
-        for s in document["services"]
-    ]
-    services.append(
-        [
-            "SUBTOTAL",
-            "",
-            "",
-            "",
-            summary["tithes"] - 0,
-            summary["offerings"] - document["special_sunday_offering"],
-        ]
-    )
-    services.append(
-        ["Ofrenda especial dominical", "", "", "", "", document["special_sunday_offering"]]
-    )
-    services.append(["TOTALES", "", "", "", summary["tithes"], summary["offerings"]])
-    row = table(
-        ws, row, ["Fecha", "Tipo", "Adultos", "Niños", "Diezmos", "Ofrendas"], services, (5, 6)
-    )
-    averages = [[AVERAGE_LABELS.get(k, k), v] for k, v in document["averages"].items()]
-    if averages:
-        row = table(ws, row, ["Promedios", "Cantidad"], averages)
-    gastos = [[name, amount] for name, amount in _expense_rows(document, summary)]
-    gastos.append(["SALIDAS $", summary["total_expenses"]])
-    row = table(ws, row, ["Gastos", "Valor"], gastos, (2,))
-    table(
-        ws, row, ["Balance", "Valor"],
-        [["Balance del mes anterior", document["previous_balance"]],
-         ["Total entradas", summary["total_entries"]],
-         ["Total de entradas y balances", document["previous_balance"] + summary["total_entries"]],
-         ["Total de gastos", summary["total_expenses"]],
-         ["Balance en caja", summary["cash_balance"]]],
-        (2,),
-    )  # fmt: skip
-
-    # --- Sheet 2: money to send
-    ws2 = wb.create_sheet("Dineros a enviar")
-    row = put_header(ws2, f"DINEROS A ENVIAR — {month_label(period).upper()}")
-    rows = [[name, amount] for name, amount in _sent_lines(summary)]
-    rows.append(["TOTAL", summary["total_to_send"]])
-    table(ws2, row, ["Detalle", "Cantidad"], rows, (2,))
-
-    # --- Sheet 3: donors
-    ws3 = wb.create_sheet("Donaciones")
-    row = put_header(ws3, f"DONACIONES — {church}")
-    donors = [[d["full_name"], d["document_id"], d["amount"]] for d in document["donors"]]
-    donors.append(["SUBTOTAL", "", summary["donors_total"]])
-    donors.append(["VARIOS", "", document["various_offerings"]])
-    donors.append(["TOTAL", "", summary["donors_total"] + document["various_offerings"]])
-    table(ws3, row, ["Nombre", "Cédula", "Cantidad"], donors, (3,))
-
-    for sheet in wb.worksheets:
-        for index in range(1, 7):
-            sheet.column_dimensions[get_column_letter(index)].width = 26
-        for cells in sheet.iter_rows():
-            for cell in cells:
-                cell.alignment = Alignment(vertical="center")
-    _no_formulas(wb)
-    buffer = io.BytesIO()
-    wb.save(buffer)
-    return buffer.getvalue()
 
 
 # ------------------------------------------------------------------ zone consolidated
