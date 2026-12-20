@@ -1372,3 +1372,63 @@ button.help {
     text-decoration: none;
   }
 }
+
+/* ---- guided tour and frequent questions ---- */
+.tour {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 60;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  background: #fff;
+  border: 1px solid #d8dce6;
+  border-top: 4px solid var(--c);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+
+  h2 {
+    margin: 0.2rem 0 0.5rem;
+    font-size: 1.15rem;
+  }
+  ol {
+    padding-left: 1.2rem;
+  }
+  .hint {
+    margin: 0;
+  }
+}
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.tour-target {
+  outline: 3px solid #f5b800;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.shell:has(~ app-tour .tour) .content {
+  padding-bottom: 340px; /* what the card covers can still be scrolled into view */
+}
+.faq summary {
+  padding: 0.6rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.faq details + details {
+  border-top: 1px solid #e3e6ee;
+}
+@media (max-width: 860px) {
+  .tour {
+    right: 0.5rem;
+    bottom: 0.5rem;
+    width: calc(100vw - 1rem);
+    max-height: 45vh;
+    padding: 0.75rem 1rem;
+    font-size: 0.92rem;
+  }
+}
