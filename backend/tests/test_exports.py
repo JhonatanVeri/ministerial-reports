@@ -29,7 +29,7 @@ def test_excel_export_has_the_three_sheets_and_the_numbers(client, db_session):
     assert workbook.sheetnames == ["Reporte", "Dineros a enviar", "Donaciones"]
     values = {c.value for row in workbook["Reporte"].iter_rows() for c in row}
     assert 800_000 in values  # total entries
-    assert "Balance en caja" in values
+    assert "Balance en Caja" in values
     sent = {c.value for row in workbook["Dineros a enviar"].iter_rows() for c in row}
     assert 80_000 in sent  # 10 % to the district
 
