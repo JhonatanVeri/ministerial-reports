@@ -8,7 +8,8 @@ from datetime import timedelta
 from app.core.config import get_settings
 from app.models import User
 from app.models.common import utcnow
-from app.services.email import EmailMessage, get_email_sender
+from app.services.email import get_email_sender
+from app.services.email_templates import compose
 
 
 def _aware(moment):
@@ -38,12 +39,15 @@ def issue(user: User) -> bool:
     user.login_code_attempts = 0
     user.login_code_sent_at = now
     get_email_sender().send(
-        EmailMessage(
-            to=user.email,
-            subject="Tu código de acceso",
-            body=(
-                f"Tu código de acceso es {code}. Vence en {settings.login_code_minutes} minutos.\n"
-                "Si no intentaste iniciar sesión, ignora este mensaje y cambia tu contraseña."
+        compose(
+            user.email,
+            "Tu código de acceso",
+            "Tu código de acceso",
+            [f"Hola {user.full_name},", "Escribe este código para ingresar:"],
+            code=code,
+            note=(
+                f"Vence en {settings.login_code_minutes} minutos. Si no intentaste iniciar "
+                "sesión, ignora este mensaje y cambia tu contraseña."
             ),
         )
     )

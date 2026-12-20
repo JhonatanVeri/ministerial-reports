@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models import Church, PastorAssignment, Report, User, ZoneAssignment
 from app.models.common import today_local
-from app.services.email import EmailMessage, get_email_sender
+from app.services.email import get_email_sender
+from app.services.email_templates import compose, month_name
 
 
 def _active(model, on: date):
@@ -35,36 +36,48 @@ def pastor_users(db: Session, church: Church) -> list[User]:
     return list(db.scalars(stmt))
 
 
-def _send(users: list[User], subject: str, body: str) -> None:
+def _send(users: list[User], subject: str, title: str, paragraphs: list[str], **extra) -> None:
     sender = get_email_sender()
     for user in users:
         try:
-            sender.send(EmailMessage(to=user.email, subject=subject, body=body))
+            sender.send(
+                compose(
+                    user.email,
+                    subject,
+                    title,
+                    [f"Hola {user.full_name},", *paragraphs],
+                    **extra,
+                )
+            )
         except Exception:  # noqa: BLE001 - e-mail problems must never block the workflow
             continue
 
 
 def notify_zonal(db: Session, report: Report, updated: bool) -> None:
     church = db.get(Church, report.church_id)
-    month = report.period.strftime("%Y-%m")
-    verb = "updated" if updated else "sent"
-    link = f"{get_settings().frontend_url}/zone/reports/{report.id}"
+    month = month_name(report.period)
+    title = "Informe actualizado" if updated else "Informe enviado"
+    verb = "actualizó" if updated else "envió"
+    # The zone overview, not the report itself: it opens only after being marked as received.
+    link = f"{get_settings().frontend_url}/zone"
     _send(
         zonal_users(db, church),
-        f"Report {verb}: {church.name} ({month})",
-        f"{church.name} {verb} its report for {month}.\n{link}\n",
+        f"{title}: {church.name} ({month})",
+        title,
+        [f"{church.name} {verb} su informe de {month}."],
+        button=("Ver los informes de la zona", link),
     )
 
 
 def notify_pastors(db: Session, report: Report, observation: str) -> None:
     church = db.get(Church, report.church_id)
-    month = report.period.strftime("%Y-%m")
+    month = month_name(report.period)
     link = f"{get_settings().frontend_url}/reports/{report.id}"
     _send(
         pastor_users(db, church),
-        f"Report returned with observations: {church.name} ({month})",
-        (
-            "Your zonal pastor returned the report with this observation:\n\n"
-            f"{observation}\n\n{link}\n"
-        ),
+        f"Informe devuelto con observaciones: {church.name} ({month})",
+        "Tu informe fue devuelto",
+        [f"El pastor zonal devolvió el informe de {month} con esta observación:"],
+        quote=observation,
+        button=("Corregir el informe", link),
     )
