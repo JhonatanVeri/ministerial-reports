@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Problems, showProblems } from '../../shared/form-check';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from '../../core/api.service';
@@ -128,6 +129,7 @@ import { LoadState, Loading } from '../../shared/loading';
   `,
 })
 export class Historical {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
   private auth = inject(AuthService);
@@ -197,6 +199,14 @@ export class Historical {
         offerings: Number(r.offerings ?? 0),
         total_expenses: Number(r.total_expenses ?? 0),
       }));
+    const bad = (v: number) => !Number.isInteger(v) || v < 0 || v > 1_000_000_000;
+    const problems: Problems = {};
+    for (const m of months) {
+      if (bad(m.tithes)) problems['t' + m.period] = 'Sin puntos, comas ni signos.';
+      if (bad(m.offerings)) problems['o' + m.period] = 'Sin puntos, comas ni signos.';
+      if (bad(m.total_expenses)) problems['e' + m.period] = 'Sin puntos, comas ni signos.';
+    }
+    if (!showProblems(this.host.nativeElement, problems)) return;
     if (!months.length) {
       this.say('Escribe al menos un mes.', true);
       return;

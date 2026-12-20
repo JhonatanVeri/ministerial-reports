@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { only, showProblems, tooShort } from '../../shared/form-check';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { Church, DirectoryEntry } from '../../core/models';
@@ -76,9 +77,15 @@ import { LoadState, Loading } from '../../shared/loading';
       <app-pager [total]="found().length" [(page)]="page" />
       @if (adding()) {
         <app-modal heading="Agregar persona" (closed)="adding.set(false)">
+          <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <div class="form">
-            <label>Nombre completo <input name="n" [(ngModel)]="draft.full_name" /></label>
-            <label>Cédula <input name="d" [(ngModel)]="draft.document_id" /></label>
+            <label
+              >Nombre completo <b class="req" aria-hidden="true">*</b>
+              <input required name="n" [(ngModel)]="draft.full_name"
+            /></label>
+            <label
+              >Cédula <b class="req" aria-hidden="true">*</b> <input required name="d" [(ngModel)]="draft.document_id"
+            /></label>
             <label>Dirección (opcional) <input name="a" [(ngModel)]="draft.address" /></label>
           </div>
           <div class="modal-actions"><button type="button" (click)="add()">Agregar</button></div>
@@ -90,6 +97,7 @@ import { LoadState, Loading } from '../../shared/loading';
   `,
 })
 export class Directory {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
   churches = signal<Church[]>([]);
@@ -125,6 +133,11 @@ export class Directory {
   add() {
     const church = this.church();
     if (!church) return;
+    const problems = only({
+      n: tooShort(this.draft.full_name, 2) && 'Escribe el nombre completo.',
+      d: tooShort(this.draft.document_id, 3) && 'Escribe la cédula.',
+    });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.api.addPerson(church.id, { ...this.draft, address: this.draft.address || null }).subscribe({
       next: () => {
         this.draft = { full_name: '', document_id: '', address: '' };

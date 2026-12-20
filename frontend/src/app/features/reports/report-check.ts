@@ -1,4 +1,5 @@
 import { ReportDocument } from '../../core/models';
+import { Problems } from '../../shared/form-check';
 
 const MAX_MONEY = 2_000_000_000;
 const MAX_COUNT = 1_000_000;
@@ -25,46 +26,67 @@ function fill<T>(row: T, fields: readonly (keyof T)[]): void {
 }
 
 const whole = (value: number, max: number) => Number.isInteger(value) && value >= 0 && value <= max;
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+const pesos = (value: number) => '$ ' + value.toLocaleString('es-CO');
 
-const NUMBERS = 'escribe los valores sin puntos, comas ni signos.';
+const NUMBERS = 'escribe el valor sin puntos, comas ni signos.';
 
-/** First thing that stops the report from being saved, said the way the pastor sees it. */
-export function reportProblem(doc: ReportDocument): string | null {
+/** What stops the report from being saved, by field name, said the way the pastor sees it. */
+export function reportProblems(doc: ReportDocument): Problems {
   fill(doc, [...COUNTS, 'previous_balance', 'special_sunday_offering', 'various_offerings']);
   doc.services.forEach((s) => fill(s, ['adults', 'children', 'tithes', 'offerings']));
   doc.donors.forEach((d) => fill(d, ['amount']));
   doc.expenses.forEach((e) => fill(e, ['amount']));
 
-  if (COUNTS.some((field) => !whole(doc[field], MAX_COUNT))) return `En «Datos generales», ${NUMBERS}`;
+  const found: Problems = {};
+  const need = (ok: boolean, field: string, message: string) => {
+    if (!ok) found[field] = message;
+  };
 
-  for (const [i, s] of doc.services.entries()) {
+  for (const field of COUNTS) need(whole(doc[field], MAX_COUNT), field, `Aquí ${NUMBERS}`);
+
+  doc.services.forEach((s, i) => {
     const row = `Culto ${i + 1}`;
-    if (!s.date) return `${row}: falta la fecha.`;
-    if (
-      ![s.adults, s.children].every((v) => whole(v, MAX_COUNT)) ||
-      ![s.tithes, s.offerings].every((v) => whole(v, MAX_MONEY))
-    )
-      return `${row}: ${NUMBERS}`;
-  }
+    need(!!s.date, `d${i}`, `${row}: falta la fecha.`);
+    need(whole(s.adults, MAX_COUNT), `a${i}`, `${row}, adultos: ${NUMBERS}`);
+    need(whole(s.children, MAX_COUNT), `c${i}`, `${row}, niños: ${NUMBERS}`);
+    need(whole(s.tithes, MAX_MONEY), `t${i}`, `${row}, diezmos: ${NUMBERS}`);
+    need(whole(s.offerings, MAX_MONEY), `o${i}`, `${row}, ofrendas: ${NUMBERS}`);
+  });
 
   const ids = new Set<string>();
-  for (const [i, d] of doc.donors.entries()) {
+  doc.donors.forEach((d, i) => {
     const row = `Donante ${i + 1}`;
-    if (d.full_name.trim().length < 2) return `${row}: falta el nombre.`;
-    if (d.document_id.trim().length < 3) return `${row}: falta la cédula.`;
-    if (ids.has(d.document_id)) return `${row}: esa cédula ya está en la lista.`;
+    need(d.full_name.trim().length >= 2, `dn${i}`, `${row}: falta el nombre.`);
+    need(d.document_id.trim().length >= 3, `dc${i}`, `${row}: falta la cédula.`);
+    need(!d.document_id || !ids.has(d.document_id), `dc${i}`, `${row}: esa cédula ya está en la lista.`);
     ids.add(d.document_id);
-    if (!whole(d.amount, MAX_MONEY)) return `${row}: ${NUMBERS}`;
-  }
+    need(whole(d.amount, MAX_MONEY), `dv${i}`, `${row}, valor: ${NUMBERS}`);
+  });
 
-  for (const [i, e] of doc.expenses.entries()) {
+  doc.expenses.forEach((e, i) => {
     const row = `Gasto ${i + 1}`;
-    if (!e.name.trim()) return `${row}: falta el concepto. Complétalo o pulsa «Quitar».`;
-    if (!whole(e.amount, MAX_MONEY)) return `${row}: ${NUMBERS}`;
-  }
+    need(!!e.name.trim(), `en${i}`, `${row}: falta el concepto. Complétalo o pulsa «Quitar».`);
+    need(whole(e.amount, MAX_MONEY), `ev${i}`, `${row}, valor: ${NUMBERS}`);
+  });
 
-  if (!whole(doc.special_sunday_offering, MAX_MONEY) || !whole(doc.various_offerings, MAX_MONEY))
-    return `En las ofrendas, ${NUMBERS}`;
-  if (!Number.isInteger(doc.previous_balance)) return `En «Balance del mes anterior», ${NUMBERS}`;
-  return null;
+  need(whole(doc.special_sunday_offering, MAX_MONEY), 'special', `Aquí ${NUMBERS}`);
+  need(whole(doc.various_offerings, MAX_MONEY), 'various', `Aquí ${NUMBERS}`);
+  need(Number.isInteger(doc.previous_balance), 'prev', `Aquí ${NUMBERS}`);
+  return found;
+}
+
+/** What else must hold to send it: the sums have to match. */
+export function sendProblems(doc: ReportDocument): Problems {
+  const found = reportProblems(doc);
+  if (Object.keys(found).length) return found;
+  const tithes = sum(doc.services.map((s) => s.tithes));
+  const donors = sum(doc.donors.map((d) => d.amount));
+  const offerings = sum(doc.services.map((s) => s.offerings)) + doc.special_sunday_offering;
+  if (donors !== tithes)
+    found[doc.donors.length ? 'dv0' : 'various'] =
+      `Los donantes suman ${pesos(donors)} y los diezmos ${pesos(tithes)}: deben ser iguales.`;
+  if (doc.various_offerings !== offerings)
+    found['various'] = `«Ofrendas varias» debe ser ${pesos(offerings)}, el total de ofrendas del mes.`;
+  return found;
 }

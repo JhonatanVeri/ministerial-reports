@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { only, showProblems } from '../../shared/form-check';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -21,13 +22,14 @@ import { LoadState, Loading } from '../../shared/loading';
           pastor zonal.
         </p>
         <section class="card">
+          <p class="hint">Iglesia y mes <b class="req" aria-hidden="true">*</b></p>
           <div class="row">
-            <select name="church" [(ngModel)]="churchId">
+            <select required name="church" [(ngModel)]="churchId">
               @for (c of churches(); track c.id) {
                 <option [value]="c.id">{{ c.name }}</option>
               }
             </select>
-            <input type="month" name="month" [(ngModel)]="month" />
+            <input required type="month" name="month" [(ngModel)]="month" />
             <button data-tour="request-access" type="button" (click)="request()">Solicitar acceso</button>
           </div>
         </section>
@@ -87,6 +89,7 @@ import { LoadState, Loading } from '../../shared/loading';
   `,
 })
 export class AccessRequests {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
   private auth = inject(AuthService);
@@ -122,10 +125,8 @@ export class AccessRequests {
   }
 
   request() {
-    if (!this.churchId || !this.month) {
-      this.dialogs.error('Elige la iglesia y el mes.');
-      return;
-    }
+    const problems = only({ church: !this.churchId && 'Elige la iglesia.', month: !this.month && 'Elige el mes.' });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.api.requestAccess(this.churchId, this.month + '-01').subscribe({
       next: () => {
         this.dialogs.success('Solicitud enviada.');
