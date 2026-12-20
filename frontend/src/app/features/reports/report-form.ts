@@ -1,11 +1,12 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
 import { TourService } from '../../shared/tour';
-import { reportProblem } from './report-check';
+import { reportProblems, sendProblems } from './report-check';
+import { Problems, showProblems } from '../../shared/form-check';
 import { UploadQueue } from '../../core/upload-queue';
 import { Receipts } from './receipts';
 import { PendingService } from '../../core/pending';
@@ -81,7 +82,9 @@ const MOVEMENTS: [string, string][] = [
           <label>Lugar <input name="place" [(ngModel)]="r.document.place" /></label>
           <div class="grid">
             @for (m of movements; track m[0]) {
-              <label>{{ m[1] }} <input type="number" min="0" [name]="m[0]" [(ngModel)]="doc()[m[0]]" /></label>
+              <label
+                >{{ m[1] }} <input type="number" min="0" [name]="m[0]" [attr.name]="m[0]" [(ngModel)]="doc()[m[0]]"
+              /></label>
             }
           </div>
         </section>
@@ -91,17 +94,46 @@ const MOVEMENTS: [string, string][] = [
             Cultos
             <app-help text="Un renglón por culto, con su fecha. Diezmos y ofrendas en pesos, sin puntos ni comas." />
           </h2>
+          <p class="hint">Cada culto necesita su fecha <b class="req" aria-hidden="true">*</b></p>
           @for (s of r.document.services; track s.id; let i = $index) {
             <div class="row">
-              <input type="date" [name]="'d' + i" [(ngModel)]="s.date" />
+              <input type="date" [name]="'d' + i" [attr.name]="'d' + i" [(ngModel)]="s.date" />
               <select [name]="'k' + i" [(ngModel)]="s.kind">
                 <option value="sunday">Domingo</option>
                 <option value="weekday">Entre semana</option>
               </select>
-              <input type="number" min="0" placeholder="Adultos" [name]="'a' + i" [(ngModel)]="s.adults" />
-              <input type="number" min="0" placeholder="Niños" [name]="'c' + i" [(ngModel)]="s.children" />
-              <input type="number" min="0" placeholder="Diezmos" [name]="'t' + i" [(ngModel)]="s.tithes" />
-              <input type="number" min="0" placeholder="Ofrendas" [name]="'o' + i" [(ngModel)]="s.offerings" />
+              <input
+                type="number"
+                min="0"
+                placeholder="Adultos"
+                [name]="'a' + i"
+                [attr.name]="'a' + i"
+                [(ngModel)]="s.adults"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Niños"
+                [name]="'c' + i"
+                [attr.name]="'c' + i"
+                [(ngModel)]="s.children"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Diezmos"
+                [name]="'t' + i"
+                [attr.name]="'t' + i"
+                [(ngModel)]="s.tithes"
+              />
+              <input
+                type="number"
+                min="0"
+                placeholder="Ofrendas"
+                [name]="'o' + i"
+                [attr.name]="'o' + i"
+                [(ngModel)]="s.offerings"
+              />
               <button type="button" class="danger" (click)="remove(r.document.services, i)">Quitar</button>
             </div>
             <app-receipts
@@ -129,9 +161,21 @@ const MOVEMENTS: [string, string][] = [
           </h2>
           @for (d of r.document.donors; track d.id; let i = $index) {
             <div class="row">
-              <input placeholder="Nombre completo" [name]="'dn' + i" [(ngModel)]="d.full_name" />
-              <input placeholder="Cédula" [name]="'dc' + i" [(ngModel)]="d.document_id" />
-              <input type="number" min="0" placeholder="Valor" [name]="'dv' + i" [(ngModel)]="d.amount" />
+              <input
+                placeholder="Nombre completo *"
+                [name]="'dn' + i"
+                [attr.name]="'dn' + i"
+                [(ngModel)]="d.full_name"
+              />
+              <input placeholder="Cédula *" [name]="'dc' + i" [attr.name]="'dc' + i" [(ngModel)]="d.document_id" />
+              <input
+                type="number"
+                min="0"
+                placeholder="Valor"
+                [name]="'dv' + i"
+                [attr.name]="'dv' + i"
+                [(ngModel)]="d.amount"
+              />
               <button type="button" class="danger" (click)="remove(r.document.donors, i)">Quitar</button>
             </div>
           }
@@ -156,8 +200,15 @@ const MOVEMENTS: [string, string][] = [
           </h2>
           @for (e of r.document.expenses; track e.id; let i = $index) {
             <div class="row">
-              <input placeholder="Concepto" [name]="'en' + i" [(ngModel)]="e.name" />
-              <input type="number" min="0" placeholder="Valor" [name]="'ev' + i" [(ngModel)]="e.amount" />
+              <input placeholder="Concepto *" [name]="'en' + i" [attr.name]="'en' + i" [(ngModel)]="e.name" />
+              <input
+                type="number"
+                min="0"
+                placeholder="Valor"
+                [name]="'ev' + i"
+                [attr.name]="'ev' + i"
+                [(ngModel)]="e.amount"
+              />
               <button type="button" class="danger" (click)="remove(r.document.expenses, i)">Quitar</button>
             </div>
             <app-receipts
@@ -254,6 +305,7 @@ const MOVEMENTS: [string, string][] = [
   `,
 })
 export class ReportForm {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   private api = inject(ApiService);
   private id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
   private auth = inject(AuthService);
@@ -357,10 +409,8 @@ export class ReportForm {
     this.dialogs.success(text);
     this.pending.refresh();
   }
-  private complete(r: Report): boolean {
-    const problem = reportProblem(r.document);
-    if (problem) this.fail(problem);
-    return !problem;
+  private complete(problems: Problems): boolean {
+    return showProblems(this.host.nativeElement, problems);
   }
   private fail(text: string) {
     this.dialogs.error(text);
@@ -369,7 +419,6 @@ export class ReportForm {
     if (e.status === 409) return 'Alguien más modificó este reporte. Recarga la página para ver la última versión.';
     if (e.status === 422 && (e.error?.detail as { tithes_match?: boolean })?.tithes_match !== undefined)
       return 'Los donantes y las ofrendas varias deben coincidir con lo recaudado en los cultos.';
-    if (e.error?.detail === 'Add at least one meeting date') return 'Agrega al menos un culto con su fecha.';
     return typeof e.error?.detail === 'string' ? e.error.detail : fallback;
   }
 
@@ -409,7 +458,7 @@ export class ReportForm {
 
   save() {
     const r = this.report()!;
-    if (!this.complete(r)) return;
+    if (!this.complete(reportProblems(r.document))) return;
     this.busy.set(true);
     this.api.saveReport(r.id, r.document, r.version).subscribe({
       next: (saved) => {
@@ -429,7 +478,11 @@ export class ReportForm {
   }
   async send() {
     const r = this.report()!;
-    if (!this.complete(r)) return;
+    if (!r.document.services.length) {
+      this.fail('Agrega al menos un culto con su fecha.');
+      return;
+    }
+    if (!this.complete(sendProblems(r.document))) return;
     const yes = await this.dialogs.confirm({
       title: 'Enviar al pastor zonal',
       message: `Se enviará el informe de ${r.period.slice(0, 7)}. Revisa que los datos estén completos.`,

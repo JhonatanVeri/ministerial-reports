@@ -1,4 +1,5 @@
-import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
+import { isEmail, only, showProblems } from '../../shared/form-check';
+import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -30,8 +31,9 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
             <div class="field">
               <span class="badge"><app-icon name="user" /></span>
               <label
-                >Correo
+                >Correo <b class="req" aria-hidden="true">*</b>
                 <input
+                  required
                   type="email"
                   name="email"
                   [(ngModel)]="email"
@@ -43,9 +45,10 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
             <div class="field">
               <span class="badge"><app-icon name="lock" /></span>
               <label
-                >Contraseña
+                >Contraseña <b class="req" aria-hidden="true">*</b>
                 <span class="pw">
                   <input
+                    required
                     [type]="show() ? 'text' : 'password'"
                     name="password"
                     [(ngModel)]="password"
@@ -113,6 +116,7 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
   `,
 })
 export class Login {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   private auth = inject(AuthService);
   private api = inject(ApiService);
   private router = inject(Router);
@@ -146,6 +150,11 @@ export class Login {
   }
 
   submit() {
+    const problems = only({
+      email: !isEmail(this.email) && 'Escribe un correo válido, como nombre@gmail.com.',
+      password: !this.password && 'Escribe tu contraseña.',
+    });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.busy.set(true);
     this.error.set('');
     this.auth.login(this.email, this.password, this.code).subscribe({

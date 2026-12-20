@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { Problems, only, showProblems, tooShort } from '../../shared/form-check';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -41,9 +42,12 @@ import { PageHeader } from '../../shared/ui';
             contraseña y un código actual (o uno de recuperación).
           </p>
           <label
-            >Contraseña <input type="password" name="pw" [(ngModel)]="password" autocomplete="current-password"
+            >Contraseña <b class="req" aria-hidden="true">*</b>
+            <input required type="password" name="pw" [(ngModel)]="password" autocomplete="current-password"
           /></label>
-          <label>Código <input name="c1" maxlength="12" [(ngModel)]="code" /></label>
+          <label
+            >Código <b class="req" aria-hidden="true">*</b> <input required name="c1" maxlength="12" [(ngModel)]="code"
+          /></label>
           <button type="button" (click)="regenerate()">Generar nuevos códigos de recuperación</button>
           <button type="button" class="danger" (click)="disable()">Desactivar</button>
         } @else if (secret()) {
@@ -53,7 +57,10 @@ import { PageHeader } from '../../shared/ui';
           </p>
           <p class="hint">O abre este enlace desde el celular: <a [href]="uri()">agregar cuenta</a></p>
           <p>2. Escribe el código de 6 dígitos que muestra la aplicación:</p>
-          <label>Código <input name="c2" inputmode="numeric" maxlength="6" [(ngModel)]="code" /></label>
+          <label
+            >Código <b class="req" aria-hidden="true">*</b>
+            <input required name="c2" inputmode="numeric" maxlength="6" [(ngModel)]="code"
+          /></label>
           <button type="button" (click)="enable()">Activar</button>
         } @else {
           <p>Añade un segundo paso al ingresar. Recomendado para el pastor zonal y el administrador.</p>
@@ -64,6 +71,7 @@ import { PageHeader } from '../../shared/ui';
   `,
 })
 export class Security {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   private auth = inject(AuthService);
   private api = inject(ApiService);
   emailCode = signal(false);
@@ -98,7 +106,16 @@ export class Security {
       },
     });
   }
+  private ready(problems: Problems): boolean {
+    return showProblems(this.host.nativeElement, problems);
+  }
+  private withPassword(): boolean {
+    return this.ready(
+      only({ pw: !this.password && 'Escribe tu contraseña.', c1: tooShort(this.code, 6) && 'Escribe el código.' }),
+    );
+  }
   enable() {
+    if (!this.ready(only({ c2: !/^\d{6}$/.test(this.code.trim()) && 'Son 6 números.' }))) return;
     this.auth.twoFactorEnable(this.code).subscribe({
       next: (r) => {
         this.enabled.set(true);
@@ -111,6 +128,7 @@ export class Security {
     });
   }
   regenerate() {
+    if (!this.withPassword()) return;
     this.auth.newRecoveryCodes(this.password, this.code).subscribe({
       next: (r) => {
         this.recovery.set(r.recovery_codes);
@@ -122,6 +140,7 @@ export class Security {
     });
   }
   disable() {
+    if (!this.withPassword()) return;
     this.auth.twoFactorDisable(this.password, this.code).subscribe({
       next: () => {
         this.enabled.set(false);

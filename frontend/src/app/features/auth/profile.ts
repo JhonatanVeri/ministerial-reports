@@ -1,5 +1,7 @@
+import { PasswordRules, passwordProblem } from '../../shared/password-rules';
+import { isPhone, only, showProblems, tooShort } from '../../shared/form-check';
 import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -9,7 +11,7 @@ import { PageHeader } from '../../shared/ui';
 
 @Component({
   selector: 'app-profile',
-  imports: [FormsModule, RouterLink, DatePipe, Icon, PageHeader],
+  imports: [FormsModule, RouterLink, DatePipe, Icon, PageHeader, PasswordRules],
   template: `
     @if (auth.user(); as u) {
       <app-page-header icon="user" heading="Mi perfil" [subtitle]="u.email" />
@@ -17,7 +19,10 @@ import { PageHeader } from '../../shared/ui';
       <section class="card">
         <h2>Mis datos</h2>
         <div class="form">
-          <label>Nombre completo <input name="full_name" autocomplete="name" [(ngModel)]="name" /></label>
+          <label
+            >Nombre completo <b class="req" aria-hidden="true">*</b>
+            <input required name="full_name" autocomplete="name" [(ngModel)]="name"
+          /></label>
           <label>Teléfono <input name="phone" autocomplete="tel" [(ngModel)]="phone" /></label>
         </div>
         <p class="hint">El correo es tu usuario y no se cambia desde aquí.</p>
@@ -28,19 +33,20 @@ import { PageHeader } from '../../shared/ui';
         <h2>Cambiar contraseña</h2>
         <div class="form">
           <label
-            >Contraseña actual
-            <input name="current" autocomplete="current-password" [type]="type()" [(ngModel)]="current"
+            >Contraseña actual <b class="req" aria-hidden="true">*</b>
+            <input required name="current" autocomplete="current-password" [type]="type()" [(ngModel)]="current"
           /></label>
           <label
-            >Contraseña nueva <input name="next" autocomplete="new-password" [type]="type()" [(ngModel)]="next"
+            >Contraseña nueva <b class="req" aria-hidden="true">*</b>
+            <input required name="next" autocomplete="new-password" [type]="type()" [(ngModel)]="next"
           /></label>
           <label
-            >Repite la nueva <input name="repeat" autocomplete="new-password" [type]="type()" [(ngModel)]="repeat"
+            >Repite la nueva <b class="req" aria-hidden="true">*</b>
+            <input required name="repeat" autocomplete="new-password" [type]="type()" [(ngModel)]="repeat"
           /></label>
         </div>
-        <p class="hint">
-          Mínimo 10 caracteres, con letras y números o símbolos. Al cambiarla vuelves a iniciar sesión.
-        </p>
+        <app-password-rules [password]="next" />
+        <p class="hint">Al cambiarla vuelves a iniciar sesión.</p>
         <button type="button" class="secondary" (click)="visible.set(!visible())">
           <app-icon [name]="visible() ? 'eyeoff' : 'eye'" /> {{ visible() ? 'Ocultar' : 'Ver' }}
         </button>
@@ -72,6 +78,7 @@ import { PageHeader } from '../../shared/ui';
   `,
 })
 export class Profile {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   auth = inject(AuthService);
   private dialogs = inject(Dialogs);
   name = this.auth.user()?.full_name ?? '';
@@ -83,10 +90,11 @@ export class Profile {
   type = () => (this.visible() ? 'text' : 'password');
 
   saveData() {
-    if (this.name.trim().length < 3) {
-      this.dialogs.error('Escribe tu nombre completo.');
-      return;
-    }
+    const problems = only({
+      full_name: tooShort(this.name, 3) && 'Escribe tu nombre completo.',
+      phone: !!this.phone.trim() && !isPhone(this.phone) && 'El teléfono solo lleva números (mínimo 7).',
+    });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.auth.updateProfile(this.name, this.phone).subscribe({
       next: () => this.dialogs.success('Datos guardados.'),
       error: () => this.dialogs.error('No se pudieron guardar los datos.'),
@@ -94,10 +102,12 @@ export class Profile {
   }
 
   savePassword() {
-    if (this.next !== this.repeat) {
-      this.dialogs.error('La contraseña nueva no coincide en los dos campos.');
-      return;
-    }
+    const problems = only({
+      current: !this.current && 'Escribe tu contraseña actual.',
+      next: passwordProblem(this.next),
+      repeat: this.next !== this.repeat && 'Las dos contraseñas no coinciden.',
+    });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.auth.changePassword(this.current, this.next).subscribe({
       next: () => {
         this.dialogs.success('Contraseña cambiada. Inicia sesión con la nueva.');

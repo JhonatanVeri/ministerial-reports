@@ -1553,3 +1553,61 @@ app-receipts {
 app-receipts + button {
   margin-top: 0.2rem;
 }
+
+/* ---- required fields, field errors and password strength ---- */
+.req {
+  margin-left: 0.15rem;
+  color: #b3261e;
+}
+[aria-invalid='true'] {
+  border-color: #b3261e !important;
+  box-shadow: 0 0 0 2px rgb(179 38 30 / 18%);
+}
+.field-error {
+  display: block;
+  margin: 0.15rem 0 0.5rem;
+  color: #b3261e;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-align: left;
+}
+.pw-rules {
+  margin: 0.4rem 0 0.8rem;
+  font-size: 0.9rem;
+  text-align: left;
+
+  .meter {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+
+    i {
+      height: 6px;
+      border-radius: 3px;
+      background: #d8dce6;
+    }
+    &[data-level='1'] i:nth-child(-n + 1) {
+      background: #c62828;
+    }
+    &[data-level='2'] i:nth-child(-n + 2) {
+      background: #e08a00;
+    }
+    &[data-level='3'] i:nth-child(-n + 3) {
+      background: #7a9a1f;
+    }
+    &[data-level='4'] i {
+      background: #2e7d32;
+    }
+  }
+  .level {
+    margin: 0.3rem 0;
+  }
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  li.ok {
+    color: #2e7d32;
+  }
+}

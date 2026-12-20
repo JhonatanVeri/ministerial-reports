@@ -1,5 +1,6 @@
+import { only, showProblems, tooShort } from '../../shared/form-check';
 import { tap } from 'rxjs';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Icon } from '../../shared/icon';
@@ -105,7 +106,7 @@ import { LoadState, Loading } from '../../shared/loading';
         <app-modal [heading]="'Devolver a ' + r.church_name" (closed)="returning.set(null)">
           <label
             >Observaciones para el pastor
-            <textarea name="obs" rows="4" [(ngModel)]="observation"></textarea>
+            <textarea name="observation" rows="4" [(ngModel)]="observation"></textarea>
           </label>
           <div class="modal-actions">
             <button type="button" class="secondary" (click)="returning.set(null)">Cancelar</button>
@@ -119,6 +120,7 @@ import { LoadState, Loading } from '../../shared/loading';
   `,
 })
 export class Overview {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
   zone = signal<Zone | null>(null);
@@ -173,10 +175,8 @@ export class Overview {
     this.observation = '';
   }
   sendReturn(r: ReportListItem) {
-    if (this.observation.trim().length < 3) {
-      this.dialogs.error('Escribe la observación (mínimo 3 caracteres).');
-      return;
-    }
+    const problems = only({ observation: tooShort(this.observation, 3) && 'Escribe qué debe corregir.' });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.api.returnReport(r.id!, this.observation).subscribe({
       next: () => {
         this.returning.set(null);
