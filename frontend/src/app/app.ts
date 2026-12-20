@@ -172,6 +172,12 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
   `,
 })
 export class App {
+  @HostListener('focusin', ['$event'])
+  selectOnFocus(event: FocusEvent) {
+    const field = event.target as HTMLInputElement;
+    if (field.type === 'number') field.select();
+  }
+
   auth = inject(AuthService);
   pending = inject(PendingService);
   private host: ElementRef<HTMLElement> = inject(ElementRef);

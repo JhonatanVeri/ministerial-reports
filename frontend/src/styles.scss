@@ -1611,3 +1611,81 @@ app-receipts + button {
     color: #2e7d32;
   }
 }
+
+/* ---- report screen: captions, live totals, section shortcuts ---- */
+.row > .cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  align-self: flex-start;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+
+  input,
+  select {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+  .money {
+    min-height: 1.1em;
+    color: #5b6478;
+    font-weight: 400;
+  }
+}
+.row > button.danger {
+  align-self: center;
+}
+.tally {
+  margin: 0.6rem 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: #fff4e0;
+  color: #7a4b00;
+
+  &.ok {
+    background: #e8f5e9;
+    color: #1b5e20;
+  }
+  button {
+    margin: 0 0 0 0.6rem;
+  }
+}
+.jump {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  margin-bottom: 0.6rem;
+
+  button {
+    flex: 0 0 auto;
+    margin: 0;
+  }
+}
+[id^='sec-'] {
+  scroll-margin-top: 5rem;
+}
+.actions .state {
+  flex: 1 1 100%;
+  font-size: 0.82rem;
+  color: #1b5e20;
+
+  &.pending {
+    color: #8a5300;
+    font-weight: 600;
+  }
+}
+.jump {
+  position: sticky;
+  top: 3.6rem;
+  z-index: 3;
+  padding: 0.4rem 0;
+  background: #ffffffee;
+}
+@media (max-width: 520px) {
+  .actions button {
+    padding: 0.4rem 0.7rem;
+    font-size: 0.88rem;
+  }
+}
