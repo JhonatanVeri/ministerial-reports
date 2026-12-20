@@ -332,6 +332,8 @@ export class ReportForm {
   }
   private detail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
     if (e.status === 409) return 'Alguien más modificó este reporte. Recarga la página para ver la última versión.';
+    if (e.status === 422 && (e.error?.detail as { tithes_match?: boolean })?.tithes_match !== undefined)
+      return 'Los donantes y las ofrendas varias deben coincidir con lo recaudado en los cultos.';
     return typeof e.error?.detail === 'string' ? e.error.detail : fallback;
   }
 

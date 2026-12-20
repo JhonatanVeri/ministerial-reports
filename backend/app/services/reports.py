@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import date, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -319,12 +319,49 @@ def _sync(
     return removed
 
 
-def update_report(db: Session, user: User, report: Report, payload: ReportUpdate) -> Report:
-    if report.version != payload.version:
+def _claim_version(db: Session, report: Report, expected: int) -> None:
+    """Take the next version in one statement, so two saves cannot both pass the check.
+
+    The update also locks the row until commit; the report is then re-read so a review made in
+    the meantime is not overwritten.
+    """
+    claimed = db.execute(
+        update(Report)
+        .where(Report.id == report.id, Report.version == expected)
+        .values(version=expected + 1)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.refresh(report)
+    if not claimed:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             detail={"message": "The report changed since you loaded it", "version": report.version},
         )
+
+
+def _lock(db: Session, report: Report) -> None:
+    """Re-read the report holding its row, so workflow steps see the latest saved state."""
+    db.refresh(report, with_for_update=True)
+
+
+def _ensure_sendable(db: Session, report: Report) -> None:
+    """What a report must satisfy while the zonal pastor can receive it."""
+    if not report.services:
+        raise HTTPException(422, "Add at least one meeting date")
+    summary = compute_summary(db, report)
+    if not summary.is_consistent:
+        raise HTTPException(
+            422,
+            detail={
+                "message": "Donors and offerings do not match the collected amounts",
+                "tithes_match": summary.tithes_match,
+                "offerings_match": summary.offerings_match,
+            },
+        )
+
+
+def update_report(db: Session, user: User, report: Report, payload: ReportUpdate) -> Report:
+    _claim_version(db, report, payload.version)
     for field in SCALARS:
         setattr(report, field, getattr(payload, field))
 
@@ -367,12 +404,17 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
         payload.expenses,
         ["rubro_id", "name", "amount", "is_sent"],
     )
-    attachments.purge_lines(db, report.id, removed)
-
-    report.version += 1
     if report.status == ReportStatus.RECEIVED:
         report.status = ReportStatus.DRAFT  # edited after review: must be sent again as an update
     db.flush()
+    if report.status == ReportStatus.SUBMITTED:
+        try:
+            _ensure_sendable(db, report)
+        except HTTPException:
+            db.rollback()
+            raise
+    # Only after validation: deleting stored files cannot be rolled back.
+    attachments.purge_lines(db, report.id, removed)
     if report.status == ReportStatus.SUBMITTED:
         report.snapshot = build_snapshot(db, report)  # not yet received: changes show up directly
     record_event(db, report, user, "updated", {"version": report.version})
@@ -389,20 +431,10 @@ def build_snapshot(db: Session, report: Report) -> dict:
 
 # ---------- workflow ----------
 def submit_report(db: Session, user: User, report: Report) -> Report:
+    _lock(db, report)
     if report.status not in (ReportStatus.DRAFT, ReportStatus.RETURNED):
         raise HTTPException(status.HTTP_409_CONFLICT, "The report was already sent")
-    if not report.services:
-        raise HTTPException(422, "Add at least one meeting date")
-    summary = compute_summary(db, report)
-    if not summary.is_consistent:
-        raise HTTPException(
-            422,
-            detail={
-                "message": "Donors and offerings do not match the collected amounts",
-                "tithes_match": summary.tithes_match,
-                "offerings_match": summary.offerings_match,
-            },
-        )
+    _ensure_sendable(db, report)
     was_received = report.received_at is not None
     report.snapshot = build_snapshot(db, report)
     report.submitted_at = utcnow()
@@ -415,6 +447,7 @@ def submit_report(db: Session, user: User, report: Report) -> Report:
 
 
 def receive_report(db: Session, user: User, report: Report) -> Report:
+    _lock(db, report)
     if report.status != ReportStatus.SUBMITTED:
         raise HTTPException(status.HTTP_409_CONFLICT, "Only sent reports can be received")
     submitter = db.scalar(
@@ -434,6 +467,7 @@ def receive_report(db: Session, user: User, report: Report) -> Report:
 def return_report(
     db: Session, user: User, report: Report, text: str, attachment_id: uuid.UUID | None
 ) -> Observation:
+    _lock(db, report)
     if report.status not in (ReportStatus.SUBMITTED, ReportStatus.RECEIVED):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only sent reports can be returned")
     observation = Observation(

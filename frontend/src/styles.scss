@@ -463,13 +463,17 @@ dl {
   grid-template-columns: 1fr minmax(0, 560px) 1fr;
   align-items: center;
   padding: 1.5rem;
-  background-image:
-    linear-gradient(120deg, #ffffffa6, #ffffff33 60%, #ffffff8c), var(--bg),
-    linear-gradient(160deg, #ffffff, var(--pearl));
+  background-image: var(--bg), linear-gradient(160deg, #ffffff, var(--pearl));
   background-size: cover;
   background-position: center;
   position: relative;
   z-index: 1;
+  // Uploaded pictures get a white veil for legibility; the default artwork keeps its colours.
+  &.custom-bg {
+    background-image:
+      linear-gradient(120deg, #ffffffa6, #ffffff33 60%, #ffffff8c), var(--bg),
+      linear-gradient(160deg, #ffffff, var(--pearl));
+  }
   .glass {
     grid-column: 2;
     text-align: center;
@@ -620,6 +624,14 @@ dl {
     .strip {
       display: none;
     }
+  }
+}
+
+// Narrow or upright screens: keep the left side of the default artwork, so its photo column
+// stays out of the way of the form.
+@media (max-width: 1000px), (orientation: portrait) {
+  .login:not(.custom-bg) {
+    background-position: left center;
   }
 }
 
