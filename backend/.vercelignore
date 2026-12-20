@@ -1,0 +1,3 @@
+# Vercel installs from pyproject.toml when it finds one, and ours only configures tools (it lists no
+# dependencies), so the function started without FastAPI. Hide it to use requirements.txt.
+pyproject.toml
