@@ -1,4 +1,7 @@
+import io
 from datetime import date
+
+from openpyxl import load_workbook
 
 from app.services import official_report
 
@@ -42,3 +45,13 @@ def test_money_to_send_goes_to_the_printed_lines():
     named, others = official_report.send_lines(SUMMARY)
     assert named == [100, 10, 20, None, None]
     assert others == [("Ofrenda misionera zonal", 20)]
+
+
+def test_the_excel_file_has_numbers_in_the_official_places():
+    data = official_report.build_xlsx("La laguna", date(2026, 10, 1), document(60), SUMMARY)
+    book = load_workbook(io.BytesIO(data))
+    assert book.sheetnames == ["Reporte", "Dineros a enviar", "Donaciones"]
+    assert book["Reporte"]["A6"].value == "REPORTE MENSUAL"
+    assert book["Reporte"]["H19"].value == 100  # district, first line of the expenses
+    assert book["Dineros a enviar"]["G7"].value == 100
+    assert book["Donaciones"]["C65"].value == 1  # every donor on the same sheet
