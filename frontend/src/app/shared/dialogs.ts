@@ -1,3 +1,4 @@
+import { spanish } from './server-text';
 import {
   AfterViewInit,
   Component,
@@ -33,7 +34,7 @@ export class Dialogs {
   }
   error(text: string) {
     this.notice.set('');
-    this.failure.set(text);
+    this.failure.set(spanish(text));
   }
   confirm(question: Question): Promise<boolean> {
     return new Promise((resolve) =>

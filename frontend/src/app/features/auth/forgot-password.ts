@@ -1,4 +1,5 @@
-import { Component, inject, signal } from '@angular/core';
+import { isEmail, only, showProblems } from '../../shared/form-check';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
@@ -19,7 +20,8 @@ import { Icon } from '../../shared/icon';
             <div class="field">
               <span class="badge"><app-icon name="user" /></span>
               <label
-                >Correo <input type="email" name="email" [(ngModel)]="email" required autocomplete="username"
+                >Correo <b class="req" aria-hidden="true">*</b>
+                <input required type="email" name="email" [(ngModel)]="email" autocomplete="username"
               /></label>
             </div>
             @if (error()) {
@@ -40,6 +42,7 @@ import { Icon } from '../../shared/icon';
   `,
 })
 export class ForgotPassword {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   private auth = inject(AuthService);
   email = '';
   busy = signal(false);
@@ -47,10 +50,8 @@ export class ForgotPassword {
   error = signal('');
 
   submit() {
-    if (!this.email.includes('@')) {
-      this.error.set('Escribe tu correo.');
-      return;
-    }
+    const problems = only({ email: !isEmail(this.email) && 'Escribe un correo válido, como nombre@gmail.com.' });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.error.set('');
     this.busy.set(true);
     this.auth.forgot(this.email.trim()).subscribe({

@@ -1,4 +1,5 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Problems, isEmail, isPhone, only, showProblems, tooShort } from '../../shared/form-check';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -211,24 +212,35 @@ import { LoadState, Loading } from '../../shared/loading';
 
       @if (dialog() === 'zone') {
         <app-modal heading="Nueva zona" (closed)="dialog.set(null)">
-          <label>Nombre <input name="zname" placeholder="Nombre de la zona" [(ngModel)]="zoneName" /></label>
+          <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
+          <label
+            >Nombre <b class="req" aria-hidden="true">*</b>
+            <input required name="zname" placeholder="Nombre de la zona" [(ngModel)]="zoneName"
+          /></label>
           <div class="modal-actions"><button type="button" (click)="createZone()">Crear zona</button></div>
         </app-modal>
       }
       @if (dialog() === 'zonal') {
         <app-modal heading="Invitar pastor zonal" (closed)="dialog.set(null)">
+          <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <p class="hint">Recibirá un correo con el enlace para crear su contraseña.</p>
           <div class="form">
             <label
-              >Zona
-              <select name="zid" [(ngModel)]="zonal.zone_id">
+              >Zona <b class="req" aria-hidden="true">*</b>
+              <select required name="zid" [(ngModel)]="zonal.zone_id">
                 @for (z of zones(); track z.id) {
                   <option [value]="z.id">{{ z.name }}</option>
                 }
               </select>
             </label>
-            <label>Nombre completo <input name="zn" [(ngModel)]="zonal.full_name" /></label>
-            <label>Correo <input name="ze" type="email" [(ngModel)]="zonal.email" /></label>
+            <label
+              >Nombre completo <b class="req" aria-hidden="true">*</b>
+              <input required name="zn" [(ngModel)]="zonal.full_name"
+            /></label>
+            <label
+              >Correo <b class="req" aria-hidden="true">*</b>
+              <input required name="ze" type="email" [(ngModel)]="zonal.email"
+            /></label>
             <label>Teléfono <input name="zp" [(ngModel)]="zonal.phone" /></label>
             <label
               >Fin estimado del periodo <input name="zend" type="date" [(ngModel)]="zonal.expected_end_date"
@@ -239,8 +251,12 @@ import { LoadState, Loading } from '../../shared/loading';
       }
       @if (dialog() === 'church') {
         <app-modal heading="Nueva iglesia" (closed)="dialog.set(null)">
+          <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <div class="form">
-            <label>Nombre <input name="cname" placeholder="Nombre de la iglesia" [(ngModel)]="church.name" /></label>
+            <label
+              >Nombre <b class="req" aria-hidden="true">*</b>
+              <input required name="cname" placeholder="Nombre de la iglesia" [(ngModel)]="church.name"
+            /></label>
             <label>Lugar <input name="cplace" [(ngModel)]="church.place" /></label>
           </div>
           <div class="modal-actions"><button type="button" (click)="createChurch()">Crear iglesia</button></div>
@@ -248,14 +264,15 @@ import { LoadState, Loading } from '../../shared/loading';
       }
       @if (dialog() === 'pastor') {
         <app-modal heading="Invitar pastor" (closed)="dialog.set(null)">
+          <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <p class="hint">
             Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal. "Desde" es el día
             que llegó a la iglesia (si lo dejas vacío, hoy): solo puede abrir reportes desde ese mes.
           </p>
           <div class="form">
             <label
-              >Iglesia
-              <select name="pchurch" [(ngModel)]="pastor.church_id">
+              >Iglesia <b class="req" aria-hidden="true">*</b>
+              <select required name="pchurch" [(ngModel)]="pastor.church_id">
                 @for (c of churches(); track c.id) {
                   <option [value]="c.id">{{ c.name }}</option>
                 }
@@ -268,8 +285,14 @@ import { LoadState, Loading } from '../../shared/loading';
                 <option value="caretaker">Encargado</option>
               </select>
             </label>
-            <label>Nombre completo <input name="pn" [(ngModel)]="pastor.full_name" /></label>
-            <label>Correo <input name="pe" type="email" [(ngModel)]="pastor.email" /></label>
+            <label
+              >Nombre completo <b class="req" aria-hidden="true">*</b>
+              <input required name="pn" [(ngModel)]="pastor.full_name"
+            /></label>
+            <label
+              >Correo <b class="req" aria-hidden="true">*</b>
+              <input required name="pe" type="email" [(ngModel)]="pastor.email"
+            /></label>
             <label>Teléfono <input name="pp" [(ngModel)]="pastor.phone" /></label>
             <label>Desde <input name="ps" type="date" [(ngModel)]="pastor.start_date" /></label>
           </div>
@@ -282,6 +305,7 @@ import { LoadState, Loading } from '../../shared/loading';
   `,
 })
 export class Administration {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
   private auth = inject(AuthService);
@@ -456,7 +480,11 @@ export class Administration {
     });
   }
 
+  private ready(problems: Problems): boolean {
+    return showProblems(this.host.nativeElement, problems);
+  }
   createZone() {
+    if (!this.ready(only({ zname: tooShort(this.zoneName, 2) && 'Escribe el nombre de la zona.' }))) return;
     this.api.createZone(this.zoneName).subscribe({
       next: () => {
         this.zoneName = '';
@@ -468,6 +496,13 @@ export class Administration {
   }
   inviteZonal() {
     const z = this.zonal;
+    const problems = only({
+      zid: !z.zone_id && 'Elige la zona. Si no hay, créala primero.',
+      zn: tooShort(z.full_name, 3) && 'Escribe el nombre completo.',
+      ze: !isEmail(z.email) && 'Escribe un correo válido, como nombre@gmail.com.',
+      zp: !!z.phone.trim() && !isPhone(z.phone) && 'El teléfono solo lleva números (mínimo 7).',
+    });
+    if (!this.ready(problems)) return;
     this.api.inviteUser({ ...z, role: 'zonal', expected_end_date: z.expected_end_date || null }).subscribe({
       next: () => {
         this.done('Invitación enviada al pastor zonal.');
@@ -477,6 +512,7 @@ export class Administration {
     });
   }
   createChurch() {
+    if (!this.ready(only({ cname: tooShort(this.church.name, 2) && 'Escribe el nombre de la iglesia.' }))) return;
     const zone = this.zones()[0];
     if (!zone) {
       this.fail({ status: 0 }, 'No tienes una zona asignada.');
@@ -493,6 +529,13 @@ export class Administration {
   }
   invitePastor() {
     const p = this.pastor;
+    const problems = only({
+      pchurch: !p.church_id && 'Elige la iglesia. Si no hay, créala primero.',
+      pn: tooShort(p.full_name, 3) && 'Escribe el nombre completo.',
+      pe: !isEmail(p.email) && 'Escribe un correo válido, como nombre@gmail.com.',
+      pp: !!p.phone.trim() && !isPhone(p.phone) && 'El teléfono solo lleva números (mínimo 7).',
+    });
+    if (!this.ready(problems)) return;
     this.api.inviteUser({ ...p, role: 'pastor', start_date: p.start_date || null }).subscribe({
       next: () => {
         this.done('Invitación enviada al pastor.');

@@ -15,7 +15,6 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
 from reportlab.platypus import (
     Image,
-    PageBreak,
     Paragraph,
     SimpleDocTemplate,
     Spacer,
@@ -24,6 +23,7 @@ from reportlab.platypus import (
 )
 
 from app.core.config import get_settings
+from app.services.official_report import build_pdf  # noqa: F401
 
 ORG_LINES = [
     "Iglesia Cristiana Cuadrangular",
@@ -214,118 +214,6 @@ def build_xlsx(church: str, period: date, document: dict, summary: dict) -> byte
     _no_formulas(wb)
     buffer = io.BytesIO()
     wb.save(buffer)
-    return buffer.getvalue()
-
-
-# ------------------------------------------------------------------ PDF
-def build_pdf(church: str, period: date, document: dict, summary: dict) -> bytes:
-    styles = getSampleStyleSheet()
-    small = ParagraphStyle("small", parent=styles["Normal"], fontSize=8)
-    title = ParagraphStyle("title", parent=styles["Title"], fontSize=15)
-    grid = TableStyle(
-        [
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
-            ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#DDE6F0")),
-            ("FONTSIZE", (0, 0), (-1, -1), 8),
-            ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
-        ]
-    )
-
-    def grid_table(data, widths=None):
-        t = Table(data, colWidths=widths, repeatRows=1)
-        t.setStyle(grid)
-        return t
-
-    story: list = []
-
-    def header(subtitle: str) -> None:
-        logo = _logo_path()
-        if logo:
-            story.append(Image(str(logo), width=1.8 * cm, height=1.8 * cm, hAlign="LEFT"))
-        story.append(Paragraph("<br/>".join(ORG_LINES), small))
-        story.append(Paragraph(subtitle, title))
-        story.append(
-            Paragraph(
-                f"<b>Iglesia:</b> {escape(church)} &nbsp; "
-                f"<b>Lugar:</b> {escape(document['place'])} &nbsp; "
-                f"<b>Pastor:</b> {escape(document['pastor_name'])} &nbsp; "
-                f"<b>Mes:</b> {month_label(period)}",
-                small,
-            )
-        )
-        story.append(Spacer(1, 0.3 * cm))
-
-    # Face 1
-    header("REPORTE MENSUAL — CARA 1")
-    movements = [["Movimiento", "Cantidad"]]
-    movements += [[label, str(document[key])] for key, label in MOVEMENTS]
-    members = [
-        ["Miembros", "Cantidad"],
-        ["Activos", str(document["active_members"])],
-        ["Inactivos", str(document["inactive_members"])],
-        ["Total", str(summary["members_total"])],
-    ]
-    story.append(Table([[grid_table(movements), grid_table(members)]], colWidths=[9 * cm, 7 * cm]))
-    story.append(Spacer(1, 0.3 * cm))
-    rows = [["Fecha", "Tipo", "Adultos", "Niños", "Diezmos", "Ofrendas"]]
-    for s in document["services"]:
-        rows.append(
-            [
-                s["date"],
-                KIND[s["kind"]],
-                s["adults"],
-                s["children"],
-                cop(s["tithes"]),
-                cop(s["offerings"]),
-            ]
-        )
-    rows.append(
-        ["Ofrenda especial dominical", "", "", "", "", cop(document["special_sunday_offering"])]
-    )
-    rows.append(["TOTALES", "", "", "", cop(summary["tithes"]), cop(summary["offerings"])])
-    story.append(grid_table(rows))
-    if document["averages"]:
-        story.append(Spacer(1, 0.3 * cm))
-        avg = [["Promedios", "Cantidad"]] + [
-            [AVERAGE_LABELS.get(k, k), str(v)] for k, v in document["averages"].items()
-        ]
-        story.append(grid_table(avg, [9 * cm, 3 * cm]))
-    story.append(PageBreak())
-
-    # Face 2
-    header("REPORTE MENSUAL — CARA 2")
-    expenses = [["Gastos", "Valor"]] + [[n, cop(a)] for n, a in _expense_rows(document, summary)]
-    expenses.append(["SALIDAS $", cop(summary["total_expenses"])])
-    story.append(grid_table(expenses, [11 * cm, 4 * cm]))
-    story.append(Spacer(1, 0.3 * cm))
-    balance = [
-        ["Balance", "Valor"],
-        ["Balance del mes anterior", cop(document["previous_balance"])],
-        ["Total entradas", cop(summary["total_entries"])],
-        ["Total de gastos", cop(summary["total_expenses"])],
-        ["Balance en caja", cop(summary["cash_balance"])],
-    ]
-    story.append(grid_table(balance, [11 * cm, 4 * cm]))
-    story.append(Spacer(1, 0.3 * cm))
-    send = [["Dineros a enviar", "Cantidad"]] + [[n, cop(a)] for n, a in _sent_lines(summary)]
-    send.append(["TOTAL", cop(summary["total_to_send"])])
-    story.append(grid_table(send, [11 * cm, 4 * cm]))
-
-    # Donors
-    story.append(PageBreak())
-    header("DONACIONES")
-    donors = [["Nombre", "Cédula", "Cantidad"]] + [
-        [d["full_name"], d["document_id"], cop(d["amount"])] for d in document["donors"]
-    ]
-    donors.append(["Subtotal", "", cop(summary["donors_total"])])
-    donors.append(["Varios", "", cop(document["various_offerings"])])
-    donors.append(["Total", "", cop(summary["donors_total"] + document["various_offerings"])])
-    story.append(grid_table(donors, [8 * cm, 4 * cm, 4 * cm]))
-
-    buffer = io.BytesIO()
-    SimpleDocTemplate(buffer, pagesize=letter, leftMargin=1.5 * cm, rightMargin=1.5 * cm).build(
-        story
-    )
     return buffer.getvalue()
 
 

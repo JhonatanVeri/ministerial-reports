@@ -1,6 +1,7 @@
+import { only, showProblems, tooShort } from '../../shared/form-check';
 import { tap } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
@@ -54,9 +55,17 @@ import { LoadState, Loading } from '../../shared/loading';
             <option value="finca_pct">Fondo E. Finca (%)</option>
             <option value="deadline_day">Día límite (1-28)</option>
           </select>
-          <input type="number" name="value" step="0.01" min="0" placeholder="Valor" [(ngModel)]="form.value" />
+          <input
+            required
+            type="number"
+            name="value"
+            step="0.01"
+            min="0"
+            placeholder="Valor *"
+            [(ngModel)]="form.value"
+          />
           <input type="number" name="round" min="0" placeholder="Redondeo (ej. 1000)" [(ngModel)]="form.round_to" />
-          <input type="month" name="from" [(ngModel)]="form.valid_from" />
+          <input required type="month" name="from" [(ngModel)]="form.valid_from" />
           <select name="church" [(ngModel)]="form.church_id">
             <option [ngValue]="null">Toda la zona</option>
             @for (c of churches(); track c.id) {
@@ -127,7 +136,7 @@ import { LoadState, Loading } from '../../shared/loading';
       @if (addingRubro()) {
         <app-modal heading="Nuevo rubro" (closed)="addingRubro.set(false)">
           <div class="row">
-            <input name="rname" placeholder="Nombre (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
+            <input required name="rname" placeholder="Nombre * (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
             <select name="rkind" [(ngModel)]="rubro.kind">
               <option value="free_amount">Valor libre</option>
               <option value="percent">Porcentaje</option>
@@ -171,6 +180,7 @@ import { LoadState, Loading } from '../../shared/loading';
   `,
 })
 export class Parameters {
+  private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
   private zone!: Zone;
@@ -219,6 +229,11 @@ export class Parameters {
     this.api.zoneDrive(this.zone.id).subscribe((d) => this.drive.set(d));
   }
   saveDrive() {
+    const problems = only({
+      dtoken: tooShort(this.driveForm.token, 10) && 'Pega el token de Google.',
+      dfolder: tooShort(this.driveForm.folder, 5) && 'Pega el ID de la carpeta.',
+    });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     this.api.setZoneDrive(this.zone.id, this.driveForm.token, this.driveForm.folder).subscribe({
       next: (d) => {
         this.drive.set(d);
@@ -248,12 +263,19 @@ export class Parameters {
   }
 
   saveParam() {
-    if (this.form.value === null || !this.form.valid_from) {
-      this.say('Indica el valor y el mes desde el que aplica.', true);
-      return;
-    }
+    const day = this.form.key === 'deadline_day';
+    const typed = this.form.value;
+    const outOfRange = (v: number) =>
+      day
+        ? (!Number.isInteger(v) || v < 1 || v > 28) && 'El día límite va de 1 a 28.'
+        : (v < 0 || v > 100) && 'El porcentaje va de 0 a 100.';
+    const problems = only({
+      value: typed === null ? 'Escribe el valor.' : outOfRange(typed),
+      from: !this.form.valid_from && 'Elige desde qué mes aplica.',
+    });
+    if (!showProblems(this.host.nativeElement, problems) || typed === null) return;
     // percentages are typed as % and stored as basis points
-    const value = this.form.key === 'deadline_day' ? this.form.value : Math.round(this.form.value * 100);
+    const value = day ? typed : Math.round(typed * 100);
     this.api.putParameter(this.zone.id, { ...this.form, value, valid_from: this.form.valid_from + '-01' }).subscribe({
       next: () => {
         this.say('Parámetro actualizado.');
@@ -264,6 +286,15 @@ export class Parameters {
   }
   createRubro() {
     const r = this.rubro;
+    const months = r.months;
+    const problems = only({
+      rname: tooShort(r.name, 2) && 'Escribe el nombre del rubro.',
+      rpct:
+        r.kind === 'percent' && !((r.percent ?? 0) > 0 && (r.percent ?? 0) <= 100) && 'Un porcentaje entre 0 y 100.',
+      rmonths: !!months && (!Number.isInteger(months) || months < 1 || months > 120) && 'Entre 1 y 120 meses.',
+      rall: !r.all && !r.churches.size && 'Marca «Todas las iglesias» o elige al menos una.',
+    });
+    if (!showProblems(this.host.nativeElement, problems)) return;
     const body = {
       name: r.name,
       kind: r.kind,

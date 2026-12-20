@@ -35,6 +35,7 @@ def cli(*args: str) -> str:
 def activate(page: Page, link: str) -> None:
     page.goto(link)
     page.fill("input[name=password]", PASSWORD)
+    page.fill("input[name=repeat]", PASSWORD)
     page.click("button:has-text('Guardar')")
     accept_notice(page)
 
@@ -151,12 +152,12 @@ def main() -> None:
         cultos.locator("input[placeholder=Diezmos]").fill("500000")
         cultos.locator("input[placeholder=Ofrendas]").fill("300000")
         page.click("button:has-text('Agregar donante')")
-        donantes.locator("input[placeholder='Nombre completo']").fill("Juan Perez")
-        donantes.locator("input[placeholder='Cédula']").fill("1090123456")
+        donantes.locator("input[placeholder='Nombre completo *']").fill("Juan Perez")
+        donantes.locator("input[placeholder='Cédula *']").fill("1090123456")
         donantes.locator("input[placeholder=Valor]").fill("500000")
         page.fill("input[name=various]", "300000")
         page.click("button:has-text('Agregar gasto')")
-        gastos.locator("input[placeholder=Concepto]").fill("Servicios")
+        gastos.locator("input[placeholder='Concepto *']").fill("Servicios")
         gastos.locator("input[placeholder=Valor]").fill("100000")
         page.click("button:has-text('Guardar')")
         expect(page.locator("[role=status]")).to_contain_text("Guardado")
