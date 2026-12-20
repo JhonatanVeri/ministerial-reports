@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
 import { TourService } from '../../shared/tour';
 import { reportProblems, sendProblems } from './report-check';
+import { liveTotals, nextSunday } from './report-help';
 import { Problems, showProblems } from '../../shared/form-check';
 import { UploadQueue } from '../../core/upload-queue';
 import { Receipts } from './receipts';
@@ -17,6 +18,7 @@ import { Icon } from '../../shared/icon';
 import { PageHeader, StatusPill } from '../../shared/ui';
 import {
   Attachment,
+  DirectoryEntry,
   Donor,
   EVENT_LABEL,
   Expense,
@@ -75,8 +77,13 @@ const MOVEMENTS: [string, string][] = [
       @if (unsynced()) {
         <p class="obs" role="note">Tienes cambios guardados en este dispositivo que aún no están en el servidor.</p>
       }
+      <nav class="jump" aria-label="Secciones del informe">
+        @for (s of sections; track s[0]) {
+          <button type="button" class="secondary" (click)="goTo(s[0])">{{ s[1] }}</button>
+        }
+      </nav>
       <fieldset [disabled]="!r.editable" (input)="stash($event)" (change)="stash($event)">
-        <section class="card">
+        <section class="card" id="sec-data">
           <h2>Datos generales</h2>
           <label>Pastor <input name="pastor" [(ngModel)]="r.document.pastor_name" /></label>
           <label>Lugar <input name="place" [(ngModel)]="r.document.place" /></label>
@@ -89,51 +96,66 @@ const MOVEMENTS: [string, string][] = [
           </div>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-services">
           <h2>
             Cultos
             <app-help text="Un renglón por culto, con su fecha. Diezmos y ofrendas en pesos, sin puntos ni comas." />
           </h2>
-          <p class="hint">Cada culto necesita su fecha <b class="req" aria-hidden="true">*</b></p>
           @for (s of r.document.services; track s.id; let i = $index) {
             <div class="row">
-              <input type="date" [name]="'d' + i" [attr.name]="'d' + i" [(ngModel)]="s.date" />
-              <select [name]="'k' + i" [(ngModel)]="s.kind">
-                <option value="sunday">Domingo</option>
-                <option value="weekday">Entre semana</option>
-              </select>
-              <input
-                type="number"
-                min="0"
-                placeholder="Adultos"
-                [name]="'a' + i"
-                [attr.name]="'a' + i"
-                [(ngModel)]="s.adults"
-              />
-              <input
-                type="number"
-                min="0"
-                placeholder="Niños"
-                [name]="'c' + i"
-                [attr.name]="'c' + i"
-                [(ngModel)]="s.children"
-              />
-              <input
-                type="number"
-                min="0"
-                placeholder="Diezmos"
-                [name]="'t' + i"
-                [attr.name]="'t' + i"
-                [(ngModel)]="s.tithes"
-              />
-              <input
-                type="number"
-                min="0"
-                placeholder="Ofrendas"
-                [name]="'o' + i"
-                [attr.name]="'o' + i"
-                [(ngModel)]="s.offerings"
-              />
+              <label class="cell"
+                ><span>Fecha <b class="req" aria-hidden="true">*</b></span
+                ><input type="date" [name]="'d' + i" [attr.name]="'d' + i" [(ngModel)]="s.date"
+              /></label>
+              <label class="cell"
+                ><span>Tipo</span
+                ><select [name]="'k' + i" [(ngModel)]="s.kind">
+                  <option value="sunday">Domingo</option>
+                  <option value="weekday">Entre semana</option>
+                </select></label
+              >
+              <label class="cell"
+                ><span>Adultos</span
+                ><input
+                  type="number"
+                  min="0"
+                  placeholder="Adultos"
+                  [name]="'a' + i"
+                  [attr.name]="'a' + i"
+                  [(ngModel)]="s.adults"
+              /></label>
+              <label class="cell"
+                ><span>Niños</span
+                ><input
+                  type="number"
+                  min="0"
+                  placeholder="Niños"
+                  [name]="'c' + i"
+                  [attr.name]="'c' + i"
+                  [(ngModel)]="s.children"
+              /></label>
+              <label class="cell"
+                ><span>Diezmos</span
+                ><input
+                  type="number"
+                  min="0"
+                  placeholder="Diezmos"
+                  [name]="'t' + i"
+                  [attr.name]="'t' + i"
+                  [(ngModel)]="s.tithes"
+                /><small class="money">{{ s.tithes ? m(s.tithes) : '' }}</small></label
+              >
+              <label class="cell"
+                ><span>Ofrendas</span
+                ><input
+                  type="number"
+                  min="0"
+                  placeholder="Ofrendas"
+                  [name]="'o' + i"
+                  [attr.name]="'o' + i"
+                  [(ngModel)]="s.offerings"
+                /><small class="money">{{ s.offerings ? m(s.offerings) : '' }}</small></label
+              >
               <button type="button" class="danger" (click)="remove(r.document.services, i)">Quitar</button>
             </div>
             <app-receipts
@@ -154,30 +176,57 @@ const MOVEMENTS: [string, string][] = [
           /></label>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-donors">
           <h2>
             Donantes
             <app-help text="Quienes diezmaron. La suma de sus valores debe ser igual a los diezmos del mes." />
           </h2>
           @for (d of r.document.donors; track d.id; let i = $index) {
             <div class="row">
-              <input
-                placeholder="Nombre completo *"
-                [name]="'dn' + i"
-                [attr.name]="'dn' + i"
-                [(ngModel)]="d.full_name"
-              />
-              <input placeholder="Cédula *" [name]="'dc' + i" [attr.name]="'dc' + i" [(ngModel)]="d.document_id" />
-              <input
-                type="number"
-                min="0"
-                placeholder="Valor"
-                [name]="'dv' + i"
-                [attr.name]="'dv' + i"
-                [(ngModel)]="d.amount"
-              />
+              <label class="cell"
+                ><span>Nombre <b class="req" aria-hidden="true">*</b></span
+                ><input
+                  placeholder="Nombre completo *"
+                  list="known-donors"
+                  (change)="fillDonor(d)"
+                  [name]="'dn' + i"
+                  [attr.name]="'dn' + i"
+                  [(ngModel)]="d.full_name"
+              /></label>
+              <label class="cell"
+                ><span>Cédula <b class="req" aria-hidden="true">*</b></span
+                ><input placeholder="Cédula *" [name]="'dc' + i" [attr.name]="'dc' + i" [(ngModel)]="d.document_id"
+              /></label>
+              <label class="cell"
+                ><span>Valor</span
+                ><input
+                  type="number"
+                  min="0"
+                  placeholder="Valor"
+                  [name]="'dv' + i"
+                  [attr.name]="'dv' + i"
+                  [(ngModel)]="d.amount"
+                /><small class="money">{{ d.amount ? m(d.amount) : '' }}</small></label
+              >
               <button type="button" class="danger" (click)="remove(r.document.donors, i)">Quitar</button>
             </div>
+          }
+          <datalist id="known-donors">
+            @for (p of people(); track p.id) {
+              <option [value]="p.full_name">{{ p.document_id }}</option>
+            }
+          </datalist>
+          @if (totals(); as t) {
+            <p class="tally" [class.ok]="t.missing === 0" aria-live="polite">
+              Diezmos: <b>{{ m(t.tithes) }}</b> · Donantes: <b>{{ m(t.donors) }}</b>
+              @if (t.missing > 0) {
+                · faltan <b>{{ m(t.missing) }}</b> por repartir
+              } @else if (t.missing < 0) {
+                · sobran <b>{{ m(-t.missing) }}</b>
+              } @else {
+                · ✓ coinciden
+              }
+            </p>
           }
           <button data-tour="r-donors" type="button" class="secondary" (click)="addDonor()">Agregar donante</button>
           <label
@@ -185,13 +234,23 @@ const MOVEMENTS: [string, string][] = [
             <app-help text="Debe ser igual al total de ofrendas del mes, incluida la especial dominical." />
             <input type="number" min="0" name="various" [(ngModel)]="r.document.various_offerings"
           /></label>
+          @if (totals(); as t) {
+            <p class="tally" [class.ok]="t.various === t.offerings" aria-live="polite">
+              Ofrendas del mes: <b>{{ m(t.offerings) }}</b>
+              @if (t.various === t.offerings) {
+                · ✓ coinciden con «Ofrendas varias»
+              } @else if (r.editable) {
+                <button type="button" class="secondary" (click)="useOfferings(t.offerings)">Usar este total</button>
+              }
+            </p>
+          }
           <p class="hint">
             Los datos personales se tratan según la Ley 1581 de 2012 y solo los ven el pastor de la iglesia y el pastor
             zonal.
           </p>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-expenses">
           <h2>
             Gastos
             <app-help
@@ -200,15 +259,21 @@ const MOVEMENTS: [string, string][] = [
           </h2>
           @for (e of r.document.expenses; track e.id; let i = $index) {
             <div class="row">
-              <input placeholder="Concepto *" [name]="'en' + i" [attr.name]="'en' + i" [(ngModel)]="e.name" />
-              <input
-                type="number"
-                min="0"
-                placeholder="Valor"
-                [name]="'ev' + i"
-                [attr.name]="'ev' + i"
-                [(ngModel)]="e.amount"
-              />
+              <label class="cell"
+                ><span>Concepto <b class="req" aria-hidden="true">*</b></span
+                ><input placeholder="Concepto *" [name]="'en' + i" [attr.name]="'en' + i" [(ngModel)]="e.name"
+              /></label>
+              <label class="cell"
+                ><span>Valor</span
+                ><input
+                  type="number"
+                  min="0"
+                  placeholder="Valor"
+                  [name]="'ev' + i"
+                  [attr.name]="'ev' + i"
+                  [(ngModel)]="e.amount"
+                /><small class="money">{{ e.amount ? m(e.amount) : '' }}</small></label
+              >
               <button type="button" class="danger" (click)="remove(r.document.expenses, i)">Quitar</button>
             </div>
             <app-receipts
@@ -230,7 +295,7 @@ const MOVEMENTS: [string, string][] = [
         </section>
       </fieldset>
 
-      <section class="card">
+      <section class="card" id="sec-summary">
         <h2 data-tour="r-summary">
           Resumen
           <app-help
@@ -264,6 +329,11 @@ const MOVEMENTS: [string, string][] = [
       </section>
 
       <div class="actions">
+        @if (r.editable) {
+          <span class="state" [class.pending]="unsynced()" aria-live="polite">
+            {{ unsynced() ? 'Cambios sin guardar' : 'Todo guardado' }}
+          </span>
+        }
         @if (r.editable) {
           <button data-tour="r-save" (click)="save()" [disabled]="busy()"><app-icon name="check" /> Guardar</button>
           <button data-tour="r-send" (click)="send()" [disabled]="busy()">
@@ -312,6 +382,14 @@ export class ReportForm {
   private router = inject(Router);
   isZonal = computed(() => this.auth.user()?.role === 'zonal');
   movements = MOVEMENTS;
+  sections = [
+    ['sec-data', 'Datos'],
+    ['sec-services', 'Cultos'],
+    ['sec-donors', 'Donantes'],
+    ['sec-expenses', 'Gastos'],
+    ['sec-summary', 'Resumen'],
+  ];
+  people = signal<DirectoryEntry[]>([]);
   report = signal<Report | null>(null);
   observations = signal<Observation[]>([]);
   private dialogs = inject(Dialogs);
@@ -345,6 +423,28 @@ export class ReportForm {
     };
     window.addEventListener('online', reconnected);
     inject(DestroyRef).onDestroy(() => window.removeEventListener('online', reconnected));
+  }
+
+  totals() {
+    const r = this.report();
+    return r ? liveTotals(r.document) : null;
+  }
+  goTo(id: string) {
+    this.host.nativeElement.querySelector(`#${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  useOfferings(total: number) {
+    this.report()!.document.various_offerings = total;
+    this.stash();
+  }
+  fillDonor(donor: Donor) {
+    const known = this.people().find((p) => p.full_name === donor.full_name);
+    if (!known) return;
+    donor.document_id = known.document_id;
+    donor.directory_id = known.id;
+    this.stash();
+  }
+  private focusNew(name: string) {
+    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(`[name="${name}"]`)?.focus());
   }
 
   toggleHistory() {
@@ -393,7 +493,11 @@ export class ReportForm {
           this.unsynced.set(true);
         }
         this.report.set(r);
-        if (r.editable) this.tour.offer('report');
+        if (r.editable) {
+          this.tour.offer('report');
+          // only a convenience: without it the names are typed by hand
+          this.api.directory(r.church_id).subscribe({ next: (p) => this.people.set(p), error: () => undefined });
+        }
         this.uploads.flush(r.id).then((n) => {
           if (n > 0) this.loadFiles();
         });
@@ -429,7 +533,10 @@ export class ReportForm {
     this.report.update((r) => {
       r!.document.services.push({
         id: this.uid(),
-        date: '',
+        date: nextSunday(
+          r!.period,
+          r!.document.services.map((s) => s.date),
+        ),
         kind: 'sunday',
         adults: 0,
         children: 0,
@@ -438,18 +545,21 @@ export class ReportForm {
       } as Service);
       return r;
     });
+    this.focusNew('a' + (this.report()!.document.services.length - 1));
   }
   addDonor() {
     this.report.update((r) => {
       r!.document.donors.push({ id: this.uid(), full_name: '', document_id: '', amount: 0 } as Donor);
       return r;
     });
+    this.focusNew('dn' + (this.report()!.document.donors.length - 1));
   }
   addExpense() {
     this.report.update((r) => {
       r!.document.expenses.push({ id: this.uid(), name: '', amount: 0, is_sent: false } as Expense);
       return r;
     });
+    this.focusNew('en' + (this.report()!.document.expenses.length - 1));
   }
   remove<T>(list: T[], index: number) {
     list.splice(index, 1);
