@@ -1,5 +1,9 @@
-import pytest
+import json
 
+import pytest
+from sqlalchemy.orm import sessionmaker
+
+from app.db import Base, build_engine
 from app.models import Role
 from app.services import backup
 from app.services.drive import DriveFile, set_archive
@@ -51,3 +55,26 @@ def test_job_requires_the_token_and_skips_without_drive(client, db_session, monk
     assert client.post("/api/jobs/backup").status_code == 401
     ok = client.post("/api/jobs/backup", headers={"Authorization": "Bearer secret-jobs"})
     assert ok.status_code == 200 and ok.json()["status"] == "skipped"
+
+
+def test_a_backup_can_be_restored_into_an_empty_database(client, db_session, drive):
+    from tests.test_exports import _ready
+
+    _ready(client, db_session)  # a zone, a church, users and a report with its lines
+    backup.run_backup(db_session)
+    payload = backup.open_sealed(drive.files[0][2])
+
+    fresh = build_engine("sqlite://")
+    Base.metadata.create_all(fresh)
+    with sessionmaker(bind=fresh)() as target:
+        assert backup.restore(target, payload) == sum(len(r) for r in payload["tables"].values())
+        again = backup.dump(target)["tables"]
+        with pytest.raises(ValueError, match="not empty"):
+            backup.restore(target, payload)  # it never writes over existing data
+    filled = {name for name, rows in again.items() if rows}
+    assert {"users", "zones", "churches", "reports", "report_services"} <= filled
+
+    def text(tables):  # PostgreSQL keeps the time zone of a timestamp, SQLite does not
+        return json.dumps(tables, default=backup._default, sort_keys=True).replace("+00:00", "")
+
+    assert text(again) == text(payload["tables"])
