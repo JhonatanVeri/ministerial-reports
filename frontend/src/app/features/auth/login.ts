@@ -10,7 +10,11 @@ import { Icon } from '../../shared/icon';
   selector: 'app-login',
   imports: [FormsModule, Icon],
   template: `
-    <div class="login" [style.--bg]="background() ? 'url(' + background() + ')' : 'none'">
+    <div
+      class="login"
+      [class.custom-bg]="background()"
+      [style.--bg]="'url(' + (background() || '/login-background.jpg') + ')'"
+    >
       <main class="glass">
         <img class="login-logo" src="logo.png" alt="Logo de la Iglesia Cuadrangular" width="120" height="120" />
         <h1>Informes Ministeriales</h1>
