@@ -11,7 +11,8 @@ import { environment } from '../../../environments/environment';
   selector: 'app-overview',
   imports: [FormsModule, RouterLink, Icon],
   template: `
-    <h1>Zona: {{ zone()?.name }}</h1>
+    <h1>Iglesia Cristiana Cuadrangular</h1>
+    <h2>{{ churchName() || zone()?.name }}</h2>
     <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
     @if (message()) {
       <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
@@ -46,8 +47,10 @@ import { environment } from '../../../environments/environment';
             <td>{{ r.late_days > 0 ? r.late_days + ' días' : '' }}</td>
             <td>
               @if (r.id && r.status === 'submitted') {
-                <button type="button" (click)="receive(r)">Marcar como recibido</button>
-                <button type="button" class="secondary" (click)="startReturn(r)">Devolver</button>
+                <button type="button" (click)="receive(r)"><app-icon name="check" /> Marcar como recibido</button>
+                <button type="button" class="secondary" (click)="startReturn(r)">
+                  <app-icon name="history" /> Devolver
+                </button>
                 @if (returning() === r.id) {
                   <input name="obs" placeholder="Observaciones para el pastor" [(ngModel)]="observation" />
                   <button type="button" (click)="sendReturn(r)">Enviar observaciones</button>
@@ -98,6 +101,7 @@ import { environment } from '../../../environments/environment';
 export class Overview {
   private api = inject(ApiService);
   zone = signal<Zone | null>(null);
+  churchName = signal('');
   items = signal<ReportListItem[]>([]);
   month = signal(this.defaultMonth());
   consolidated = signal<Consolidated | null>(null);
@@ -109,6 +113,7 @@ export class Overview {
   label = (s: string) => STATUS_LABEL[s] ?? s;
 
   constructor() {
+    this.api.myChurches().subscribe((list) => this.churchName.set(list.map((c) => c.name).join(' · ')));
     inject(HttpClient)
       .get<Zone[]>(`${environment.apiUrl}/zones`)
       .subscribe((zones) => {

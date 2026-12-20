@@ -107,7 +107,8 @@ import { Icon } from '../../shared/icon';
       <h2 class="title-icon"><app-icon name="image" /> Imágenes del inicio de sesión</h2>
       <p class="hint">
         Fondo y galería (hasta 12; en el ingreso se muestran 4 que van rotando) que se ven en la pantalla de ingreso.
-        Acepta JPG, PNG o WebP; se ajustan solas de tamaño.
+        Mientras haya menos de 4, los espacios libres muestran las imágenes predeterminadas. Acepta JPG, PNG o WebP; se
+        ajustan solas de tamaño.
       </p>
       <h3>Fondo</h3>
       @if (background(); as b) {
