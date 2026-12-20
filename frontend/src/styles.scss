@@ -46,6 +46,14 @@ h3 {
 h1 {
   font-size: 2.2rem;
 }
+.content h1::after {
+  content: '';
+  display: block;
+  width: 120px;
+  height: 2px;
+  margin-top: 0.5rem;
+  background: linear-gradient(90deg, var(--c), var(--silver), transparent);
+}
 h3 {
   font-size: 1.1rem;
   margin: 0.8rem 0 0.4rem;
@@ -66,6 +74,56 @@ a {
   display: grid;
   grid-template-columns: 250px 1fr;
   min-height: 100vh;
+  transition: grid-template-columns 0.2s;
+}
+.side .brand .mini {
+  display: none;
+}
+.side button.collapse {
+  align-self: flex-end;
+  z-index: 1;
+  margin: -0.6rem 0 0.3rem;
+  padding: 0.25rem 0.4rem;
+  background: #fff;
+  color: var(--c);
+  border: 1px solid var(--silver);
+}
+@media (min-width: 861px) {
+  .shell.collapsed {
+    grid-template-columns: 78px 1fr;
+    .side {
+      padding-inline: 0.5rem;
+      &::after {
+        width: 7px;
+      }
+      button.collapse {
+        align-self: center;
+      }
+      .brand .full,
+      .brand strong {
+        display: none;
+      }
+      .brand .mini {
+        display: block;
+        width: 46px;
+      }
+      nav a,
+      .who button {
+        justify-content: center;
+        padding-inline: 0;
+        width: 100%;
+      }
+      // Hidden from sight but still read by screen readers.
+      .label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+    }
+  }
 }
 .topbar {
   display: none;
@@ -165,8 +223,10 @@ a {
 }
 .content {
   min-width: 0;
-  padding: 1.5rem 2rem 4rem;
-  max-width: 1100px;
+  width: 100%;
+  max-width: 1160px;
+  margin-inline: auto;
+  padding: 1.8rem 2rem 4rem;
   > :not(router-outlet) {
     display: block;
   }
@@ -176,10 +236,12 @@ a {
 .card {
   background: #fff;
   border: 1px solid var(--c-line);
-  border-radius: 12px;
-  padding: 1.1rem 1.3rem;
+  border-radius: 18px;
+  padding: 1.3rem 1.6rem;
   margin: 1rem 0;
-  box-shadow: 0 1px 8px #1b2a4a0d;
+  box-shadow:
+    0 10px 30px #1b2a4a12,
+    inset 0 1px 0 #fff;
   h2 {
     font-size: 1.35rem;
   }
@@ -437,6 +499,9 @@ dl {
       background: #fff;
       border-radius: 6px;
     }
+  }
+  .side button.collapse {
+    display: none;
   }
   .side {
     position: fixed;
@@ -729,5 +794,51 @@ label.file input {
       max-width: 520px;
       zoom: 1.34;
     }
+  }
+}
+
+/* ---------- personal-data notice ---------- */
+.notice {
+  max-width: 880px;
+  margin: 1rem auto;
+  .lead {
+    color: var(--muted);
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 0.9rem;
+  }
+  li {
+    display: flex;
+    gap: 0.9rem;
+    padding: 1rem;
+    border: 1px solid var(--c-line);
+    border-radius: 14px;
+    background: linear-gradient(160deg, #fff, var(--pearl));
+  }
+  li strong {
+    display: block;
+    color: var(--c);
+    margin-bottom: 0.2rem;
+  }
+  .badge {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--c);
+    color: #fff;
+    font-size: 1.1rem;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
   }
 }
