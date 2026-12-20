@@ -28,7 +28,7 @@ import { LoadState, Loading } from '../../shared/loading';
           >Hasta <input type="month" name="end" [ngModel]="end()" (ngModelChange)="setRange(start(), $event)"
         /></label>
         <span class="spacer"></span>
-        <button type="button" class="secondary" (click)="download('xlsx')">
+        <button data-tour="dash-export" type="button" class="secondary" (click)="download('xlsx')">
           <app-icon name="file" /> Consolidado Excel
         </button>
         <button type="button" class="secondary" (click)="download('pdf')">

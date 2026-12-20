@@ -17,20 +17,22 @@ import { LoadState, Loading } from '../../shared/loading';
   template: `
     <app-page-header icon="settings" heading="Administración" [subtitle]="summary()">
       @if (tab() === 'zones') {
-        <button type="button" (click)="open('zone')"><app-icon name="plus" /> Nueva zona</button>
-        <button type="button" class="secondary" (click)="open('zonal')">
+        <button data-tour="new-zone" type="button" (click)="open('zone')"><app-icon name="plus" /> Nueva zona</button>
+        <button data-tour="invite-zonal" type="button" class="secondary" (click)="open('zonal')">
           <app-icon name="user" /> Invitar pastor zonal
         </button>
       }
       @if (tab() === 'churches') {
-        <button type="button" (click)="open('church')"><app-icon name="plus" /> Nueva iglesia</button>
-        <button type="button" class="secondary" (click)="open('pastor')">
+        <button data-tour="new-church" type="button" (click)="open('church')">
+          <app-icon name="plus" /> Nueva iglesia
+        </button>
+        <button data-tour="invite-pastor" type="button" class="secondary" (click)="open('pastor')">
           <app-icon name="user" /> Invitar pastor
         </button>
       }
     </app-page-header>
     @if (load$.ready()) {
-      <div class="tabs" role="tablist">
+      <div data-tour="tabs" class="tabs" role="tablist">
         @for (t of tabs(); track t.id) {
           <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" (click)="tab.set(t.id)">
             {{ t.label }}

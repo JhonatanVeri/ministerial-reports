@@ -140,6 +140,7 @@ def main() -> None:
         activate(page, cli("invitation-link", "--email", "pastor@e2e.org"))
         page.click("button:has-text('Nuevo reporte')")
         page.wait_for_url(re.compile(r"/reports/"))
+        skip_tour(page)  # the report explains itself the first time
         page.fill("input[name=pastor]", "Pastor Laguna")
         page.fill("input[name=place]", "La Laguna")
         cultos = page.locator(".card", has=page.locator("h2", has_text="Cultos"))

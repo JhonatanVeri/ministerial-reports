@@ -1,4 +1,3 @@
-import { HelpPage } from './features/help/help-page';
 import { ForgotPassword } from './features/auth/forgot-password';
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
@@ -57,7 +56,6 @@ export const routes: Routes = [
     canActivate: [loggedIn, hasRole('admin')],
     component: SystemStatus,
   },
-  { path: 'help', canActivate: [loggedIn], component: HelpPage },
   { path: 'reports/:id', canActivate: [loggedIn], component: ReportForm },
   { path: 'forbidden', component: ErrorScreen, data: { code: 403 } },
   { path: '**', component: ErrorScreen, data: { code: 404 } },

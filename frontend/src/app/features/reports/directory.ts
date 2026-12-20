@@ -16,7 +16,9 @@ import { LoadState, Loading } from '../../shared/loading';
       heading="Directorio de la iglesia"
       [subtitle]="load$.ready() ? (people().length === 1 ? '1 persona' : people().length + ' personas') : ''"
     >
-      <button type="button" (click)="adding.set(true)"><app-icon name="plus" /> Agregar persona</button>
+      <button data-tour="add-person" type="button" (click)="adding.set(true)">
+        <app-icon name="plus" /> Agregar persona
+      </button>
     </app-page-header>
     @if (load$.ready()) {
       <label

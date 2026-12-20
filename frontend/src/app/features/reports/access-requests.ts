@@ -28,7 +28,7 @@ import { LoadState, Loading } from '../../shared/loading';
               }
             </select>
             <input type="month" name="month" [(ngModel)]="month" />
-            <button type="button" (click)="request()">Solicitar acceso</button>
+            <button data-tour="request-access" type="button" (click)="request()">Solicitar acceso</button>
           </div>
         </section>
       }

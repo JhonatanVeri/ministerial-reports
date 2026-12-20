@@ -24,11 +24,13 @@ import { LoadState, Loading } from '../../shared/loading';
       [subtitle]="load$.ready() ? (reports().length === 1 ? '1 informe' : reports().length + ' informes') : ''"
     />
     @if (load$.ready()) {
-      <label>Mes del reporte <input type="month" name="month" [(ngModel)]="month" /></label>
+      <label>Mes del reporte <input data-tour="month" type="month" name="month" [(ngModel)]="month" /></label>
       @for (church of churches(); track church.id) {
         <section class="card">
           <h2>{{ church.name }}</h2>
-          <button (click)="create(church, false)"><app-icon name="plus" /> Nuevo reporte ({{ month }})</button>
+          <button data-tour="new-report" (click)="create(church, false)">
+            <app-icon name="plus" /> Nuevo reporte ({{ month }})
+          </button>
           <button class="secondary" (click)="create(church, true)">
             <app-icon name="file" /> Nuevo copiando el anterior
           </button>
@@ -47,7 +49,7 @@ import { LoadState, Loading } from '../../shared/loading';
           }
         </select>
       </div>
-      <table class="cards">
+      <table data-tour="report-list" class="cards">
         <thead>
           <tr>
             <th>Iglesia</th>
