@@ -118,7 +118,7 @@ def verify_totp(secret: str, code: str, now: float | None = None, window: int = 
     )
 
 
-def totp_uri(secret: str, email: str, issuer: str = "Informes Ministeriales") -> str:
+def totp_uri(secret: str, email: str, issuer: str = "ICC Distrito Nororiente") -> str:
     from urllib.parse import quote
 
     return f"otpauth://totp/{quote(issuer)}:{quote(email)}?secret={secret}&issuer={quote(issuer)}"

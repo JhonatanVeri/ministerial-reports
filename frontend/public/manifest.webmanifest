@@ -1,6 +1,6 @@
 {
-  "name": "Informes Ministeriales",
-  "short_name": "Informes",
+  "name": "ICC Distrito Nororiente",
+  "short_name": "ICC Nororiente",
   "display": "standalone",
   "scope": "./",
   "start_url": "./",

@@ -224,7 +224,8 @@ def main() -> None:
         expect(page.locator("img[alt='Imagen de la galería']")).to_have_count(1)
         logout(page)
         page.goto(f"{BASE}/login")
-        expect(page.locator(".strip img")).to_have_count(1)
+        expect(page.locator(".strip img")).to_have_count(4)  # 1 uploaded + 3 built-in
+        expect(page.locator(".strip img[src*='/api/public/login-images/']")).to_have_count(1)
         page.screenshot(path=f"{SHOTS}/07-login.png")
         login(page, "zonal@e2e.org")
         page.goto(f"{BASE}/admin")

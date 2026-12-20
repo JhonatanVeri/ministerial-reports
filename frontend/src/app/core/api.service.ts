@@ -30,6 +30,10 @@ export class ApiService {
   churches() {
     return this.http.get<Church[]>(this.url('/churches'));
   }
+  /** Churches where the signed-in user is currently the assigned pastor. */
+  myChurches() {
+    return this.http.get<Church[]>(this.url('/churches'), { params: { mine: true } });
+  }
   reports(params: Record<string, string> = {}) {
     return this.http.get<ReportListItem[]>(this.url('/reports'), { params });
   }
