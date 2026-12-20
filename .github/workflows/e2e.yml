@@ -35,7 +35,7 @@ jobs:
       - run: |
           python -m venv backend/.venv
           backend/.venv/bin/pip install -r backend/requirements.txt
-          pip install playwright
+          pip install playwright pillow
       - run: npm ci
         working-directory: frontend
       - run: ./e2e/reset-db.sh
@@ -43,8 +43,11 @@ jobs:
         run: |
           (cd backend && nohup .venv/bin/uvicorn app.main:app --port 8000 > /tmp/api.log 2>&1 &)
           (cd frontend && nohup npx ng serve --port 4200 > /tmp/web.log 2>&1 &)
-          npx --yes wait-on http://localhost:8000/api/health http://localhost:4200 --timeout 120000
+          npx --yes wait-on http-get://localhost:8000/api/health http://localhost:4200 --timeout 120000
       - run: python e2e/smoke.py
+      - name: Show server logs
+        if: failure()
+        run: tail -n 100 /tmp/api.log /tmp/web.log || true
       - if: always()
         uses: actions/upload-artifact@v7
         with:
