@@ -34,10 +34,15 @@ class StorageBackend(Protocol):
 
     def read(self, key: str, resource_type: str, file_format: str) -> bytes: ...
 
+    def ping(self) -> None: ...
+
 
 class MemoryStorage:
     def __init__(self) -> None:
         self.files: dict[str, bytes] = {}
+
+    def ping(self) -> None:
+        """Always reachable."""
 
     def upload(self, data: bytes, folder: str, file_format: str) -> StoredFile:
         key = f"{folder}/{uuid.uuid4().hex}"
@@ -68,6 +73,11 @@ class CloudinaryStorage:
             api_secret=parsed.password,
             secure=True,
         )
+
+    def ping(self) -> None:
+        import cloudinary.api
+
+        cloudinary.api.ping()
 
     def upload(self, data: bytes, folder: str, file_format: str) -> StoredFile:
         import cloudinary.uploader

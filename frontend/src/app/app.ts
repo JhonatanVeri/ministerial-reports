@@ -5,12 +5,13 @@ import { AuthService } from './core/auth.service';
 import { PendingService } from './core/pending';
 import { DialogHost } from './shared/dialogs';
 import { Icon } from './shared/icon';
+import { GlobalSearch } from './shared/search';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pastor zonal', pastor: 'Pastor' };
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, DialogHost],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, DialogHost, GlobalSearch],
   template: `
     @if (auth.user(); as u) {
       <div class="shell" [class.collapsed]="collapsed()">
@@ -80,8 +81,16 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
                   <span class="count">{{ n }}</span>
                 }
               </a>
+              <a routerLink="/activity" routerLinkActive="active" title="Actividad">
+                <app-icon name="history" /> <span class="label">Actividad</span>
+              </a>
               <a routerLink="/security" routerLinkActive="active" title="Seguridad">
                 <app-icon name="shield" /> <span class="label">Seguridad</span>
+              </a>
+            }
+            @if (u.role === 'admin') {
+              <a routerLink="/system" routerLinkActive="active" title="Estado del sistema">
+                <app-icon name="pulse" /> <span class="label">Estado del sistema</span>
               </a>
             }
           </nav>
@@ -93,6 +102,7 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
               <span class="sr-only">Menú</span>
             </button>
             <strong class="bar-name">ICC Distrito Nororiente</strong>
+            <app-search />
             <div class="pop">
               <button
                 type="button"
@@ -135,6 +145,7 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
               @if (panel() === 'user') {
                 <div class="drop">
                   <p class="drop-title">{{ u.email }}</p>
+                  <a routerLink="/profile"><app-icon name="user" /> Mi perfil</a>
                   @if (u.role !== 'pastor') {
                     <a routerLink="/security"><app-icon name="shield" /> Seguridad</a>
                   }

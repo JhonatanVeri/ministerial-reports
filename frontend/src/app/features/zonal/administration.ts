@@ -1,8 +1,9 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { Account, Church, LoginImage, Zone } from '../../core/models';
+import { Account, Church, LoginImage, Zone, ZonePastor } from '../../core/models';
 import { PendingService } from '../../core/pending';
 import { Dialogs, Modal } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
@@ -60,12 +61,59 @@ import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
         </ul>
       </section>
     }
+    @if (tab() === 'pastors') {
+      <div class="toolbar">
+        <input
+          type="search"
+          name="pastor-search"
+          aria-label="Buscar pastor"
+          placeholder="Buscar por nombre, correo o iglesia"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event); page.set(1)"
+        />
+      </div>
+      <table class="cards">
+        <thead>
+          <tr>
+            <th>Pastor</th>
+            <th>Iglesia</th>
+            <th>Correo</th>
+            <th>Teléfono</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (p of shownPastors(); track $index) {
+            <tr>
+              <td data-label="Pastor">{{ p.full_name }}</td>
+              <td data-label="Iglesia">{{ p.church_name }}{{ p.kind === 'caretaker' ? ' (encargado)' : '' }}</td>
+              <td data-label="Correo">{{ p.email }}</td>
+              <td data-label="Teléfono">{{ p.phone }}</td>
+              <td>
+                @if (p.pending_invitation) {
+                  <button type="button" class="secondary" (click)="resend(p.user_id)">
+                    <app-icon name="send" /> Reenviar invitación
+                  </button>
+                } @else {
+                  <span class="pill" data-s="received">Activo</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5">No hay pastores para mostrar.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [total]="foundPastors().length" [(page)]="page" />
+    }
     @if (tab() === 'accounts') {
       <section class="card">
         <h2>Soporte de cuentas</h2>
         <p class="hint">
-          Desbloquea cuentas tras intentos fallidos o restablece la doble autenticación de quien perdió su celular. No
-          da acceso a ningún reporte.
+          Desbloquea, restablece la doble autenticación, reenvía invitaciones o desactiva cuentas. No da acceso a ningún
+          reporte.
         </p>
         <div class="toolbar">
           <input
@@ -82,6 +130,11 @@ import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
             <li>
               <span class="grow">
                 <strong>{{ a.full_name }}</strong> · {{ a.email }} · {{ roleLabel(a.role) }}
+                @if (!a.is_active) {
+                  <span class="pill" data-s="draft">Desactivada</span>
+                } @else if (a.pending_invitation) {
+                  <span class="pill" data-s="submitted">Invitación pendiente</span>
+                }
                 @if (a.is_locked) {
                   <span class="pill" data-s="returned">Bloqueada</span>
                 }
@@ -91,6 +144,14 @@ import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
               }
               @if (a.totp_enabled) {
                 <button type="button" class="secondary" (click)="resetTwoFactor(a)">Restablecer 2FA</button>
+              }
+              @if (a.is_active && a.pending_invitation) {
+                <button type="button" class="secondary" (click)="resend(a.id)">
+                  <app-icon name="send" /> Reenviar invitación
+                </button>
+              }
+              @if (a.is_active) {
+                <button type="button" class="danger" (click)="deactivate(a)">Desactivar</button>
               }
             </li>
           } @empty {
@@ -233,7 +294,10 @@ export class Administration {
           { id: 'zones', label: 'Zonas' },
           { id: 'accounts', label: 'Cuentas' },
         ]
-      : [{ id: 'churches', label: 'Iglesias' }]),
+      : [
+          { id: 'churches', label: 'Iglesias' },
+          { id: 'pastors', label: 'Pastores' },
+        ]),
     { id: 'images', label: 'Imágenes del ingreso' },
   ]);
   tab = signal(this.auth.user()?.role === 'admin' ? 'zones' : 'churches');
@@ -248,12 +312,56 @@ export class Administration {
   church = { name: '', place: '' };
   pastor = { church_id: '', kind: 'titular', full_name: '', email: '', phone: '', start_date: '' };
 
+  pastors = signal<ZonePastor[]>([]);
+  foundPastors = computed(() =>
+    this.pastors().filter((p) => matches(this.query(), p.full_name, p.email, p.church_name)),
+  );
+  shownPastors = computed(() => pageOf(this.foundPastors(), this.page()));
+
   constructor() {
+    // the global search links here with ?tab=…&q=…
+    inject(ActivatedRoute).queryParamMap.subscribe((q) => {
+      const tab = q.get('tab');
+      if (tab && this.tabs().some((t) => t.id === tab)) {
+        this.tab.set(tab);
+        this.query.set(q.get('q') ?? '');
+        this.page.set(1);
+      }
+    });
     this.load();
+  }
+
+  resend(id: string) {
+    this.api.resendInvitation(id).subscribe({
+      next: () => this.done('Invitación reenviada.'),
+      error: (e) => this.fail(e, 'No se pudo reenviar la invitación.'),
+    });
+  }
+
+  async deactivate(account: Account) {
+    const yes = await this.dialogs.confirm({
+      title: 'Desactivar cuenta',
+      message: `${account.full_name} no podrá volver a entrar y dejará su iglesia o zona. Los informes se conservan. Desde la aplicación no se puede volver a activar.`,
+      confirmLabel: 'Desactivar',
+      danger: true,
+    });
+    if (!yes) return;
+    this.api.deactivateUser(account.id).subscribe({
+      next: () => {
+        this.done('Cuenta desactivada.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo desactivar la cuenta.'),
+    });
   }
 
   private load() {
     this.api.loginImages().subscribe((i) => this.images.set(i));
+    if (!this.isAdmin()) {
+      this.api.zones().subscribe((z) => {
+        if (z[0]) this.api.zonePastors(z[0].id).subscribe((p) => this.pastors.set(p));
+      });
+    }
     this.api.zones().subscribe((z) => {
       this.zones.set(z);
       this.zonal.zone_id ||= z[0]?.id ?? '';

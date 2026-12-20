@@ -45,7 +45,7 @@ import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
         <option [ngValue]="true">Solo activas</option>
       </select>
     </div>
-    <table>
+    <table class="cards">
       <thead>
         <tr>
           <th>Nombre</th>
@@ -57,10 +57,10 @@ import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
       <tbody>
         @for (p of shown(); track p.id) {
           <tr>
-            <td>{{ p.full_name }}</td>
-            <td>{{ p.document_id }}</td>
-            <td>{{ p.address }}</td>
-            <td><input type="checkbox" [checked]="p.is_active" (change)="toggle(p)" /></td>
+            <td data-label="Nombre">{{ p.full_name }}</td>
+            <td data-label="Cédula">{{ p.document_id }}</td>
+            <td data-label="Dirección">{{ p.address }}</td>
+            <td data-label="Activo"><input type="checkbox" [checked]="p.is_active" (change)="toggle(p)" /></td>
           </tr>
         } @empty {
           <tr>

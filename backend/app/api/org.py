@@ -1,13 +1,21 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.core.crypto import encrypt
-from app.models import AssignmentKind, Church, DirectoryEntry, Role, User, Zone
-from app.models.common import utcnow
+from app.models import (
+    AssignmentKind,
+    Church,
+    DirectoryEntry,
+    PastorAssignment,
+    Role,
+    User,
+    Zone,
+)
+from app.models.common import today_local, utcnow
 from app.schemas.auth import AccountOut, UserOut
 from app.schemas.org import (
     AssignmentIn,
@@ -22,8 +30,9 @@ from app.schemas.org import (
     ZoneDriveOut,
     ZoneIn,
     ZoneOut,
+    ZonePastorOut,
 )
-from app.services import access, assignments
+from app.services import access, activity, assignments
 from app.services.invitations import send_invitation
 
 router = APIRouter(tags=["organization"])
@@ -39,10 +48,12 @@ def _conflict(message: str) -> HTTPException:
 
 # ---------- zones ----------
 @router.post("/zones", response_model=ZoneOut, status_code=201, dependencies=[AdminOnly])
-def create_zone(payload: ZoneIn, db: DbSession) -> Zone:
+def create_zone(payload: ZoneIn, db: DbSession, user: CurrentUser) -> Zone:
     zone = Zone(name=payload.name)
     db.add(zone)
     try:
+        db.flush()
+        activity.record(db, user, "zone_created", zone.name, zone.id)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -59,12 +70,15 @@ def list_zones(db: DbSession, user: CurrentUser) -> list[Zone]:
 
 
 @router.post("/zones/{zone_id}/zonal", response_model=UserOut, dependencies=[AdminOnly])
-def set_zonal_pastor(zone_id: uuid.UUID, payload: ZonalAssignmentIn, db: DbSession) -> User:
+def set_zonal_pastor(
+    zone_id: uuid.UUID, payload: ZonalAssignmentIn, db: DbSession, actor: CurrentUser
+) -> User:
     if db.get(Zone, zone_id) is None:
         raise HTTPException(404, "Zone not found")
     user = db.get(User, payload.user_id)
     if user is None:
         raise HTTPException(404, "User not found")
+    activity.record(db, actor, "zonal_assigned", user.full_name, zone_id)
     assignments.assign_zonal(db, zone_id, user, payload.start_date, payload.expected_end_date)
     return user
 
@@ -104,6 +118,8 @@ def create_church(payload: ChurchIn, db: DbSession, user: CurrentUser) -> Church
     church = Church(zone_id=payload.zone_id, name=payload.name, place=payload.place)
     db.add(church)
     try:
+        db.flush()
+        activity.record(db, user, "church_created", church.name, church.zone_id)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -137,6 +153,9 @@ def assign_pastor(church_id: uuid.UUID, payload: AssignmentIn, db: DbSession, us
     if user.role == Role.ZONAL and payload.kind == AssignmentKind.TITULAR:
         # A new titular assignment closes the person's previous one, wherever it is.
         access.ensure_not_titular_elsewhere(db, user, target)
+    activity.record(
+        db, user, "pastor_assigned", f"{target.full_name} · {church.name}", church.zone_id
+    )
     return assignments.assign_pastor(db, church, target, payload.kind, payload.start_date)
 
 
@@ -165,6 +184,14 @@ def create_user(payload: UserCreate, db: DbSession, user: CurrentUser) -> User:
     )
     db.add(new_user)
     try:
+        db.flush()
+        activity.record(
+            db,
+            user,
+            "user_invited",
+            f"{new_user.full_name} · {new_user.email}",
+            church.zone_id if church is not None else zone_id,
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -180,20 +207,75 @@ def create_user(payload: UserCreate, db: DbSession, user: CurrentUser) -> User:
     return new_user
 
 
+def _zone_of_pastor(db, zonal: User, target: User) -> uuid.UUID | None:
+    """The zonal pastor's zone where `target` currently serves, if any."""
+    return db.scalar(
+        select(Church.zone_id)
+        .join(PastorAssignment, PastorAssignment.church_id == Church.id)
+        .where(
+            PastorAssignment.user_id == target.id,
+            or_(PastorAssignment.end_date.is_(None), PastorAssignment.end_date >= today_local()),
+            Church.zone_id.in_(access.zonal_zone_ids(db, zonal)),
+        )
+    )
+
+
 @router.post("/users/{user_id}/resend-invitation", status_code=202, dependencies=[AdminOrZonal])
-def resend_invitation(user_id: uuid.UUID, db: DbSession) -> dict[str, str]:
+def resend_invitation(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> dict[str, str]:
+    missing = HTTPException(404, "No pending invitation for that user")
     target = db.get(User, user_id)
-    if target is None or target.password_hash is not None:
-        raise HTTPException(404, "No pending invitation for that user")
+    if target is None or not target.is_active or target.password_hash is not None:
+        raise missing
+    zone_id = None
+    if user.role == Role.ZONAL:
+        zone_id = _zone_of_pastor(db, user, target)
+        if zone_id is None:
+            raise missing
     send_invitation(target)
+    activity.record(db, user, "invitation_resent", target.email, zone_id)
+    db.commit()
     return {"detail": "Invitation sent"}
 
 
+@router.get(
+    "/zones/{zone_id}/pastors", response_model=list[ZonePastorOut], dependencies=[ZonalOnly]
+)
+def list_zone_pastors(zone_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Who currently serves each church of the zone (contact data only)."""
+    access.ensure_can_manage_zone(db, user, zone_id)
+    rows = db.execute(
+        select(User, PastorAssignment.kind, Church.name)
+        .join(PastorAssignment, PastorAssignment.user_id == User.id)
+        .join(Church, Church.id == PastorAssignment.church_id)
+        .where(
+            Church.zone_id == zone_id,
+            User.is_active,
+            or_(PastorAssignment.end_date.is_(None), PastorAssignment.end_date >= today_local()),
+        )
+        .order_by(User.full_name, Church.name)
+    )
+    return [
+        ZonePastorOut(
+            user_id=person.id,
+            full_name=person.full_name,
+            email=person.email,
+            phone=person.phone,
+            church_name=church_name,
+            kind=kind,
+            pending_invitation=person.password_hash is None,
+        )
+        for person, kind, church_name in rows
+    ]
+
+
 @router.post("/users/{user_id}/deactivate", response_model=UserOut, dependencies=[AdminOnly])
-def deactivate_user(user_id: uuid.UUID, db: DbSession) -> User:
+def deactivate_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(404, "User not found")
+    if target.role == Role.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrators cannot be deactivated here")
+    activity.record(db, user, "user_deactivated", target.email)
     assignments.deactivate_user(db, target)
     return target
 
@@ -206,10 +288,11 @@ def list_accounts(db: DbSession) -> list[AccountOut]:
     return [
         AccountOut.model_validate(u).model_copy(
             update={
+                "pending_invitation": u.password_hash is None,
                 "is_locked": bool(
                     u.locked_until
                     and u.locked_until.replace(tzinfo=None) > now.replace(tzinfo=None)
-                )
+                ),
             }
         )
         for u in users
@@ -217,10 +300,11 @@ def list_accounts(db: DbSession) -> list[AccountOut]:
 
 
 @router.post("/users/{user_id}/unlock", response_model=UserOut, dependencies=[AdminOnly])
-def unlock_user(user_id: uuid.UUID, db: DbSession) -> User:
+def unlock_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(404, "User not found")
+    activity.record(db, user, "user_unlocked", target.email)
     target.failed_logins = 0
     target.locked_until = None
     db.commit()
@@ -228,11 +312,12 @@ def unlock_user(user_id: uuid.UUID, db: DbSession) -> User:
 
 
 @router.post("/users/{user_id}/reset-2fa", response_model=UserOut, dependencies=[AdminOnly])
-def reset_two_factor(user_id: uuid.UUID, db: DbSession) -> User:
+def reset_two_factor(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
     """For a user who lost the phone and the recovery codes: they enrol again after logging in."""
     target = db.get(User, user_id)
     if target is None:
         raise HTTPException(404, "User not found")
+    activity.record(db, user, "two_factor_reset", target.email)
     target.totp_secret = None
     target.totp_enabled = False
     target.recovery_code_hashes = None

@@ -17,6 +17,9 @@ import {
   ReportDocument,
   ReportListItem,
   Account,
+  ActivityEntry,
+  SystemCheck,
+  ZonePastor,
   LoginImage,
   Analytics,
   HistoricalMonth,
@@ -168,6 +171,24 @@ export class ApiService {
   }
   resetTwoFactor(id: string) {
     return this.http.post<Account>(this.url(`/users/${id}/reset-2fa`), {});
+  }
+  deactivateUser(id: string) {
+    return this.http.post<User>(this.url(`/users/${id}/deactivate`), {});
+  }
+  zonePastors(zoneId: string) {
+    return this.http.get<ZonePastor[]>(this.url(`/zones/${zoneId}/pastors`));
+  }
+  activity() {
+    return this.http.get<ActivityEntry[]>(this.url('/activity'));
+  }
+  exportActivity() {
+    return this.http.get(this.url('/activity/export'), { responseType: 'blob' });
+  }
+  systemStatus() {
+    return this.http.get<SystemCheck[]>(this.url('/system/status'));
+  }
+  testEmail() {
+    return this.http.post(this.url('/system/test-email'), {});
   }
   resendInvitation(id: string) {
     return this.http.post(this.url(`/users/${id}/resend-invitation`), {});

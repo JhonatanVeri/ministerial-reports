@@ -61,6 +61,19 @@ export class AuthService {
     return this.http.post(`${environment.apiUrl}/auth/reset-password`, { token, new_password });
   }
 
+  updateProfile(full_name: string, phone: string) {
+    return this.http.patch<User>(`${environment.apiUrl}/auth/me`, { full_name, phone }).pipe(
+      tap((user) => {
+        const current = this.state();
+        if (current) this.store({ access_token: current.token, user });
+      }),
+    );
+  }
+  /** The server closes the session on success, so the caller sends the person to sign in again. */
+  changePassword(current_password: string, new_password: string) {
+    return this.http.post<void>(`${environment.apiUrl}/auth/change-password`, { current_password, new_password });
+  }
+
   acceptDataNotice() {
     return this.http.post<User>(`${environment.apiUrl}/auth/accept-data-notice`, {}).pipe(
       tap((user) => {

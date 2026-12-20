@@ -8,6 +8,7 @@ import { UploadQueue } from '../../core/upload-queue';
 import { Receipts } from './receipts';
 import { PendingService } from '../../core/pending';
 import { Dialogs } from '../../shared/dialogs';
+import { Help } from '../../shared/help';
 import { Icon } from '../../shared/icon';
 import { PageHeader, StatusPill } from '../../shared/ui';
 import {
@@ -40,7 +41,7 @@ const MOVEMENTS: [string, string][] = [
 
 @Component({
   selector: 'app-report-form',
-  imports: [FormsModule, Receipts, Icon, PageHeader, StatusPill],
+  imports: [FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
   template: `
     @if (report(); as r) {
       <app-page-header icon="file" [heading]="r.church_name + ' · ' + r.period.slice(0, 7)">
@@ -83,7 +84,10 @@ const MOVEMENTS: [string, string][] = [
         </section>
 
         <section class="card">
-          <h2>Cultos</h2>
+          <h2>
+            Cultos
+            <app-help text="Un renglón por culto, con su fecha. Diezmos y ofrendas en pesos, sin puntos ni comas." />
+          </h2>
           @for (s of r.document.services; track s.id; let i = $index) {
             <div class="row">
               <input type="date" [name]="'d' + i" [(ngModel)]="s.date" />
@@ -110,12 +114,16 @@ const MOVEMENTS: [string, string][] = [
           <button type="button" class="secondary" (click)="addService()">Agregar culto</button>
           <label
             >Ofrenda especial dominical
+            <app-help text="Se suma a las ofrendas de los cultos." />
             <input type="number" min="0" name="special" [(ngModel)]="r.document.special_sunday_offering"
           /></label>
         </section>
 
         <section class="card">
-          <h2>Donantes</h2>
+          <h2>
+            Donantes
+            <app-help text="Quienes diezmaron. La suma de sus valores debe ser igual a los diezmos del mes." />
+          </h2>
           @for (d of r.document.donors; track d.id; let i = $index) {
             <div class="row">
               <input placeholder="Nombre completo" [name]="'dn' + i" [(ngModel)]="d.full_name" />
@@ -126,7 +134,9 @@ const MOVEMENTS: [string, string][] = [
           }
           <button type="button" class="secondary" (click)="addDonor()">Agregar donante</button>
           <label
-            >Ofrendas varias <input type="number" min="0" name="various" [(ngModel)]="r.document.various_offerings"
+            >Ofrendas varias
+            <app-help text="Debe ser igual al total de ofrendas del mes, incluida la especial dominical." />
+            <input type="number" min="0" name="various" [(ngModel)]="r.document.various_offerings"
           /></label>
           <p class="hint">
             Los datos personales se tratan según la Ley 1581 de 2012 y solo los ven el pastor de la iglesia y el pastor
@@ -135,7 +145,12 @@ const MOVEMENTS: [string, string][] = [
         </section>
 
         <section class="card">
-          <h2>Gastos</h2>
+          <h2>
+            Gastos
+            <app-help
+              text="Gastos del mes además de los porcentajes, que se calculan solos. Puedes adjuntar su comprobante después de guardar."
+            />
+          </h2>
           @for (e of r.document.expenses; track e.id; let i = $index) {
             <div class="row">
               <input placeholder="Concepto" [name]="'en' + i" [(ngModel)]="e.name" />
@@ -154,13 +169,20 @@ const MOVEMENTS: [string, string][] = [
           }
           <button type="button" class="secondary" (click)="addExpense()">Agregar gasto</button>
           <label
-            >Balance del mes anterior <input type="number" name="prev" [(ngModel)]="r.document.previous_balance"
+            >Balance del mes anterior
+            <app-help text="Dinero que quedó en caja al cerrar el mes anterior. Se suma al balance de este mes." />
+            <input type="number" name="prev" [(ngModel)]="r.document.previous_balance"
           /></label>
         </section>
       </fieldset>
 
       <section class="card">
-        <h2>Resumen</h2>
+        <h2>
+          Resumen
+          <app-help
+            text="Balance en caja = balance anterior + entradas - gastos. Dineros a enviar = porcentaje del distrito, fondo E. Finca y demás rubros que se envían."
+          />
+        </h2>
         <dl>
           <dt>Diezmos</dt>
           <dd>{{ m(r.summary.tithes) }}</dd>

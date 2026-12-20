@@ -1,7 +1,18 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import attachments, auth, branding, historical, jobs, org, params, reports
+from app.api import (
+    activity,
+    attachments,
+    auth,
+    branding,
+    historical,
+    jobs,
+    org,
+    params,
+    reports,
+    system,
+)
 from app.core.config import get_settings
 
 
@@ -32,6 +43,8 @@ def create_app() -> FastAPI:
     app.include_router(jobs.router, prefix="/api")
     app.include_router(branding.router, prefix="/api")
     app.include_router(historical.router, prefix="/api")
+    app.include_router(activity.router, prefix="/api")
+    app.include_router(system.router, prefix="/api")
     return app
 
 

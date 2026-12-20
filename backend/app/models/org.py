@@ -58,6 +58,9 @@ class User(Base, Timestamped):
     is_active: Mapped[bool] = mapped_column(default=True)
     # Rotated on every login: only the latest session stays valid (one session per user).
     session_id: Mapped[str | None] = mapped_column(sa.String(64))
+    # Shown on the profile page so the person can spot a sign-in that was not theirs
+    last_login_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
+    last_login_device: Mapped[str | None] = mapped_column(sa.String(120))
     # Brute-force protection: consecutive failures lock the account for a while.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))

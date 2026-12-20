@@ -10,9 +10,33 @@ export interface User {
   is_active: boolean;
   totp_enabled?: boolean;
   data_notice_accepted_at?: string | null;
+  last_login_at?: string | null;
+  last_login_device?: string | null;
 }
 export interface Account extends User {
   is_locked: boolean;
+  pending_invitation: boolean;
+}
+export interface ZonePastor {
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  church_name: string;
+  kind: 'titular' | 'caretaker';
+  pending_invitation: boolean;
+}
+export interface ActivityEntry {
+  at: string;
+  actor: string;
+  action: string;
+  label: string;
+  target: string;
+}
+export interface SystemCheck {
+  name: string;
+  ok: boolean;
+  detail: string;
 }
 export interface TokenOut {
   access_token: string;

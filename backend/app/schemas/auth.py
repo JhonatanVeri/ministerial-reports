@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.core.security import validate_password_strength
 from app.models import Role
@@ -18,12 +18,25 @@ class UserOut(BaseModel):
     is_active: bool
     totp_enabled: bool = False
     data_notice_accepted_at: datetime | None = None
+    last_login_at: datetime | None = None
+    last_login_device: str | None = None
 
 
 class AccountOut(UserOut):
     """Support view of an account: no report data, only what is needed to help the person."""
 
     is_locked: bool = False
+    pending_invitation: bool = False
+
+
+class ProfileIn(BaseModel):
+    full_name: str = Field(min_length=3, max_length=160)
+    phone: str = Field(default="", max_length=40)
+
+    @field_validator("full_name", "phone")
+    @classmethod
+    def trimmed(cls, value: str) -> str:
+        return value.strip()
 
 
 class LoginIn(BaseModel):
