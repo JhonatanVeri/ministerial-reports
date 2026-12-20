@@ -80,6 +80,6 @@ def test_system_status_is_for_the_administrator(client, db_session):
     assert client.get("/api/system/status", headers=zonal).status_code == 403
     admin = login(client, "admin@example.org")
     checks = client.get("/api/system/status", headers=admin).json()
-    assert [c["ok"] for c in checks] == [True, False, False]  # no e-mail or storage in tests
+    assert [c["ok"] for c in checks] == [True, False, False, True]  # no e-mail or storage in tests
     assert client.post("/api/system/test-email", headers=admin).status_code == 202
     assert sender.outbox[-1].to == "admin@example.org"

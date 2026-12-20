@@ -28,7 +28,7 @@ backend/api       Vercel entrypoint
   Child rows use client-generated UUIDs so offline drafts can sync.
 - **Sessions**: one active session per user (`User.session_id` rotates at login).
 - **Receipts**: behind a storage interface (`MemoryStorage`, `CloudinaryStorage`). Cloudinary assets
-  are `authenticated` and served through signed URLs. Uploads are validated by magic bytes, max 5 MB,
+  are `authenticated` and served through signed URLs. Uploads are validated by magic bytes, max 4 MB,
   at most 5 per item. The Cloudinary adapter has not been exercised against a real account yet and
   free plans may restrict PDF delivery: verify before production.
 - **Scheduled work**: GitHub Actions calls token-protected `/api/jobs/*` endpoints (no server cron

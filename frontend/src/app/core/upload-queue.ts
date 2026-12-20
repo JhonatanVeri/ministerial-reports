@@ -2,6 +2,8 @@ import { Injectable, inject } from '@angular/core';
 import { ApiService } from './api.service';
 import { localDb } from './local-db';
 
+const REJECTED = [400, 404, 409, 413, 415, 422];
+
 interface Pending {
   reportId: string;
   lineType: 'service' | 'expense';
@@ -38,9 +40,10 @@ export class UploadQueue {
           await localDb.delete('uploads', key);
           sent++;
         } catch (e) {
-          // 4xx means the server will never accept it (deleted row, bad file): drop it, don't loop
+          // These mean the server will never accept it (deleted row, bad file). Anything else,
+          // such as an expired session, keeps the file for a later try.
           const status = (e as { status?: number }).status ?? 0;
-          if (status >= 400 && status < 500) await localDb.delete('uploads', key);
+          if (REJECTED.includes(status)) await localDb.delete('uploads', key);
         }
       }
     } finally {

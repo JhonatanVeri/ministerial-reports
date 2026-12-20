@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import timedelta
 
@@ -37,10 +38,11 @@ from app.schemas.auth import (
     TotpSetupOut,
     UserOut,
 )
-from app.services import activity, login_code, throttle
+from app.services import activity, login_code, once, throttle
 from app.services.invitations import send_password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger("auth")
 
 
 def _open_session(user: User, db, request: Request) -> TokenOut:
@@ -54,9 +56,13 @@ def _open_session(user: User, db, request: Request) -> TokenOut:
     )
 
 
-def _second_factor_ok(user: User, code: str) -> bool:
+def _second_factor_ok(db, user: User, code: str) -> bool:
     """A current authenticator code, or an unused recovery code (which is then consumed)."""
     if verify_totp(decrypt(user.totp_secret or ""), code):
+        used = f"totp:{user.id}:{code.strip().replace(' ', '')}"
+        if once.seen(db, used):
+            return False  # somebody already signed in with it
+        once.mark(db, used, timedelta(seconds=120))
         return True
     digest = hash_recovery_code(code)
     remaining = list(user.recovery_code_hashes or [])
@@ -104,7 +110,7 @@ def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
     elif valid and user.totp_enabled:
         if not payload.code:
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "two_factor_required")
-        valid = _second_factor_ok(user, payload.code)
+        valid = _second_factor_ok(db, user, payload.code)
     if not valid:
         user.failed_logins += 1
         if user.failed_logins >= settings.max_failed_logins:
@@ -171,7 +177,7 @@ def totp_new_recovery_codes(
     ok = (
         user.totp_enabled
         and verify_password(payload.password, user.password_hash)
-        and _second_factor_ok(user, payload.code)
+        and _second_factor_ok(db, user, payload.code)
     )
     if not ok:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid password or code")
@@ -185,7 +191,7 @@ def totp_disable(payload: TotpDisableIn, user: CurrentUser, db: DbSession) -> No
     ok = (
         user.totp_enabled
         and verify_password(payload.password, user.password_hash)
-        and _second_factor_ok(user, payload.code)
+        and _second_factor_ok(db, user, payload.code)
     )
     if not ok:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid password or code")
@@ -229,10 +235,18 @@ def accept_invitation(payload: AcceptInvitationIn, request: Request, db: DbSessi
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
-def forgot_password(payload: ForgotPasswordIn, db: DbSession) -> dict[str, str]:
+def forgot_password(payload: ForgotPasswordIn, request: Request, db: DbSession) -> dict[str, str]:
+    # A few e-mails per account and per address, so nobody can burn the sending quota.
+    by_email, by_address = throttle.keys_for(request, payload.email)
+    keys = [("f" + by_email[0], 3), ("f" + by_address[0], 10)]
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
-    if user is not None and user.is_active and user.password_hash is not None:
-        send_password_reset(user)
+    if not throttle.is_locked(db, keys):
+        throttle.record_failure(db, keys)
+        if user is not None and user.is_active and user.password_hash is not None:
+            try:
+                send_password_reset(user)
+            except Exception:  # noqa: BLE001 - an error here would reveal that the account exists
+                logger.exception("password reset e-mail failed")
     # Same answer whether or not the account exists.
     return {"detail": "If the account exists, an email was sent"}
 

@@ -21,7 +21,14 @@ def create_app() -> FastAPI:
     insecure_key = settings.secret_key.startswith("dev-only")
     if insecure_key and not settings.database_url.startswith("sqlite"):
         raise RuntimeError("SECRET_KEY must be a strong random value outside local development")
-    app = FastAPI(title=settings.app_name, version="0.1.0")
+    local = settings.database_url.startswith("sqlite")
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        docs_url="/docs" if local else None,
+        redoc_url=None,
+        openapi_url="/openapi.json" if local else None,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,

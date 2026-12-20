@@ -41,3 +41,11 @@ def today_local() -> date:
     from zoneinfo import ZoneInfo
 
     return datetime.now(ZoneInfo("America/Bogota")).date()
+
+
+def local_date(moment: datetime) -> date:
+    """The Colombian calendar day of a stored (UTC) moment."""
+    from zoneinfo import ZoneInfo
+
+    aware = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    return aware.astimezone(ZoneInfo("America/Bogota")).date()

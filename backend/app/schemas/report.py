@@ -1,9 +1,14 @@
 import uuid
 from datetime import date, datetime
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models import AccessRequestStatus, ReportStatus, ServiceKind
+
+# The money columns are 32-bit integers; these keep any sum of a report inside them
+MAX_MONEY = 2_000_000_000
+MAX_COUNT = 1_000_000
 
 
 class ServiceIn(BaseModel):
@@ -12,10 +17,10 @@ class ServiceIn(BaseModel):
     id: uuid.UUID | None = None  # clients create ids offline; the server keeps them
     date: date
     kind: ServiceKind = ServiceKind.SUNDAY
-    adults: int = Field(default=0, ge=0)
-    children: int = Field(default=0, ge=0)
-    tithes: int = Field(default=0, ge=0)
-    offerings: int = Field(default=0, ge=0)
+    adults: int = Field(default=0, ge=0, le=MAX_COUNT)
+    children: int = Field(default=0, ge=0, le=MAX_COUNT)
+    tithes: int = Field(default=0, ge=0, le=MAX_MONEY)
+    offerings: int = Field(default=0, ge=0, le=MAX_MONEY)
 
 
 class DonorIn(BaseModel):
@@ -25,7 +30,7 @@ class DonorIn(BaseModel):
     directory_id: uuid.UUID | None = None
     full_name: str = Field(min_length=2, max_length=160)
     document_id: str = Field(min_length=3, max_length=32)
-    amount: int = Field(default=0, ge=0)
+    amount: int = Field(default=0, ge=0, le=MAX_MONEY)
 
 
 class ExpenseIn(BaseModel):
@@ -34,7 +39,7 @@ class ExpenseIn(BaseModel):
     id: uuid.UUID | None = None
     rubro_id: uuid.UUID | None = None
     name: str = Field(min_length=1, max_length=200)
-    amount: int = Field(default=0, ge=0)
+    amount: int = Field(default=0, ge=0, le=MAX_MONEY)
     is_sent: bool = False
 
 
@@ -43,25 +48,27 @@ class ReportDocument(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    place: str = ""
-    pastor_name: str = ""
-    converts: int = Field(default=0, ge=0)
-    reinstated: int = Field(default=0, ge=0)
-    integrated: int = Field(default=0, ge=0)
-    transferred: int = Field(default=0, ge=0)
-    retired: int = Field(default=0, ge=0)
-    baptized_water: int = Field(default=0, ge=0)
-    baptized_spirit: int = Field(default=0, ge=0)
-    divine_healing: int = Field(default=0, ge=0)
-    lay_members: int = Field(default=0, ge=0)
-    deaths: int = Field(default=0, ge=0)
-    active_members: int = Field(default=0, ge=0)
-    inactive_members: int = Field(default=0, ge=0)
-    adherents: int = Field(default=0, ge=0)
-    averages: dict[str, int] = {}
-    previous_balance: int = 0
-    special_sunday_offering: int = Field(default=0, ge=0)
-    various_offerings: int = Field(default=0, ge=0)
+    place: str = Field(default="", max_length=160)
+    pastor_name: str = Field(default="", max_length=160)
+    converts: int = Field(default=0, ge=0, le=MAX_COUNT)
+    reinstated: int = Field(default=0, ge=0, le=MAX_COUNT)
+    integrated: int = Field(default=0, ge=0, le=MAX_COUNT)
+    transferred: int = Field(default=0, ge=0, le=MAX_COUNT)
+    retired: int = Field(default=0, ge=0, le=MAX_COUNT)
+    baptized_water: int = Field(default=0, ge=0, le=MAX_COUNT)
+    baptized_spirit: int = Field(default=0, ge=0, le=MAX_COUNT)
+    divine_healing: int = Field(default=0, ge=0, le=MAX_COUNT)
+    lay_members: int = Field(default=0, ge=0, le=MAX_COUNT)
+    deaths: int = Field(default=0, ge=0, le=MAX_COUNT)
+    active_members: int = Field(default=0, ge=0, le=MAX_COUNT)
+    inactive_members: int = Field(default=0, ge=0, le=MAX_COUNT)
+    adherents: int = Field(default=0, ge=0, le=MAX_COUNT)
+    averages: dict[str, Annotated[int, Field(ge=0, le=MAX_COUNT)]] = Field(
+        default={}, max_length=30
+    )
+    previous_balance: int = Field(default=0, ge=-MAX_MONEY, le=MAX_MONEY)
+    special_sunday_offering: int = Field(default=0, ge=0, le=MAX_MONEY)
+    various_offerings: int = Field(default=0, ge=0, le=MAX_MONEY)
     services: list[ServiceIn] = []
     donors: list[DonorIn] = []
     expenses: list[ExpenseIn] = []

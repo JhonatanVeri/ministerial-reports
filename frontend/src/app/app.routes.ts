@@ -1,3 +1,4 @@
+import { ForgotPassword } from './features/auth/forgot-password';
 import { inject } from '@angular/core';
 import { Router, Routes } from '@angular/router';
 import { AuthService } from './core/auth.service';
@@ -25,6 +26,7 @@ export const routes: Routes = [
   { path: 'privacy', canActivate: [authenticated], component: Privacy },
   { path: 'activate', component: SetPassword },
   { path: 'reset-password', component: SetPassword },
+  { path: 'forgot-password', component: ForgotPassword },
   {
     path: '',
     pathMatch: 'full',

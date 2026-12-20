@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -282,12 +282,14 @@ export class ReportForm {
 
   constructor() {
     this.load();
-    window.addEventListener('online', () => {
+    const reconnected = () => {
       if (this.unsynced() && this.report()?.editable) this.save();
       this.uploads.flush(this.id).then((n) => {
         if (n > 0) this.loadFiles();
       });
-    });
+    };
+    window.addEventListener('online', reconnected);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('online', reconnected));
   }
 
   toggleHistory() {
@@ -392,6 +394,7 @@ export class ReportForm {
   }
   remove<T>(list: T[], index: number) {
     list.splice(index, 1);
+    this.stash(); // a removed row must not come back from the local draft
   }
 
   save() {

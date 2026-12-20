@@ -406,7 +406,7 @@ export class Administration {
         this.done('Imagen guardada.');
         this.load();
       },
-      error: (e) => this.fail(e, 'No se pudo subir la imagen (JPG, PNG o WebP de hasta 5 MB).'),
+      error: (e) => this.fail(e, 'No se pudo subir la imagen (JPG, PNG o WebP de hasta 4 MB).'),
     });
   }
 

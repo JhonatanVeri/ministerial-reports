@@ -3,7 +3,7 @@ import { ApiService } from '../../core/api.service';
 import { UploadQueue } from '../../core/upload-queue';
 import { Attachment } from '../../core/models';
 
-/** Receipts (photo or PDF, max 5 MB) linked to one service row or one expense line. */
+/** Receipts (photo or PDF, max 4 MB) linked to one service row or one expense line. */
 @Component({
   selector: 'app-receipts',
   template: `
@@ -69,8 +69,8 @@ export class Receipts {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      this.error.set('El archivo supera 5 MB.');
+    if (file.size > 4 * 1024 * 1024) {
+      this.error.set('El archivo supera 4 MB.');
       return;
     }
     this.error.set('');

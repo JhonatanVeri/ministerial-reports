@@ -11,10 +11,10 @@ are in English.
 
 | Area | State |
 | --- | --- |
-| Backend API (FastAPI) | Implemented: auth, organization, parameters, reports, attachments, exports, jobs |
-| CI/CD (GitHub Actions) | Backend and frontend CI, CD to Vercel (+ Neon migrations), scheduled reminders |
-| Frontend (Angular PWA) | Login/activation/reset, report form, zonal overview, exports; offline drafts pending |
-| Google Drive archive, 2FA | Not started — see [roadmap](docs/roadmap.md) |
+| Backend API (FastAPI) | Auth with 2FA, organization, parameters, reports, receipts, exports, activity log, jobs |
+| Frontend (Angular PWA) | Sign-in and password recovery, report form with offline drafts, zonal views |
+| CI/CD (GitHub Actions) | Tests (backend on PostgreSQL), end-to-end run, scheduled reminders. Deploys need the `production` environment secrets, see [deployment](docs/deployment.md) |
+| Google Drive archive and backups | Implemented; needs Drive credentials, see [deployment](docs/deployment.md) |
 
 ## Stack
 
@@ -30,7 +30,7 @@ pip install -r requirements-dev.txt
 cp .env.example .env          # defaults use SQLite
 alembic upgrade head
 uvicorn app.main:app --reload # http://localhost:8000/docs
-pytest                        # tests use in-memory SQLite
+pytest                        # in-memory SQLite; set TEST_DATABASE_URL to use PostgreSQL
 ruff check . && ruff format --check .
 ```
 
