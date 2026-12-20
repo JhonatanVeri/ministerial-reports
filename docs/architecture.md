@@ -64,8 +64,8 @@ before production.
 ## Visual identity
 
 The interface follows a formal, light "invitation" look: white background, pearl surfaces, silver lines,
-navy for titles, navigation and primary buttons. Titles use Times New Roman; forms, tables and figures use a
-highly legible sans-serif. The four institutional logos are used unchanged (`frontend/public/logo.png`).
+navy for titles, navigation and primary buttons. A single serif typeface (Times New Roman and
+its metric equivalents) is used for titles, forms, tables and figures. The four institutional logos are used unchanged (`frontend/public/logo.png`; `logo-row.png` lays the same four in a row).
 Status colours are functional and soft: green received, blue sent, yellow draft/pending, red returned.
 Global styles live in `frontend/src/styles.scss`; icons are inline SVG in `shared/icon.ts`.
 

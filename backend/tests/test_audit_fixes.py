@@ -81,3 +81,12 @@ def test_only_the_zonal_pastor_connects_the_zone_drive(client, world, db_session
         ("zonal@example.org", 200),
     ]:
         assert client.put(url, headers=login(client, email), json=body).status_code == expected
+
+
+def test_mine_lists_only_the_churches_the_user_pastors(client, world):
+    zonal = login(client, "zonal@example.org")
+    assert len(client.get("/api/churches", headers=zonal).json()) == 2
+    assert client.get("/api/churches?mine=true", headers=zonal).json() == []
+    pastor = login(client, "pastor@example.org")
+    names = [c["name"] for c in client.get("/api/churches?mine=true", headers=pastor).json()]
+    assert names == ["Iglesia Central"]

@@ -112,9 +112,12 @@ def create_church(payload: ChurchIn, db: DbSession, user: CurrentUser) -> Church
 
 
 @router.get("/churches", response_model=list[ChurchOut])
-def list_churches(db: DbSession, user: CurrentUser) -> list[Church]:
+def list_churches(db: DbSession, user: CurrentUser, mine: bool = False) -> list[Church]:
+    """Visible churches; with `mine`, only those where the user is the assigned pastor."""
     stmt = select(Church).order_by(Church.name)
-    if user.role != Role.ADMIN:
+    if mine:
+        stmt = stmt.where(Church.id.in_(access.assigned_church_ids(db, user)))
+    elif user.role != Role.ADMIN:
         stmt = stmt.where(Church.id.in_(access.visible_church_ids(db, user)))
     return list(db.scalars(stmt))
 

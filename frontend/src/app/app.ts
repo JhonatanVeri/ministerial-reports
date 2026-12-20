@@ -16,12 +16,12 @@ import { Icon } from './shared/icon';
             <span class="sr-only">Menú</span>
           </button>
           <img src="logo.png" alt="" width="28" height="28" />
-          <strong>Informes Ministeriales</strong>
+          <strong>ICC Distrito Nororiente</strong>
         </header>
         <aside class="side" [class.open]="open()">
           <div class="brand">
-            <img src="logo.png" alt="Logo de la Iglesia Cuadrangular" width="96" height="96" />
-            <strong>Informes<br />Ministeriales</strong>
+            <img src="logo-row.png" alt="Logo de la Iglesia Cuadrangular" width="540" height="120" />
+            <strong>ICC<br />Distrito Nororiente</strong>
           </div>
           <nav aria-label="Principal">
             @if (u.role !== 'admin') {
