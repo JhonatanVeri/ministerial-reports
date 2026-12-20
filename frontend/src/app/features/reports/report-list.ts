@@ -1,9 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Church, ReportListItem, STATUS_LABEL } from '../../core/models';
+import { Dialogs } from '../../shared/dialogs';
+import { Icon } from '../../shared/icon';
+import { PageHeader, Pager, StatusPill, pageOf } from '../../shared/ui';
 
 function previousMonth(): string {
   const d = new Date();
@@ -12,20 +15,36 @@ function previousMonth(): string {
 
 @Component({
   selector: 'app-report-list',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, Icon, PageHeader, Pager, StatusPill],
   template: `
-    <h1>Mis reportes</h1>
+    <app-page-header
+      icon="calendar"
+      heading="Mis reportes"
+      [subtitle]="reports().length === 1 ? '1 informe' : reports().length + ' informes'"
+    />
     <label>Mes del reporte <input type="month" name="month" [(ngModel)]="month" /></label>
     @for (church of churches(); track church.id) {
       <section class="card">
         <h2>{{ church.name }}</h2>
-        <button (click)="create(church, false)">Nuevo reporte ({{ month }})</button>
-        <button class="secondary" (click)="create(church, true)">Nuevo copiando el anterior</button>
+        <button (click)="create(church, false)"><app-icon name="plus" /> Nuevo reporte ({{ month }})</button>
+        <button class="secondary" (click)="create(church, true)">
+          <app-icon name="file" /> Nuevo copiando el anterior
+        </button>
       </section>
     }
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
+    <div class="toolbar">
+      <select
+        name="status"
+        aria-label="Filtrar por estado"
+        [ngModel]="status()"
+        (ngModelChange)="status.set($event); page.set(1)"
+      >
+        <option value="">Todos los estados</option>
+        @for (o of statusOptions; track o[0]) {
+          <option [value]="o[0]">{{ o[1] }}</option>
+        }
+      </select>
+    </div>
     <table>
       <thead>
         <tr>
@@ -37,18 +56,20 @@ function previousMonth(): string {
         </tr>
       </thead>
       <tbody>
-        @for (r of reports(); track r.id) {
+        @for (r of shown(); track r.id) {
           <tr>
             <td>{{ r.church_name }}</td>
             <td>{{ r.period.slice(0, 7) }}</td>
             <td>
-              <span class="pill" [attr.data-s]="r.status">{{ label(r.status) }}</span>
+              <app-status [status]="r.status" />
               @if (r.late_days > 0) {
                 <span class="late">({{ r.late_days }} días de retraso)</span>
               }
             </td>
             <td>{{ r.due_date }}</td>
-            <td><a [routerLink]="['/reports', r.id]">Abrir</a></td>
+            <td>
+              <a class="action" [routerLink]="['/reports', r.id]"><app-icon name="eye" /> Abrir</a>
+            </td>
           </tr>
         } @empty {
           <tr>
@@ -57,6 +78,7 @@ function previousMonth(): string {
         }
       </tbody>
     </table>
+    <app-pager [total]="found().length" [(page)]="page" />
   `,
 })
 export class ReportList {
@@ -69,8 +91,12 @@ export class ReportList {
   }
   churches = signal<Church[]>([]);
   reports = signal<ReportListItem[]>([]);
-  error = signal('');
-  label = (s: string) => STATUS_LABEL[s] ?? s;
+  private dialogs = inject(Dialogs);
+  status = signal('');
+  statusOptions = Object.entries(STATUS_LABEL).filter(([key]) => key !== 'missing');
+  page = signal(1);
+  found = computed(() => this.reports().filter((r) => !this.status() || r.status === this.status()));
+  shown = computed(() => pageOf(this.found(), this.page()));
 
   constructor() {
     this.api.churches().subscribe((c) => this.churches.set(c));
@@ -78,13 +104,12 @@ export class ReportList {
   }
 
   create(church: Church, copy: boolean) {
-    this.error.set('');
     this.api.createReport(church.id, this.period, copy).subscribe({
       next: (r) => this.router.navigate(['/reports', r.id]),
       error: (e) => {
         const existing = this.reports().find((x) => x.church_id === church.id && x.period === this.period);
         if (e.status === 409 && existing?.id) this.router.navigate(['/reports', existing.id]);
-        else this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo crear el reporte.');
+        else this.dialogs.error(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo crear el reporte.');
       },
     });
   }

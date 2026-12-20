@@ -2,12 +2,13 @@ import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
+import { PageHeader } from '../../shared/ui';
 
 @Component({
   selector: 'app-security',
-  imports: [FormsModule],
+  imports: [FormsModule, PageHeader],
   template: `
-    <h1>Seguridad de la cuenta</h1>
+    <app-page-header icon="shield" heading="Seguridad de la cuenta" />
     <section class="card">
       <h2>Verificación en dos pasos</h2>
       @if (emailCode()) {

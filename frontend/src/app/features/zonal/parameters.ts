@@ -4,15 +4,17 @@ import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
+import { Dialogs, Modal } from '../../shared/dialogs';
+import { Icon } from '../../shared/icon';
+import { PageHeader } from '../../shared/ui';
 
 @Component({
   selector: 'app-parameters',
-  imports: [FormsModule],
+  imports: [FormsModule, Icon, Modal, PageHeader],
   template: `
-    <h1>Parámetros de la zona</h1>
-    @if (message()) {
-      <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
-    }
+    <app-page-header icon="sliders" heading="Parámetros de la zona">
+      <button type="button" (click)="addingRubro.set(true)"><app-icon name="plus" /> Nuevo rubro</button>
+    </app-page-header>
 
     <section class="card">
       <h2>Porcentajes y fecha límite</h2>
@@ -114,45 +116,48 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
           }
         </tbody>
       </table>
-      <h3>Nuevo rubro</h3>
-      <div class="row">
-        <input name="rname" placeholder="Nombre (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
-        <select name="rkind" [(ngModel)]="rubro.kind">
-          <option value="free_amount">Valor libre</option>
-          <option value="percent">Porcentaje</option>
-        </select>
-        @if (rubro.kind === 'percent') {
+    </section>
+    @if (addingRubro()) {
+      <app-modal heading="Nuevo rubro" (closed)="addingRubro.set(false)">
+        <div class="row">
+          <input name="rname" placeholder="Nombre (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
+          <select name="rkind" [(ngModel)]="rubro.kind">
+            <option value="free_amount">Valor libre</option>
+            <option value="percent">Porcentaje</option>
+          </select>
+          @if (rubro.kind === 'percent') {
+            <input
+              type="number"
+              name="rpct"
+              step="0.01"
+              min="0"
+              placeholder="% sobre ingresos"
+              [(ngModel)]="rubro.percent"
+            />
+          }
           <input
             type="number"
-            name="rpct"
-            step="0.01"
-            min="0"
-            placeholder="% sobre ingresos"
-            [(ngModel)]="rubro.percent"
+            name="rmonths"
+            min="1"
+            placeholder="Meses (vacío = permanente)"
+            [(ngModel)]="rubro.months"
           />
+          <label><input type="checkbox" name="rsent" [(ngModel)]="rubro.is_sent" /> Se envía</label>
+          <label><input type="checkbox" name="rall" [(ngModel)]="rubro.all" /> Todas las iglesias</label>
+        </div>
+        @if (!rubro.all) {
+          <fieldset>
+            @for (c of churches(); track c.id) {
+              <label
+                ><input type="checkbox" [checked]="rubro.churches.has(c.id)" (change)="toggle(c.id)" />
+                {{ c.name }}</label
+              >
+            }
+          </fieldset>
         }
-        <input
-          type="number"
-          name="rmonths"
-          min="1"
-          placeholder="Meses (vacío = permanente)"
-          [(ngModel)]="rubro.months"
-        />
-        <label><input type="checkbox" name="rsent" [(ngModel)]="rubro.is_sent" /> Se envía</label>
-        <label><input type="checkbox" name="rall" [(ngModel)]="rubro.all" /> Todas las iglesias</label>
-      </div>
-      @if (!rubro.all) {
-        <fieldset>
-          @for (c of churches(); track c.id) {
-            <label
-              ><input type="checkbox" [checked]="rubro.churches.has(c.id)" (change)="toggle(c.id)" />
-              {{ c.name }}</label
-            >
-          }
-        </fieldset>
-      }
-      <button type="button" (click)="createRubro()">Crear rubro</button>
-    </section>
+        <button type="button" (click)="createRubro()">Crear rubro</button>
+      </app-modal>
+    }
   `,
 })
 export class Parameters {
@@ -163,8 +168,8 @@ export class Parameters {
   churches = signal<Church[]>([]);
   drive = signal<{ configured: boolean; folder_id: string | null } | null>(null);
   driveForm = { token: '', folder: '' };
-  message = signal('');
-  isError = signal(false);
+  private dialogs = inject(Dialogs);
+  addingRubro = signal(false);
   label = (k: string) => PARAM_LABEL[k] ?? k;
   form = {
     key: 'district_pct',
@@ -208,8 +213,8 @@ export class Parameters {
     });
   }
   private say(text: string, error = false) {
-    this.message.set(text);
-    this.isError.set(error);
+    if (error) this.dialogs.error(text);
+    else this.dialogs.success(text);
   }
   private detail(e: { error?: { detail?: unknown } }, fallback: string) {
     return typeof e.error?.detail === 'string' ? e.error.detail : fallback;
@@ -256,12 +261,20 @@ export class Parameters {
       next: () => {
         this.say('Rubro creado.');
         this.rubro.name = '';
+        this.addingRubro.set(false);
         this.reload();
       },
       error: (e) => this.say(this.detail(e, 'No se pudo crear el rubro. Revisa los datos.'), true),
     });
   }
-  end(r: Rubro) {
+  async end(r: Rubro) {
+    const yes = await this.dialogs.confirm({
+      title: 'Terminar rubro',
+      message: `"${r.name}" dejará de aplicarse desde este mes.`,
+      confirmLabel: 'Terminar',
+      danger: true,
+    });
+    if (!yes) return;
     this.api.endRubro(r.id).subscribe(() => {
       this.say('Rubro terminado desde este mes.');
       this.reload();

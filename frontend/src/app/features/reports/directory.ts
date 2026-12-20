@@ -1,13 +1,22 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { Church, DirectoryEntry } from '../../core/models';
+import { Dialogs, Modal } from '../../shared/dialogs';
+import { Icon } from '../../shared/icon';
+import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
 
 @Component({
   selector: 'app-directory',
-  imports: [FormsModule],
+  imports: [FormsModule, Icon, Modal, PageHeader, Pager],
   template: `
-    <h1>Directorio de la iglesia</h1>
+    <app-page-header
+      icon="users"
+      heading="Directorio de la iglesia"
+      [subtitle]="people().length === 1 ? '1 persona' : people().length + ' personas'"
+    >
+      <button type="button" (click)="adding.set(true)"><app-icon name="plus" /> Agregar persona</button>
+    </app-page-header>
     <label
       >Iglesia
       <select name="church" [ngModel]="church()?.id" (ngModelChange)="select($event)">
@@ -17,18 +26,25 @@ import { Church, DirectoryEntry } from '../../core/models';
       </select>
     </label>
     <p class="hint">Las personas de este directorio solo son visibles para esta iglesia (Ley 1581 de 2012).</p>
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
-    <section class="card">
-      <h2>Agregar persona</h2>
-      <div class="row">
-        <input name="n" placeholder="Nombre completo" [(ngModel)]="draft.full_name" />
-        <input name="d" placeholder="Cédula" [(ngModel)]="draft.document_id" />
-        <input name="a" placeholder="Dirección (opcional)" [(ngModel)]="draft.address" />
-        <button type="button" (click)="add()">Agregar</button>
-      </div>
-    </section>
+    <div class="toolbar">
+      <input
+        type="search"
+        name="search"
+        aria-label="Buscar persona"
+        placeholder="Buscar por nombre o cédula"
+        [ngModel]="query()"
+        (ngModelChange)="query.set($event); page.set(1)"
+      />
+      <select
+        name="active"
+        aria-label="Filtrar por estado"
+        [ngModel]="onlyActive()"
+        (ngModelChange)="onlyActive.set($event); page.set(1)"
+      >
+        <option [ngValue]="false">Todas las personas</option>
+        <option [ngValue]="true">Solo activas</option>
+      </select>
+    </div>
     <table>
       <thead>
         <tr>
@@ -39,7 +55,7 @@ import { Church, DirectoryEntry } from '../../core/models';
         </tr>
       </thead>
       <tbody>
-        @for (p of people(); track p.id) {
+        @for (p of shown(); track p.id) {
           <tr>
             <td>{{ p.full_name }}</td>
             <td>{{ p.document_id }}</td>
@@ -48,11 +64,22 @@ import { Church, DirectoryEntry } from '../../core/models';
           </tr>
         } @empty {
           <tr>
-            <td colspan="4">Aún no hay personas.</td>
+            <td colspan="4">No hay personas para mostrar.</td>
           </tr>
         }
       </tbody>
     </table>
+    <app-pager [total]="found().length" [(page)]="page" />
+    @if (adding()) {
+      <app-modal heading="Agregar persona" (closed)="adding.set(false)">
+        <div class="form">
+          <label>Nombre completo <input name="n" [(ngModel)]="draft.full_name" /></label>
+          <label>Cédula <input name="d" [(ngModel)]="draft.document_id" /></label>
+          <label>Dirección (opcional) <input name="a" [(ngModel)]="draft.address" /></label>
+        </div>
+        <div class="modal-actions"><button type="button" (click)="add()">Agregar</button></div>
+      </app-modal>
+    }
   `,
 })
 export class Directory {
@@ -60,7 +87,17 @@ export class Directory {
   churches = signal<Church[]>([]);
   church = signal<Church | null>(null);
   people = signal<DirectoryEntry[]>([]);
-  error = signal('');
+  private dialogs = inject(Dialogs);
+  adding = signal(false);
+  query = signal('');
+  onlyActive = signal(false);
+  page = signal(1);
+  found = computed(() =>
+    this.people().filter(
+      (p) => (!this.onlyActive() || p.is_active) && matches(this.query(), p.full_name, p.document_id),
+    ),
+  );
+  shown = computed(() => pageOf(this.found(), this.page()));
   draft = { full_name: '', document_id: '', address: '' };
 
   constructor() {
@@ -76,14 +113,15 @@ export class Directory {
   add() {
     const church = this.church();
     if (!church) return;
-    this.error.set('');
     this.api.addPerson(church.id, { ...this.draft, address: this.draft.address || null }).subscribe({
       next: () => {
         this.draft = { full_name: '', document_id: '', address: '' };
+        this.adding.set(false);
+        this.dialogs.success('Persona agregada.');
         this.select(church.id);
       },
       error: (e) =>
-        this.error.set(
+        this.dialogs.error(
           e.status === 409 ? 'Esa cédula ya está en el directorio.' : 'No se pudo agregar. Revisa nombre y cédula.',
         ),
     });
