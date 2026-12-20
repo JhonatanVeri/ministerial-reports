@@ -83,3 +83,13 @@ class ZoneDriveIn(BaseModel):
 class ZoneDriveOut(BaseModel):
     configured: bool
     folder_id: str | None = None
+
+
+class ZonePastorOut(BaseModel):
+    user_id: uuid.UUID
+    full_name: str
+    email: str
+    phone: str
+    church_name: str
+    kind: AssignmentKind
+    pending_invitation: bool

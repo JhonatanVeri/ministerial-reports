@@ -26,7 +26,7 @@ import { environment } from '../../../environments/environment';
         <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)"
       /></label>
     </section>
-    <table>
+    <table class="cards">
       <thead>
         <tr>
           <th>Iglesia</th>
@@ -39,15 +39,15 @@ import { environment } from '../../../environments/environment';
       <tbody>
         @for (r of items(); track r.church_id) {
           <tr [class.missing]="r.status === 'missing'">
-            <td>{{ r.church_name }}</td>
-            <td>{{ r.pastor_name }}</td>
-            <td>
+            <td data-label="Iglesia">{{ r.church_name }}</td>
+            <td data-label="Pastor">{{ r.pastor_name }}</td>
+            <td data-label="Estado">
               <app-status [status]="r.status" />
               @if (r.pending_update) {
                 <em>(actualización pendiente)</em>
               }
             </td>
-            <td>{{ r.late_days > 0 ? r.late_days + ' días' : '' }}</td>
+            <td data-label="Retraso">{{ r.late_days > 0 ? r.late_days + ' días' : '' }}</td>
             <td>
               @if (r.id && r.status === 'submitted') {
                 <button type="button" (click)="receive(r)"><app-icon name="check" /> Marcar como recibido</button>

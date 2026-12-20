@@ -43,7 +43,7 @@ import { PageHeader, Pager, pageOf } from '../../shared/ui';
         <option value="denied">Rechazadas</option>
       </select>
     </div>
-    <table>
+    <table class="cards">
       <thead>
         <tr>
           <th>Iglesia</th>
@@ -56,12 +56,12 @@ import { PageHeader, Pager, pageOf } from '../../shared/ui';
       <tbody>
         @for (r of shown(); track r.id) {
           <tr>
-            <td>{{ churchName(r.church_id) }}</td>
-            <td>{{ r.period.slice(0, 7) }}</td>
-            <td>
+            <td data-label="Iglesia">{{ churchName(r.church_id) }}</td>
+            <td data-label="Mes">{{ r.period.slice(0, 7) }}</td>
+            <td data-label="Estado">
               <span class="pill" [attr.data-s]="tone(r.status)">{{ label(r.status) }}</span>
             </td>
-            <td>{{ r.created_at.slice(0, 10) }}</td>
+            <td data-label="Solicitada">{{ r.created_at.slice(0, 10) }}</td>
             <td>
               @if (isZonal() && r.status === 'pending') {
                 <button type="button" (click)="decide(r, true)"><app-icon name="check" /> Aprobar</button>

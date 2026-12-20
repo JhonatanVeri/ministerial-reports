@@ -1158,3 +1158,132 @@ dialog.modal {
     white-space: nowrap;
   }
 }
+
+/* ---------- global search ---------- */
+.search {
+  position: relative;
+  .search-toggle {
+    display: none;
+  }
+  .search-box {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0 0.7rem;
+    border: 1px solid var(--c-line);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--muted);
+    input {
+      width: min(280px, 30vw);
+      margin: 0;
+      border: 0;
+      background: transparent;
+    }
+  }
+  .drop {
+    color: #20263a;
+    small {
+      min-width: 62px;
+      color: var(--muted);
+    }
+  }
+}
+
+/* ---------- field help ---------- */
+button.help {
+  display: inline-grid;
+  place-items: center;
+  margin: 0 0.2rem;
+  padding: 0.1rem;
+  background: transparent;
+  color: var(--muted);
+  vertical-align: middle;
+}
+.help-text {
+  display: block;
+  margin: 0.3rem 0;
+  padding: 0.5rem 0.8rem;
+  border-left: 3px solid var(--c);
+  border-radius: 6px;
+  background: var(--c-soft);
+  color: #20263a;
+  font-size: 0.95rem;
+  font-weight: normal;
+}
+
+@media (max-width: 860px) {
+  .search {
+    .search-toggle {
+      display: inline-flex;
+      margin: 0;
+      padding: 0.35rem 0.5rem;
+      background: transparent;
+      color: var(--c);
+    }
+    .search-box {
+      display: none;
+    }
+    &.open .search-box {
+      display: flex;
+      position: fixed;
+      z-index: 20;
+      top: 56px;
+      left: 0.6rem;
+      right: 0.6rem;
+      input {
+        width: 100%;
+      }
+      .drop {
+        left: 0;
+        width: auto;
+      }
+    }
+  }
+  .bar .bar-name {
+    font-size: 0.95rem;
+  }
+}
+
+/* On narrow screens each row of these tables reads as its own card */
+@media (max-width: 700px) {
+  .main table.cards {
+    display: block;
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    thead {
+      display: none;
+    }
+    tbody,
+    tr,
+    td {
+      display: block;
+      width: auto;
+    }
+    tr {
+      margin: 0 0 0.8rem;
+      padding: 0.6rem 0.9rem;
+      border: 1px solid var(--c-line);
+      border-radius: 14px;
+      background: #fff;
+    }
+    td {
+      padding: 0.25rem 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+      &:empty {
+        display: none;
+      }
+      &[data-label]::before {
+        content: attr(data-label) ': ';
+        color: var(--muted);
+      }
+      button {
+        margin: 0.2rem 0.3rem 0.2rem 0;
+      }
+    }
+  }
+}

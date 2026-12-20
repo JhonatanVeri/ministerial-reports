@@ -28,6 +28,7 @@ from app.schemas.auth import (
     ChangePasswordIn,
     ForgotPasswordIn,
     LoginIn,
+    ProfileIn,
     RecoveryCodesOut,
     ResetPasswordIn,
     TokenOut,
@@ -36,14 +37,16 @@ from app.schemas.auth import (
     TotpSetupOut,
     UserOut,
 )
-from app.services import login_code, throttle
+from app.services import activity, login_code, throttle
 from app.services.invitations import send_password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-def _open_session(user: User, db) -> TokenOut:
+def _open_session(user: User, db, request: Request) -> TokenOut:
     user.session_id = uuid.uuid4().hex  # invalidates any previous session
+    user.last_login_at = utcnow()
+    user.last_login_device = activity.device_name(request.headers.get("user-agent", ""))
     db.commit()
     return TokenOut(
         access_token=create_access_token(user.id, user.session_id),
@@ -112,7 +115,7 @@ def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
         raise invalid
     user.failed_logins = 0
     user.locked_until = None
-    return _open_session(user, db)
+    return _open_session(user, db, request)
 
 
 @router.get("/config")
@@ -197,6 +200,15 @@ def me(user: CurrentUser) -> User:
     return user
 
 
+@router.patch("/me", response_model=UserOut)
+def update_me(payload: ProfileIn, user: CurrentUser, db: DbSession) -> User:
+    """The person's own name and phone. The e-mail is the account and cannot change here."""
+    user.full_name = payload.full_name
+    user.phone = payload.phone
+    db.commit()
+    return user
+
+
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(user: CurrentUser, db: DbSession) -> None:
     user.session_id = None
@@ -204,7 +216,7 @@ def logout(user: CurrentUser, db: DbSession) -> None:
 
 
 @router.post("/invitation/accept", response_model=TokenOut)
-def accept_invitation(payload: AcceptInvitationIn, db: DbSession) -> TokenOut:
+def accept_invitation(payload: AcceptInvitationIn, request: Request, db: DbSession) -> TokenOut:
     try:
         claims = decode_invitation_token(payload.token)
     except TokenError:
@@ -213,7 +225,7 @@ def accept_invitation(payload: AcceptInvitationIn, db: DbSession) -> TokenOut:
     if user is None or not user.is_active or user.password_hash is not None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired link")
     user.password_hash = hash_password(payload.new_password)
-    return _open_session(user, db)
+    return _open_session(user, db, request)
 
 
 @router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
