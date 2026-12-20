@@ -73,5 +73,8 @@ def test_a_backup_can_be_restored_into_an_empty_database(client, db_session, dri
             backup.restore(target, payload)  # it never writes over existing data
     filled = {name for name, rows in again.items() if rows}
     assert {"users", "zones", "churches", "reports", "report_services"} <= filled
-    same = json.dumps(payload["tables"], default=backup._default, sort_keys=True)
-    assert json.dumps(again, default=backup._default, sort_keys=True) == same
+
+    def text(tables):  # PostgreSQL keeps the time zone of a timestamp, SQLite does not
+        return json.dumps(tables, default=backup._default, sort_keys=True).replace("+00:00", "")
+
+    assert text(again) == text(payload["tables"])
