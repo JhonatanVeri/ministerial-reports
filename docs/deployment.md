@@ -49,9 +49,14 @@ zone's Google Drive and removed from Cloudinary, which keeps the free storage sm
    `https://www.googleapis.com/auth/drive.file` with the zone's Google account and exchange the code
    for a **refresh token**. (Publish the consent screen to *In production* or the token expires after
    7 days.)
-3. In that Drive create a folder for the archive and copy its ID from the URL.
-4. Set `DRIVE_BACKEND=google`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`,
-   `GOOGLE_DRIVE_FOLDER_ID` in the API project.
+3. Create the archive folder **with the same OAuth client** (a folder made by hand in Drive is invisible
+   to the narrow `drive.file` scope and uploads fail with "File not found"). In the OAuth Playground,
+   step 3: `POST https://www.googleapis.com/drive/v3/files` with the body
+   `{"name": "Reportes ICC", "mimeType": "application/vnd.google-apps.folder"}`; the `id` of the answer is
+   the folder ID.
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the API project, redeploy, and paste the refresh
+   token and the folder ID in *Parámetros* (zonal pastors only). Alternatively, one Drive for the whole
+   deployment: `DRIVE_BACKEND=google`, `GOOGLE_REFRESH_TOKEN` and `GOOGLE_DRIVE_FOLDER_ID` in the API project.
 
 Each zone connects its **own** Drive account from the *Parámetros* screen (refresh token + folder
 ID, stored encrypted); zones without one fall back to the deployment-wide `GOOGLE_*` variables, and
@@ -126,6 +131,11 @@ file, compresses it, encrypts it (AES-256-GCM) and uploads it to the zone's Goog
   backup cannot be opened. If it is empty, `SECRET_KEY` is used.
 - Receipts are not included: they are in Cloudinary or in the Drive archive.
 - Old backups are not deleted automatically; remove the old ones from Drive from time to time.
+- `API_URL` (GitHub secret) must be the bare address, e.g. `https://ministerial-reports-api.vercel.app`.
+  The workflow fails (red) on any non-2xx answer and when no backup was made.
+- To restore into a **new, empty** database (same schema, run `alembic upgrade head` first), point
+  `DATABASE_URL` at it and run `BACKUP_PASSPHRASE=... python -m app.cli restore-backup respaldo-....mrb`.
+  It refuses to write if any table already has rows. A restore test runs in CI on every change.
 - To read one: download the `.mrb` file and run
   `BACKUP_PASSPHRASE=... python -m app.cli open-backup respaldo-....mrb salida.json`.
   The JSON has one list of rows per table, ready to restore by hand or with a script.

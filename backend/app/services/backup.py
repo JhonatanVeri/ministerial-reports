@@ -16,6 +16,7 @@ import uuid
 from datetime import date, datetime
 from decimal import Decimal
 
+import sqlalchemy as sa
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -69,6 +70,52 @@ def open_sealed(blob: bytes) -> dict:
         raise ValueError("Not a backup file")
     nonce, sealed = blob[4:16], blob[16:]
     return json.loads(gzip.decompress(AESGCM(_key()).decrypt(nonce, sealed, None)))
+
+
+def _coerce(column: sa.Column, value: object) -> object:
+    """Gives a value read from the JSON file the type the column expects."""
+    if value is None:
+        return None
+    kind = column.type
+    if isinstance(kind, sa.Enum) and kind.enum_class is not None:
+        return kind.enum_class(value)
+    if isinstance(kind, sa.DateTime):
+        return datetime.fromisoformat(str(value))
+    if isinstance(kind, sa.Date):
+        return date.fromisoformat(str(value))
+    if isinstance(kind, sa.Uuid):
+        return uuid.UUID(str(value))
+    if isinstance(kind, sa.LargeBinary):
+        return base64.b64decode(str(value))
+    if isinstance(kind, sa.Numeric):
+        return Decimal(str(value))
+    return value
+
+
+def restore(db: Session, payload: dict) -> int:
+    """Load a backup into an EMPTY database (same schema). Returns the rows written.
+
+    It never overwrites: if any table already has rows it stops, so a restore cannot damage
+    live data by mistake.
+    """
+    known = {table.name: table for table in Base.metadata.sorted_tables}
+    unknown = set(payload["tables"]) - set(known)
+    if unknown:
+        raise ValueError(f"The backup has tables this version does not know: {sorted(unknown)}")
+    for table in known.values():
+        if db.scalar(select(sa.func.count()).select_from(table)):
+            raise ValueError(f"The database is not empty ({table.name}); restore needs a new one")
+    written = 0
+    for table in Base.metadata.sorted_tables:
+        rows = payload["tables"].get(table.name, [])
+        if rows:
+            db.execute(
+                table.insert(),
+                [{c.name: _coerce(c, row.get(c.name)) for c in table.columns} for row in rows],
+            )
+            written += len(rows)
+    db.commit()
+    return written
 
 
 def run_backup(db: Session) -> dict[str, object]:
