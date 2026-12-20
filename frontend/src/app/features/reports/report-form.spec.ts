@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { Report } from '../../core/models';
+import { Dialogs } from '../../shared/dialogs';
 import { ReportForm } from './report-form';
 
 const report = (over: Partial<Report> = {}): Report =>
@@ -107,8 +108,7 @@ describe('ReportForm', () => {
     http
       .expectOne({ method: 'PUT', url: '/api/reports/r1' })
       .flush({ detail: 'x' }, { status: 409, statusText: 'Conflict' });
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Alguien más modificó este reporte');
+    expect(TestBed.inject(Dialogs).failure()).toContain('Alguien más modificó este reporte');
   });
 
   it('keeps the edits on the device when the connection is lost (status 0)', async () => {
@@ -117,7 +117,6 @@ describe('ReportForm', () => {
     fixture.detectChanges();
     fixture.componentInstance.save();
     http.expectOne({ method: 'PUT', url: '/api/reports/r1' }).error(new ProgressEvent('error'), { status: 0 });
-    fixture.detectChanges();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Sin conexión');
+    expect(TestBed.inject(Dialogs).failure()).toContain('Sin conexión');
   });
 });

@@ -54,7 +54,12 @@ def login(page: Page, email: str) -> None:
     page.wait_for_load_state("networkidle")
 
 
+def confirm(page: Page) -> None:
+    page.click("dialog button[data-confirm]")
+
+
 def logout(page: Page) -> None:
+    page.click("button[data-user]")
     page.click("button:has-text('Salir')")
     page.wait_for_url(re.compile(r"/login"))
 
@@ -91,25 +96,29 @@ def main() -> None:
         expect(page.locator("h1")).to_have_text("Administración")
 
         step("admin creates a zone and invites the zonal pastor")
+        page.click("button:has-text('Nueva zona')")
         page.fill("input[name=zname]", "Zona Sur")
         page.click("button:has-text('Crear zona')")
         expect(page.locator("li", has_text="Zona Sur")).to_be_visible()
+        page.click("button:has-text('Invitar pastor zonal')")
         page.fill("input[name=zn]", "Pastor Zonal")
         page.fill("input[name=ze]", "zonal@e2e.org")
-        page.click("button:has-text('Invitar')")
+        page.click("dialog button:has-text('Invitar')")
         expect(page.locator("[role=status]")).to_contain_text("Invitación enviada")
         logout(page)
 
         step("zonal activates, creates a church and invites its pastor")
         activate(page, cli("invitation-link", "--email", "zonal@e2e.org"))
         page.goto(f"{BASE}/admin")
+        page.click("button:has-text('Nueva iglesia')")
         page.fill("input[name=cname]", "Iglesia La Laguna")
         page.click("button:has-text('Crear iglesia')")
         expect(page.locator("li", has_text="Iglesia La Laguna")).to_be_visible()
+        page.click("button:has-text('Invitar pastor')")
         page.fill("input[name=pn]", "Pastor Laguna")
         page.fill("input[name=pe]", "pastor@e2e.org")
         page.fill("input[name=ps]", "2026-01-01")
-        page.click("button:has-text('Invitar')")
+        page.click("dialog button:has-text('Invitar')")
         expect(page.locator("[role=status]")).to_contain_text("Invitación enviada")
         logout(page)
 
@@ -146,6 +155,7 @@ def main() -> None:
         page.set_input_files("input[type=file]", f"{SHOTS}/receipt.jpg")
         expect(page.locator("a", has_text="receipt.jpg")).to_be_visible()
         page.click("button:has-text('Enviar al pastor zonal')")
+        confirm(page)
         expect(page.locator("[role=status]")).to_contain_text("enviado")
         report_url = page.url
         logout(page)
@@ -157,7 +167,8 @@ def main() -> None:
         page.fill("input[name=month]", "2026-11")
         page.wait_for_load_state("networkidle")
         page.screenshot(path=f"{SHOTS}/03-zone-overview.png", full_page=True)
-        page.click("button:has-text('Marcar como recibido')")
+        page.click("tbody button:has-text('Marcar como recibido')")
+        confirm(page)
         expect(page.locator("[role=status]")).to_contain_text("recibido")
         page.wait_for_load_state("networkidle")
         page.goto(report_url)
@@ -189,6 +200,7 @@ def main() -> None:
         page.click("button:has-text('Ya la atendí')")
         expect(page.locator(".obs")).to_have_count(0)
         page.click("button:has-text('Enviar al pastor zonal')")
+        confirm(page)
         expect(page.locator("[role=status]")).to_contain_text("enviado")
         page.click("button:has-text('Ver historial')")
         expect(page.locator("li", has_text="Devuelto con observaciones")).to_be_visible()
@@ -218,6 +230,7 @@ def main() -> None:
         assert info.value.suggested_filename.endswith(".xlsx")
         page.screenshot(path=f"{SHOTS}/07-dashboard.png", full_page=True)
         page.goto(f"{BASE}/admin")
+        page.click("button[role=tab]:has-text('Imágenes')")
         page.set_input_files("input[name=bg]", picture)
         expect(page.locator("img[alt='Fondo actual']")).to_be_visible()
         page.set_input_files("input[name=gallery]", picture)
@@ -229,7 +242,9 @@ def main() -> None:
         page.screenshot(path=f"{SHOTS}/07-login.png")
         login(page, "zonal@e2e.org")
         page.goto(f"{BASE}/admin")
+        page.click("button[role=tab]:has-text('Imágenes')")
         page.click("button:has-text('Quitar') >> nth=-1")
+        confirm(page)
         expect(page.locator("img[alt='Imagen de la galería']")).to_have_count(0)
 
         step("zonal enables two-factor, keeps recovery codes and logs in with one")

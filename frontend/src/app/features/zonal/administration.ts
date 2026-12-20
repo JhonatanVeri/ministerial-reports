@@ -3,148 +3,215 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Account, Church, LoginImage, Zone } from '../../core/models';
+import { PendingService } from '../../core/pending';
+import { Dialogs, Modal } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
+import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
 
 /** Admin: zones and zonal pastors. Zonal: churches and their pastors. */
 @Component({
   selector: 'app-administration',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, Modal, PageHeader, Pager],
   template: `
-    <h1>Administración</h1>
-    @if (message()) {
-      <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
-    }
+    <app-page-header icon="settings" heading="Administración" [subtitle]="summary()">
+      @if (tab() === 'zones') {
+        <button type="button" (click)="open('zone')"><app-icon name="plus" /> Nueva zona</button>
+        <button type="button" class="secondary" (click)="open('zonal')">
+          <app-icon name="user" /> Invitar pastor zonal
+        </button>
+      }
+      @if (tab() === 'churches') {
+        <button type="button" (click)="open('church')"><app-icon name="plus" /> Nueva iglesia</button>
+        <button type="button" class="secondary" (click)="open('pastor')">
+          <app-icon name="user" /> Invitar pastor
+        </button>
+      }
+    </app-page-header>
 
-    @if (isAdmin()) {
+    <div class="tabs" role="tablist">
+      @for (t of tabs(); track t.id) {
+        <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" (click)="tab.set(t.id)">
+          {{ t.label }}
+        </button>
+      }
+    </div>
+
+    @if (tab() === 'zones') {
       <section class="card">
         <h2>Zonas</h2>
-        <ul>
+        <ul class="items">
           @for (z of zones(); track z.id) {
-            <li>{{ z.name }}</li>
+            <li><app-icon name="home" /> {{ z.name }}</li>
+          } @empty {
+            <li>Aún no hay zonas.</li>
           }
         </ul>
-        <div class="row">
-          <input name="zname" placeholder="Nombre de la zona" [(ngModel)]="zoneName" />
-          <button type="button" (click)="createZone()">Crear zona</button>
-        </div>
       </section>
+    }
+    @if (tab() === 'churches') {
       <section class="card">
-        <h2>Invitar pastor zonal</h2>
-        <p class="hint">Recibirá un correo con el enlace para crear su contraseña.</p>
-        <div class="row">
-          <select name="zid" [(ngModel)]="zonal.zone_id">
-            @for (z of zones(); track z.id) {
-              <option [value]="z.id">{{ z.name }}</option>
-            }
-          </select>
-          <input name="zn" placeholder="Nombre completo" [(ngModel)]="zonal.full_name" />
-          <input name="ze" type="email" placeholder="Correo" [(ngModel)]="zonal.email" />
-          <input name="zp" placeholder="Teléfono" [(ngModel)]="zonal.phone" />
-          <input name="zend" type="date" title="Fin estimado del periodo" [(ngModel)]="zonal.expected_end_date" />
-          <button type="button" (click)="inviteZonal()">Invitar</button>
-        </div>
+        <h2>Iglesias</h2>
+        <ul class="items">
+          @for (c of churches(); track c.id) {
+            <li><app-icon name="home" /> {{ c.name }}</li>
+          } @empty {
+            <li>Aún no hay iglesias.</li>
+          }
+        </ul>
       </section>
+    }
+    @if (tab() === 'accounts') {
       <section class="card">
         <h2>Soporte de cuentas</h2>
         <p class="hint">
           Desbloquea cuentas tras intentos fallidos o restablece la doble autenticación de quien perdió su celular. No
           da acceso a ningún reporte.
         </p>
-        <ul>
-          @for (a of accounts(); track a.id) {
+        <div class="toolbar">
+          <input
+            type="search"
+            name="account-search"
+            aria-label="Buscar cuenta"
+            placeholder="Buscar por nombre o correo"
+            [ngModel]="query()"
+            (ngModelChange)="query.set($event); page.set(1)"
+          />
+        </div>
+        <ul class="items">
+          @for (a of shownAccounts(); track a.id) {
             <li>
-              {{ a.full_name }} · {{ a.email }} · {{ a.role }}
+              <span class="grow">
+                <strong>{{ a.full_name }}</strong> · {{ a.email }} · {{ roleLabel(a.role) }}
+                @if (a.is_locked) {
+                  <span class="pill" data-s="returned">Bloqueada</span>
+                }
+              </span>
               @if (a.is_locked) {
-                <strong> · bloqueada</strong>
                 <button type="button" (click)="unlock(a.id)">Desbloquear</button>
               }
               @if (a.totp_enabled) {
-                <button type="button" (click)="resetTwoFactor(a.id)">Restablecer 2FA</button>
+                <button type="button" class="secondary" (click)="resetTwoFactor(a)">Restablecer 2FA</button>
               }
             </li>
+          } @empty {
+            <li>Sin resultados.</li>
           }
         </ul>
+        <app-pager [total]="foundAccounts().length" [(page)]="page" />
       </section>
-    } @else {
+    }
+    @if (tab() === 'images') {
       <section class="card">
-        <h2>Iglesias</h2>
-        <ul>
-          @for (c of churches(); track c.id) {
-            <li>{{ c.name }}</li>
+        <h2 class="title-icon"><app-icon name="image" /> Imágenes del inicio de sesión</h2>
+        <p class="hint">
+          Fondo y galería (hasta 12; en el ingreso se muestran 4 que van rotando) que se ven en la pantalla de ingreso.
+          Mientras haya menos de 4, los espacios libres muestran las imágenes predeterminadas. Acepta JPG, PNG o WebP;
+          se ajustan solas de tamaño.
+        </p>
+        <h3>Fondo</h3>
+        @if (background(); as b) {
+          <div class="thumb wide">
+            <img [src]="b.url" alt="Fondo actual" />
+            <button type="button" class="danger" (click)="removeImage(b.id)">Quitar</button>
+          </div>
+        }
+        <label class="file"
+          >{{ background() ? 'Reemplazar fondo' : 'Subir fondo' }}
+          <input
+            type="file"
+            name="bg"
+            accept="image/jpeg,image/png,image/webp"
+            (change)="pickImage($event, 'background')"
+        /></label>
+        <h3>Galería ({{ gallery().length }}/12)</h3>
+        <div class="thumbs">
+          @for (g of gallery(); track g.id) {
+            <div class="thumb">
+              <img [src]="g.url" alt="Imagen de la galería" />
+              <button type="button" class="danger" (click)="removeImage(g.id)">Quitar</button>
+            </div>
           }
-        </ul>
-        <div class="row">
-          <input name="cname" placeholder="Nombre de la iglesia" [(ngModel)]="church.name" />
-          <input name="cplace" placeholder="Lugar" [(ngModel)]="church.place" />
-          <button type="button" (click)="createChurch()">Crear iglesia</button>
         </div>
+        @if (gallery().length < 12) {
+          <label class="file"
+            >Añadir a la galería
+            <input
+              type="file"
+              name="gallery"
+              accept="image/jpeg,image/png,image/webp"
+              (change)="pickImage($event, 'gallery')"
+          /></label>
+        }
       </section>
-      <section class="card">
-        <h2>Invitar pastor</h2>
+    }
+
+    @if (dialog() === 'zone') {
+      <app-modal heading="Nueva zona" (closed)="dialog.set(null)">
+        <label>Nombre <input name="zname" placeholder="Nombre de la zona" [(ngModel)]="zoneName" /></label>
+        <div class="modal-actions"><button type="button" (click)="createZone()">Crear zona</button></div>
+      </app-modal>
+    }
+    @if (dialog() === 'zonal') {
+      <app-modal heading="Invitar pastor zonal" (closed)="dialog.set(null)">
+        <p class="hint">Recibirá un correo con el enlace para crear su contraseña.</p>
+        <div class="form">
+          <label
+            >Zona
+            <select name="zid" [(ngModel)]="zonal.zone_id">
+              @for (z of zones(); track z.id) {
+                <option [value]="z.id">{{ z.name }}</option>
+              }
+            </select>
+          </label>
+          <label>Nombre completo <input name="zn" [(ngModel)]="zonal.full_name" /></label>
+          <label>Correo <input name="ze" type="email" [(ngModel)]="zonal.email" /></label>
+          <label>Teléfono <input name="zp" [(ngModel)]="zonal.phone" /></label>
+          <label
+            >Fin estimado del periodo <input name="zend" type="date" [(ngModel)]="zonal.expected_end_date"
+          /></label>
+        </div>
+        <div class="modal-actions"><button type="button" (click)="inviteZonal()">Invitar</button></div>
+      </app-modal>
+    }
+    @if (dialog() === 'church') {
+      <app-modal heading="Nueva iglesia" (closed)="dialog.set(null)">
+        <div class="form">
+          <label>Nombre <input name="cname" placeholder="Nombre de la iglesia" [(ngModel)]="church.name" /></label>
+          <label>Lugar <input name="cplace" [(ngModel)]="church.place" /></label>
+        </div>
+        <div class="modal-actions"><button type="button" (click)="createChurch()">Crear iglesia</button></div>
+      </app-modal>
+    }
+    @if (dialog() === 'pastor') {
+      <app-modal heading="Invitar pastor" (closed)="dialog.set(null)">
         <p class="hint">
           Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal. "Desde" es el día
           que llegó a la iglesia (si lo dejas vacío, hoy): solo puede abrir reportes desde ese mes.
         </p>
-        <div class="row">
-          <select name="pchurch" [(ngModel)]="pastor.church_id">
-            @for (c of churches(); track c.id) {
-              <option [value]="c.id">{{ c.name }}</option>
-            }
-          </select>
-          <select name="pkind" [(ngModel)]="pastor.kind">
-            <option value="titular">Titular</option>
-            <option value="caretaker">Encargado</option>
-          </select>
-          <input name="pn" placeholder="Nombre completo" [(ngModel)]="pastor.full_name" />
-          <input name="pe" type="email" placeholder="Correo" [(ngModel)]="pastor.email" />
-          <input name="pp" placeholder="Teléfono" [(ngModel)]="pastor.phone" />
-          <label class="inline">Desde <input name="ps" type="date" [(ngModel)]="pastor.start_date" /></label>
-          <button type="button" (click)="invitePastor()">Invitar</button>
+        <div class="form">
+          <label
+            >Iglesia
+            <select name="pchurch" [(ngModel)]="pastor.church_id">
+              @for (c of churches(); track c.id) {
+                <option [value]="c.id">{{ c.name }}</option>
+              }
+            </select>
+          </label>
+          <label
+            >Tipo
+            <select name="pkind" [(ngModel)]="pastor.kind">
+              <option value="titular">Titular</option>
+              <option value="caretaker">Encargado</option>
+            </select>
+          </label>
+          <label>Nombre completo <input name="pn" [(ngModel)]="pastor.full_name" /></label>
+          <label>Correo <input name="pe" type="email" [(ngModel)]="pastor.email" /></label>
+          <label>Teléfono <input name="pp" [(ngModel)]="pastor.phone" /></label>
+          <label>Desde <input name="ps" type="date" [(ngModel)]="pastor.start_date" /></label>
         </div>
-      </section>
+        <div class="modal-actions"><button type="button" (click)="invitePastor()">Invitar</button></div>
+      </app-modal>
     }
-    <section class="card">
-      <h2 class="title-icon"><app-icon name="image" /> Imágenes del inicio de sesión</h2>
-      <p class="hint">
-        Fondo y galería (hasta 12; en el ingreso se muestran 4 que van rotando) que se ven en la pantalla de ingreso.
-        Mientras haya menos de 4, los espacios libres muestran las imágenes predeterminadas. Acepta JPG, PNG o WebP; se
-        ajustan solas de tamaño.
-      </p>
-      <h3>Fondo</h3>
-      @if (background(); as b) {
-        <div class="thumb wide">
-          <img [src]="b.url" alt="Fondo actual" />
-          <button type="button" class="danger" (click)="removeImage(b.id)">Quitar</button>
-        </div>
-      }
-      <label class="file"
-        >{{ background() ? 'Reemplazar fondo' : 'Subir fondo' }}
-        <input
-          type="file"
-          name="bg"
-          accept="image/jpeg,image/png,image/webp"
-          (change)="pickImage($event, 'background')"
-      /></label>
-      <h3>Galería ({{ gallery().length }}/12)</h3>
-      <div class="thumbs">
-        @for (g of gallery(); track g.id) {
-          <div class="thumb">
-            <img [src]="g.url" alt="Imagen de la galería" />
-            <button type="button" class="danger" (click)="removeImage(g.id)">Quitar</button>
-          </div>
-        }
-      </div>
-      @if (gallery().length < 12) {
-        <label class="file"
-          >Añadir a la galería
-          <input
-            type="file"
-            name="gallery"
-            accept="image/jpeg,image/png,image/webp"
-            (change)="pickImage($event, 'gallery')"
-        /></label>
-      }
-    </section>
   `,
 })
 export class Administration {
@@ -157,8 +224,25 @@ export class Administration {
   images = signal<LoginImage[]>([]);
   background = computed(() => this.images().find((i) => i.slot === 'background') ?? null);
   gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
-  message = signal('');
-  isError = signal(false);
+  private dialogs = inject(Dialogs);
+  private pending = inject(PendingService);
+  dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | null>(null);
+  tabs = computed(() => [
+    ...(this.isAdmin()
+      ? [
+          { id: 'zones', label: 'Zonas' },
+          { id: 'accounts', label: 'Cuentas' },
+        ]
+      : [{ id: 'churches', label: 'Iglesias' }]),
+    { id: 'images', label: 'Imágenes del ingreso' },
+  ]);
+  tab = signal(this.auth.user()?.role === 'admin' ? 'zones' : 'churches');
+  summary = computed(() => (this.isAdmin() ? 'Zonas, pastores zonales y cuentas' : 'Iglesias y pastores de tu zona'));
+  query = signal('');
+  page = signal(1);
+  foundAccounts = computed(() => this.accounts().filter((a) => matches(this.query(), a.full_name, a.email)));
+  shownAccounts = computed(() => pageOf(this.foundAccounts(), this.page()));
+  roleLabel = (r: string) => ({ admin: 'Administrador', zonal: 'Pastor zonal', pastor: 'Pastor' })[r] ?? r;
   zoneName = '';
   zonal = { zone_id: '', full_name: '', email: '', phone: '', expected_end_date: '' };
   church = { name: '', place: '' };
@@ -181,13 +265,16 @@ export class Administration {
         this.pastor.church_id ||= c[0]?.id ?? '';
       });
   }
+  open(which: 'zone' | 'zonal' | 'church' | 'pastor') {
+    this.dialog.set(which);
+  }
   private done(text: string) {
-    this.message.set(text);
-    this.isError.set(false);
+    this.dialog.set(null);
+    this.dialogs.success(text);
+    this.pending.refresh();
   }
   private fail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
-    this.isError.set(true);
-    this.message.set(e.status === 409 && typeof e.error?.detail === 'string' ? e.error.detail : fallback);
+    this.dialogs.error(e.status === 409 && typeof e.error?.detail === 'string' ? e.error.detail : fallback);
   }
 
   pickImage(event: Event, slot: 'background' | 'gallery') {
@@ -204,7 +291,14 @@ export class Administration {
     });
   }
 
-  removeImage(id: string) {
+  async removeImage(id: string) {
+    const yes = await this.dialogs.confirm({
+      title: 'Quitar imagen',
+      message: 'La imagen dejará de verse en la pantalla de ingreso.',
+      confirmLabel: 'Quitar imagen',
+      danger: true,
+    });
+    if (!yes) return;
     this.api.deleteLoginImage(id).subscribe({
       next: () => {
         this.done('Imagen eliminada.');
@@ -224,8 +318,15 @@ export class Administration {
     });
   }
 
-  resetTwoFactor(id: string) {
-    this.api.resetTwoFactor(id).subscribe({
+  async resetTwoFactor(account: Account) {
+    const yes = await this.dialogs.confirm({
+      title: 'Restablecer doble autenticación',
+      message: `${account.full_name} tendrá que configurarla de nuevo.`,
+      confirmLabel: 'Restablecer',
+      danger: true,
+    });
+    if (!yes) return;
+    this.api.resetTwoFactor(account.id).subscribe({
       next: () => {
         this.done('Doble autenticación restablecida: deberá activarla de nuevo.');
         this.load();

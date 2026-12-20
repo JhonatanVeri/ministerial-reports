@@ -6,6 +6,10 @@ import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
 import { UploadQueue } from '../../core/upload-queue';
 import { Receipts } from './receipts';
+import { PendingService } from '../../core/pending';
+import { Dialogs } from '../../shared/dialogs';
+import { Icon } from '../../shared/icon';
+import { PageHeader, StatusPill } from '../../shared/ui';
 import {
   Attachment,
   Donor,
@@ -14,7 +18,6 @@ import {
   Observation,
   Report,
   ReportEvent,
-  STATUS_LABEL,
   Service,
   money,
 } from '../../core/models';
@@ -37,14 +40,15 @@ const MOVEMENTS: [string, string][] = [
 
 @Component({
   selector: 'app-report-form',
-  imports: [FormsModule, Receipts],
+  imports: [FormsModule, Receipts, Icon, PageHeader, StatusPill],
   template: `
     @if (report(); as r) {
-      <h1>{{ r.church_name }} · {{ r.period.slice(0, 7) }}</h1>
+      <app-page-header icon="file" [heading]="r.church_name + ' · ' + r.period.slice(0, 7)">
+        <app-status [status]="r.status" />
+      </app-page-header>
       <p>
-        Estado: <strong>{{ status(r.status) }}</strong>
         @if (r.late_days > 0) {
-          <span class="late">· {{ r.late_days }} días de retraso</span>
+          <span class="late">{{ r.late_days }} días de retraso</span>
         }
         @if (r.pending_update) {
           · cambios pendientes de enviar
@@ -63,10 +67,6 @@ const MOVEMENTS: [string, string][] = [
           </p>
         }
       }
-      @if (message()) {
-        <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
-      }
-
       @if (unsynced()) {
         <p class="obs" role="note">Tienes cambios guardados en este dispositivo que aún no están en el servidor.</p>
       }
@@ -189,8 +189,9 @@ const MOVEMENTS: [string, string][] = [
 
       <div class="actions">
         @if (r.editable) {
-          <button (click)="save()" [disabled]="busy()">Guardar</button>
+          <button (click)="save()" [disabled]="busy()"><app-icon name="check" /> Guardar</button>
           <button (click)="send()" [disabled]="busy()">
+            <app-icon name="send" />
             {{ r.status === 'received' || r.pending_update ? 'Enviar actualización' : 'Enviar al pastor zonal' }}
           </button>
         }
@@ -206,8 +207,8 @@ const MOVEMENTS: [string, string][] = [
           }
           <button class="secondary" (click)="returnIt()">Devolver con observaciones</button>
         }
-        <button class="secondary" (click)="download('xlsx')">Excel</button>
-        <button class="secondary" (click)="download('pdf')">PDF</button>
+        <button class="secondary" (click)="download('xlsx')"><app-icon name="file" /> Excel</button>
+        <button class="secondary" (click)="download('pdf')"><app-icon name="file" /> PDF</button>
       </div>
       <section class="card">
         <h2>Historial de cambios</h2>
@@ -236,8 +237,8 @@ export class ReportForm {
   movements = MOVEMENTS;
   report = signal<Report | null>(null);
   observations = signal<Observation[]>([]);
-  message = signal('');
-  isError = signal(false);
+  private dialogs = inject(Dialogs);
+  private pending = inject(PendingService);
   busy = signal(false);
   files = signal<Attachment[]>([]);
   saved = signal<Set<string>>(new Set());
@@ -252,7 +253,6 @@ export class ReportForm {
   observation = '';
   observationFile: string | null = null;
   m = money;
-  status = (s: string) => STATUS_LABEL[s] ?? s;
   doc = computed(() => this.report()!.document as unknown as Record<string, number>);
 
   constructor() {
@@ -323,12 +323,11 @@ export class ReportForm {
     this.api.observations(this.id).subscribe({ next: (o) => this.observations.set(o), error: () => undefined });
   }
   private ok(text: string) {
-    this.message.set(text);
-    this.isError.set(false);
+    this.dialogs.success(text);
+    this.pending.refresh();
   }
   private fail(text: string) {
-    this.message.set(text);
-    this.isError.set(true);
+    this.dialogs.error(text);
   }
   private detail(e: { status: number; error?: { detail?: unknown } }, fallback: string) {
     if (e.status === 409) return 'Alguien más modificó este reporte. Recarga la página para ver la última versión.';
@@ -389,8 +388,14 @@ export class ReportForm {
       },
     });
   }
-  send() {
+  async send() {
     const r = this.report()!;
+    const yes = await this.dialogs.confirm({
+      title: 'Enviar al pastor zonal',
+      message: `Se enviará el informe de ${r.period.slice(0, 7)}. Revisa que los datos estén completos.`,
+      confirmLabel: 'Enviar',
+    });
+    if (!yes) return;
     this.busy.set(true);
     this.api.saveReport(r.id, r.document, r.version).subscribe({
       next: (saved) =>
@@ -421,6 +426,7 @@ export class ReportForm {
       // once returned, the zonal can no longer open the report: back to the zone table
       next: () => {
         this.observation = '';
+        this.dialogs.success('Informe devuelto.');
         this.router.navigateByUrl('/zone');
       },
       error: (e) => this.fail(this.detail(e, 'No se pudo devolver.')),

@@ -3,12 +3,16 @@ import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { ACCESS_LABEL, AccessRequest, Church } from '../../core/models';
+import { PendingService } from '../../core/pending';
+import { Dialogs } from '../../shared/dialogs';
+import { Icon } from '../../shared/icon';
+import { PageHeader, Pager, pageOf } from '../../shared/ui';
 
 @Component({
   selector: 'app-access-requests',
-  imports: [FormsModule],
+  imports: [FormsModule, Icon, PageHeader, Pager],
   template: `
-    <h1>Acceso a reportes anteriores</h1>
+    <app-page-header icon="lock" heading="Acceso a reportes anteriores" />
     @if (!isZonal()) {
       <p class="hint">
         Como pastor nuevo solo ves el directorio y los rubros. Para ver un reporte anterior, pide autorización al pastor
@@ -26,9 +30,19 @@ import { ACCESS_LABEL, AccessRequest, Church } from '../../core/models';
         </div>
       </section>
     }
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
+    <div class="toolbar">
+      <select
+        name="status"
+        aria-label="Filtrar por estado"
+        [ngModel]="status()"
+        (ngModelChange)="status.set($event); page.set(1)"
+      >
+        <option value="">Todas</option>
+        <option value="pending">Pendientes</option>
+        <option value="approved">Aprobadas</option>
+        <option value="denied">Rechazadas</option>
+      </select>
+    </div>
     <table>
       <thead>
         <tr>
@@ -40,16 +54,20 @@ import { ACCESS_LABEL, AccessRequest, Church } from '../../core/models';
         </tr>
       </thead>
       <tbody>
-        @for (r of requests(); track r.id) {
+        @for (r of shown(); track r.id) {
           <tr>
             <td>{{ churchName(r.church_id) }}</td>
             <td>{{ r.period.slice(0, 7) }}</td>
-            <td>{{ label(r.status) }}</td>
+            <td>
+              <span class="pill" [attr.data-s]="tone(r.status)">{{ label(r.status) }}</span>
+            </td>
             <td>{{ r.created_at.slice(0, 10) }}</td>
             <td>
               @if (isZonal() && r.status === 'pending') {
-                <button type="button" (click)="decide(r, true)">Aprobar</button>
-                <button type="button" class="secondary" (click)="decide(r, false)">Rechazar</button>
+                <button type="button" (click)="decide(r, true)"><app-icon name="check" /> Aprobar</button>
+                <button type="button" class="secondary" (click)="decide(r, false)">
+                  <app-icon name="close" /> Rechazar
+                </button>
               }
             </td>
           </tr>
@@ -60,6 +78,7 @@ import { ACCESS_LABEL, AccessRequest, Church } from '../../core/models';
         }
       </tbody>
     </table>
+    <app-pager [total]="found().length" [(page)]="page" />
   `,
 })
 export class AccessRequests {
@@ -68,7 +87,13 @@ export class AccessRequests {
   isZonal = computed(() => this.auth.user()?.role === 'zonal');
   churches = signal<Church[]>([]);
   requests = signal<AccessRequest[]>([]);
-  error = signal('');
+  private dialogs = inject(Dialogs);
+  private pending = inject(PendingService);
+  status = signal('');
+  page = signal(1);
+  found = computed(() => this.requests().filter((r) => !this.status() || r.status === this.status()));
+  shown = computed(() => pageOf(this.found(), this.page()));
+  tone = (s: string) => ({ pending: 'draft', approved: 'received', denied: 'returned' })[s] ?? 'draft';
   churchId = '';
   month = '';
   label = (s: string) => ACCESS_LABEL[s] ?? s;
@@ -89,18 +114,25 @@ export class AccessRequests {
 
   request() {
     if (!this.churchId || !this.month) {
-      this.error.set('Elige la iglesia y el mes.');
+      this.dialogs.error('Elige la iglesia y el mes.');
       return;
     }
-    this.error.set('');
     this.api.requestAccess(this.churchId, this.month + '-01').subscribe({
-      next: () => this.reload(),
-      error: () => this.error.set('No se pudo enviar la solicitud.'),
+      next: () => {
+        this.dialogs.success('Solicitud enviada.');
+        this.reload();
+      },
+      error: () => this.dialogs.error('No se pudo enviar la solicitud.'),
     });
   }
   decide(r: AccessRequest, approve: boolean) {
-    this.api
-      .decideAccess(r.id, approve)
-      .subscribe({ next: () => this.reload(), error: () => this.error.set('No se pudo registrar la decisión.') });
+    this.api.decideAccess(r.id, approve).subscribe({
+      next: () => {
+        this.dialogs.success(approve ? 'Acceso aprobado.' : 'Acceso rechazado.');
+        this.reload();
+        this.pending.refresh();
+      },
+      error: () => this.dialogs.error('No se pudo registrar la decisión.'),
+    });
   }
 }

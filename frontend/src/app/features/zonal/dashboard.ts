@@ -7,12 +7,13 @@ import { Analytics, Zone, money } from '../../core/models';
 import { Icon } from '../../shared/icon';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+import { PageHeader } from '../../shared/ui';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, PageHeader],
   template: `
-    <h1>Tablero de la zona</h1>
+    <app-page-header icon="chart" heading="Tablero de la zona" />
     <p class="hint">
       Cuenta solo lo que ya marcaste como recibido, más los totales históricos cargados por los pastores.
     </p>
