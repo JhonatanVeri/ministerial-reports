@@ -119,7 +119,7 @@ import { LoadState, Loading } from '../../shared/loading';
         </tbody>
       </table>
       @if (canEdit()) {
-        <button type="button" (click)="save()">Guardar totales</button>
+        <button data-tour="historical-save" type="button" (click)="save()">Guardar totales</button>
       }
       <p class="hint">Valores en pesos colombianos, sin puntos ni comas.</p>
     } @else {

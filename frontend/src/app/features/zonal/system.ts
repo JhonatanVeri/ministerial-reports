@@ -29,7 +29,7 @@ import { LoadState, Loading } from '../../shared/loading';
             <li>Revisando…</li>
           }
         </ul>
-        <button type="button" (click)="sendTest()" [disabled]="sending()">
+        <button data-tour="send-test" type="button" (click)="sendTest()" [disabled]="sending()">
           <app-icon name="send" /> Enviarme un correo de prueba
         </button>
       </section>

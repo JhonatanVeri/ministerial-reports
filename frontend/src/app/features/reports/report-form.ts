@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
+import { TourService } from '../../shared/tour';
 import { UploadQueue } from '../../core/upload-queue';
 import { Receipts } from './receipts';
 import { PendingService } from '../../core/pending';
@@ -112,7 +113,7 @@ const MOVEMENTS: [string, string][] = [
               (changed)="loadFiles()"
             />
           }
-          <button type="button" class="secondary" (click)="addService()">Agregar culto</button>
+          <button data-tour="r-services" type="button" class="secondary" (click)="addService()">Agregar culto</button>
           <label
             >Ofrenda especial dominical
             <app-help text="Se suma a las ofrendas de los cultos." />
@@ -133,7 +134,7 @@ const MOVEMENTS: [string, string][] = [
               <button type="button" class="danger" (click)="remove(r.document.donors, i)">Quitar</button>
             </div>
           }
-          <button type="button" class="secondary" (click)="addDonor()">Agregar donante</button>
+          <button data-tour="r-donors" type="button" class="secondary" (click)="addDonor()">Agregar donante</button>
           <label
             >Ofrendas varias
             <app-help text="Debe ser igual al total de ofrendas del mes, incluida la especial dominical." />
@@ -168,7 +169,7 @@ const MOVEMENTS: [string, string][] = [
               (changed)="loadFiles()"
             />
           }
-          <button type="button" class="secondary" (click)="addExpense()">Agregar gasto</button>
+          <button data-tour="r-expenses" type="button" class="secondary" (click)="addExpense()">Agregar gasto</button>
           <label
             >Balance del mes anterior
             <app-help text="Dinero que quedó en caja al cerrar el mes anterior. Se suma al balance de este mes." />
@@ -178,7 +179,7 @@ const MOVEMENTS: [string, string][] = [
       </fieldset>
 
       <section class="card">
-        <h2>
+        <h2 data-tour="r-summary">
           Resumen
           <app-help
             text="Balance en caja = balance anterior + entradas - gastos. Dineros a enviar = porcentaje del distrito, fondo E. Finca y demás rubros que se envían."
@@ -212,8 +213,8 @@ const MOVEMENTS: [string, string][] = [
 
       <div class="actions">
         @if (r.editable) {
-          <button (click)="save()" [disabled]="busy()"><app-icon name="check" /> Guardar</button>
-          <button (click)="send()" [disabled]="busy()">
+          <button data-tour="r-save" (click)="save()" [disabled]="busy()"><app-icon name="check" /> Guardar</button>
+          <button data-tour="r-send" (click)="send()" [disabled]="busy()">
             <app-icon name="send" />
             {{ r.status === 'received' || r.pending_update ? 'Enviar actualización' : 'Enviar al pastor zonal' }}
           </button>
@@ -273,6 +274,7 @@ export class ReportForm {
   eventLabel = (t: string) => EVENT_LABEL[t] ?? t;
   private drafts = inject(DraftStore);
   private uploads = inject(UploadQueue);
+  private tour = inject(TourService);
   observation = '';
   observationFile: string | null = null;
   m = money;
@@ -338,6 +340,7 @@ export class ReportForm {
           this.unsynced.set(true);
         }
         this.report.set(r);
+        if (r.editable) this.tour.offer('report');
         this.uploads.flush(r.id).then((n) => {
           if (n > 0) this.loadFiles();
         });
