@@ -29,7 +29,7 @@ import { LoadState, Loading } from '../../shared/loading';
           <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)"
         /></label>
       </section>
-      <table class="cards">
+      <table data-tour="overview" class="cards">
         <thead>
           <tr>
             <th>Iglesia</th>
@@ -67,7 +67,9 @@ import { LoadState, Loading } from '../../shared/loading';
       </table>
       @if (consolidated(); as c) {
         <section class="card">
-          <h2 class="title-icon"><app-icon name="file" /> Consolidado de la zona (reportes recibidos)</h2>
+          <h2 data-tour="consolidated" class="title-icon">
+            <app-icon name="file" /> Consolidado de la zona (reportes recibidos)
+          </h2>
           <dl>
             <dt>Reportes recibidos</dt>
             <dd>{{ c.counts['received'] }} de {{ c.counts['total'] }}</dd>

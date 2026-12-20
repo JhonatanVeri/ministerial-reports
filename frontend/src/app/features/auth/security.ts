@@ -9,7 +9,7 @@ import { PageHeader } from '../../shared/ui';
   imports: [FormsModule, PageHeader],
   template: `
     <app-page-header icon="shield" heading="Seguridad de la cuenta" />
-    <section class="card">
+    <section data-tour="two-factor" class="card">
       <h2>Verificación en dos pasos</h2>
       @if (emailCode()) {
         <p class="hint">

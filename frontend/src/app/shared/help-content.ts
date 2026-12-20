@@ -1,10 +1,9 @@
 import { Role } from '../core/models';
 
-/** One stop of the guided tour. `path` is opened and `target` is highlighted while it is shown. */
+/** One stop of the guided tour. `path` is opened and `target` is lit up while it is shown. */
 export interface TourStep {
   title: string;
   text: string;
-  how?: string[];
   path?: string;
   target?: string;
 }
@@ -16,148 +15,132 @@ export interface Faq {
   roles?: Role[];
 }
 
-const link = (path: string) => `.side a[href="${path}"]`;
+/** A menu entry: the first stop of each section. */
+const section = (path: string, title: string, text: string): TourStep => ({
+  title,
+  text,
+  path,
+  target: `.side a[href="${path}"]`,
+});
+
+/** Something inside the section that is open. */
+const inside = (path: string, name: string, title: string, text: string): TourStep => ({
+  title,
+  text,
+  path,
+  target: `[data-tour="${name}"]`,
+});
 
 const END: TourStep = {
   title: 'Cuando tengas dudas',
-  text: 'El botón «?» de la esquina abre las preguntas frecuentes, y desde ahí puedes repetir este tutorial.',
+  text: 'Este botón abre las preguntas frecuentes, y desde ahí puedes repetir el tutorial.',
   target: '.help-fab',
 };
 
+const MENU = 'El menú está a la izquierda; en el celular se abre con el botón ☰.';
+
 export const TOURS: Record<Role, TourStep[]> = {
   pastor: [
+    { title: 'Bienvenido', text: `Te muestro, paso a paso, dónde está cada cosa. ${MENU}` },
+    section('/', 'Sección «Reportes»', 'Aquí entregas el informe mensual de tu iglesia.'),
+    inside('/', 'month', 'Elige el mes', 'Escoge de qué mes es el informe que vas a hacer.'),
+    inside(
+      '/',
+      'new-report',
+      'Crea el informe',
+      'Pulsa aquí para empezar. El botón de al lado copia el informe anterior para no escribir todo otra vez. Dentro del informe te seguiré guiando.',
+    ),
+    inside('/', 'report-list', 'Tus informes', 'Aquí ves el estado de cada uno y lo abres con «Abrir».'),
     {
-      title: 'Bienvenido',
-      text: 'En pocos pasos verás cómo entregar el informe mensual de tu iglesia. El menú está a la izquierda; en el celular se abre con el botón ☰.',
-    },
-    {
-      title: '1. Crea el informe del mes',
-      text: 'En «Reportes» ves tus informes y empiezas uno nuevo.',
-      how: [
-        'Elige el mes en «Mes del reporte».',
-        'Pulsa «Nuevo reporte», o «Nuevo copiando el anterior» para no escribir todo otra vez.',
-      ],
-      path: '/',
-      target: link('/'),
-    },
-    {
-      title: '2. Llénalo',
-      text: 'Dentro del informe completa cada sección y pulsa «Guardar».',
-      how: [
-        'Agrega un renglón por cada culto, con diezmos y ofrendas.',
-        'Anota los donantes: deben sumar los diezmos del mes.',
-        'Registra los gastos. El resumen se calcula solo al guardar.',
-      ],
-      path: '/',
-      target: link('/'),
-    },
-    {
-      title: '3. Adjunta y envía',
-      text: 'Después de guardar puedes adjuntar fotos o PDF de los comprobantes (hasta 4 MB cada uno).',
-      how: [
-        'Pulsa «+ Comprobante» en el culto o gasto que corresponda.',
-        'Cuando todo cuadre, pulsa «Enviar al pastor zonal».',
-      ],
-      path: '/',
-      target: link('/'),
-    },
-    {
-      title: '4. Atiende las observaciones',
-      text: 'Si el pastor zonal devuelve el informe, te avisa la campana de arriba. Corrige, marca «Ya la atendí» y vuelve a enviarlo.',
+      title: 'Avisos',
+      text: 'La campana te avisa cuando el pastor zonal te devuelve un informe con observaciones.',
       path: '/',
       target: '[data-bell]',
     },
-    {
-      title: 'Directorio de tu iglesia',
-      text: 'Guarda aquí a las personas que diezman. Solo tu iglesia puede verlas.',
-      path: '/directory',
-      target: link('/directory'),
-    },
-    {
-      title: 'Meses anteriores',
-      text: 'Para los meses previos al sistema basta con escribir los totales.',
-      path: '/historical',
-      target: link('/historical'),
-    },
+    section('/historical', 'Sección «Meses anteriores»', 'Para los meses previos al sistema.'),
+    inside(
+      '/historical',
+      'historical-save',
+      'Guarda los totales',
+      'Escribe solo los totales de cada mes y pulsa aquí.',
+    ),
+    section('/access', 'Sección «Accesos»', 'Si eres nuevo, aquí pides ver informes anteriores.'),
+    inside('/access', 'request-access', 'Pide el acceso', 'Elige el mes y envía la solicitud al pastor zonal.'),
+    section('/directory', 'Sección «Directorio»', 'Las personas que diezman. Solo tu iglesia puede verlas.'),
+    inside('/directory', 'add-person', 'Agrega una persona', 'Con su nombre y cédula; la dirección es opcional.'),
     END,
   ],
   zonal: [
-    {
-      title: 'Bienvenido',
-      text: 'Este recorrido muestra cómo preparar tu zona y revisar los informes. El menú está a la izquierda; en el celular se abre con el botón ☰.',
-    },
-    {
-      title: '1. Crea las iglesias e invita a los pastores',
-      text: 'En «Administración» preparas tu zona.',
-      how: [
-        'En la pestaña «Iglesias» pulsa «Nueva iglesia».',
-        'Luego invita al pastor: recibirá un correo para crear su contraseña.',
-      ],
-      path: '/admin',
-      target: link('/admin'),
-    },
-    {
-      title: '2. Revisa los parámetros',
-      text: 'Confirma los porcentajes del distrito y de finca, el día límite y los rubros de gastos antes del primer informe.',
-      path: '/zone/parameters',
-      target: link('/zone/parameters'),
-    },
-    {
-      title: '3. Recibe los informes',
-      text: 'En «Mi zona» ves quién envió y quién falta.',
-      how: [
-        'Pulsa «Marcar como recibido» para abrir un informe enviado.',
-        'Si algo está mal, usa «Devolver con observaciones».',
-        'Abajo está el consolidado de la zona.',
-      ],
-      path: '/zone',
-      target: link('/zone'),
-    },
-    {
-      title: '4. Sigue la zona',
-      text: 'El «Tablero» compara meses e iglesias y descarga el consolidado en Excel o PDF.',
-      path: '/zone/dashboard',
-      target: link('/zone/dashboard'),
-    },
-    {
-      title: 'Protege tu cuenta',
-      text: 'En «Seguridad» puedes activar la verificación en dos pasos. Guarda los códigos de recuperación.',
-      path: '/security',
-      target: link('/security'),
-    },
+    { title: 'Bienvenido', text: `Te muestro cómo preparar tu zona y revisar los informes. ${MENU}` },
+    section('/admin', 'Sección «Administración»', 'Aquí preparas las iglesias y los pastores de tu zona.'),
+    inside('/admin', 'new-church', 'Crea cada iglesia', 'Empieza por aquí.'),
+    inside('/admin', 'invite-pastor', 'Invita al pastor', 'Recibirá un correo para crear su contraseña.'),
+    inside('/admin', 'tabs', 'Pestañas', 'Cambia entre iglesias, pastores e imágenes de la pantalla de ingreso.'),
+    section('/zone/parameters', 'Sección «Parámetros»', 'Revísalos antes del primer informe.'),
+    inside(
+      '/zone/parameters',
+      'save-param',
+      'Porcentajes y fecha límite',
+      'Elige el parámetro, el valor y desde qué mes aplica, y guarda.',
+    ),
+    inside('/zone/parameters', 'new-rubro', 'Rubros de gastos', 'Agrega gastos que deban salir en los informes.'),
+    section('/zone', 'Sección «Mi zona»', 'Aquí revisas lo que envían los pastores.'),
+    inside(
+      '/zone',
+      'overview',
+      'Recibe o devuelve',
+      'Pulsa «Marcar como recibido» para abrir un informe, o devuélvelo con observaciones.',
+    ),
+    inside('/zone', 'consolidated', 'Consolidado', 'La suma de los informes que ya recibiste.'),
+    section('/zone/dashboard', 'Sección «Tablero»', 'Compara meses e iglesias.'),
+    inside('/zone/dashboard', 'dash-export', 'Descargar', 'El consolidado en Excel o PDF.'),
+    section('/security', 'Sección «Seguridad»', 'Protege tu cuenta.'),
+    inside('/security', 'two-factor', 'Verificación en dos pasos', 'Actívala y guarda los códigos de recuperación.'),
     END,
   ],
   admin: [
     {
       title: 'Bienvenido',
-      text: 'Como administrador preparas las zonas y ayudas con las cuentas. No tienes acceso a los informes ni a los directorios.',
+      text: `Como administrador preparas las zonas y ayudas con las cuentas; no ves informes ni directorios. ${MENU}`,
     },
-    {
-      title: '1. Crea las zonas',
-      text: 'En «Administración» creas cada zona e invitas a su pastor zonal.',
-      how: [
-        'Pulsa «Nueva zona».',
-        'Pulsa «Invitar pastor zonal»: recibirá un correo para crear su contraseña.',
-        'La pestaña «Cuentas» sirve para desbloquear o reenviar invitaciones.',
-      ],
-      path: '/admin',
-      target: link('/admin'),
-    },
-    {
-      title: '2. Comprueba el sistema',
-      text: 'En «Estado del sistema» verificas la base de datos, el correo y los archivos, y envías un correo de prueba.',
-      path: '/system',
-      target: link('/system'),
-    },
-    {
-      title: '3. Protege tu cuenta',
-      text: 'Activa la verificación en dos pasos en «Seguridad» y guarda los códigos de recuperación.',
-      path: '/security',
-      target: link('/security'),
-    },
+    section('/admin', 'Sección «Administración»', 'Aquí creas las zonas y sus pastores zonales.'),
+    inside('/admin', 'new-zone', 'Crea la zona', 'Empieza por aquí.'),
+    inside('/admin', 'invite-zonal', 'Invita al pastor zonal', 'Recibirá un correo para crear su contraseña.'),
+    inside('/admin', 'tabs', 'Pestañas', 'En «Cuentas» desbloqueas o reenvías invitaciones.'),
+    section('/system', 'Sección «Estado del sistema»', 'Comprueba la base de datos, el correo y los archivos.'),
+    inside('/system', 'send-test', 'Correo de prueba', 'Confirma que los correos están llegando.'),
+    section('/security', 'Sección «Seguridad»', 'Protege tu cuenta.'),
+    inside('/security', 'two-factor', 'Verificación en dos pasos', 'Actívala y guarda los códigos de recuperación.'),
     END,
   ],
 };
+
+/** Shown the first time someone opens a report they can edit. */
+export const REPORT_TOUR: TourStep[] = [
+  { title: 'Así se llena el informe', text: 'Primero los datos generales, arriba; luego estas partes.' },
+  {
+    title: 'Cultos',
+    text: 'Agrega un renglón por cada culto, con su asistencia, diezmos y ofrendas.',
+    target: '[data-tour="r-services"]',
+  },
+  {
+    title: 'Donantes',
+    text: 'Anota quién diezmó. La suma debe ser igual a los diezmos del mes.',
+    target: '[data-tour="r-donors"]',
+  },
+  { title: 'Gastos', text: 'Registra los gastos del mes.', target: '[data-tour="r-expenses"]' },
+  {
+    title: 'Resumen',
+    text: 'Los totales y los dineros a enviar se calculan solos al guardar.',
+    target: '[data-tour="r-summary"]',
+  },
+  {
+    title: 'Guarda',
+    text: 'Guarda primero; después podrás adjuntar fotos o PDF de los comprobantes.',
+    target: '[data-tour="r-save"]',
+  },
+  { title: 'Envía', text: 'Cuando todo cuadre, envíalo al pastor zonal.', target: '[data-tour="r-send"]' },
+];
 
 const FIELD: Role[] = ['pastor', 'zonal'];
 const MANAGERS: Role[] = ['admin', 'zonal'];

@@ -15,7 +15,9 @@ import { LoadState, Loading } from '../../shared/loading';
   imports: [Loading, FormsModule, Icon, Modal, PageHeader],
   template: `
     <app-page-header icon="sliders" heading="Parámetros de la zona">
-      <button type="button" (click)="addingRubro.set(true)"><app-icon name="plus" /> Nuevo rubro</button>
+      <button data-tour="new-rubro" type="button" (click)="addingRubro.set(true)">
+        <app-icon name="plus" /> Nuevo rubro
+      </button>
     </app-page-header>
     @if (load$.ready()) {
       <section class="card">
@@ -61,7 +63,7 @@ import { LoadState, Loading } from '../../shared/loading';
               <option [ngValue]="c.id">{{ c.name }}</option>
             }
           </select>
-          <button type="button" (click)="saveParam()">Guardar</button>
+          <button data-tour="save-param" type="button" (click)="saveParam()">Guardar</button>
         </div>
       </section>
 

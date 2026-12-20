@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { AuthService } from '../core/auth.service';
 import { FAQS } from './help-content';
 import { Icon } from './icon';
@@ -56,6 +57,7 @@ import { matches } from './ui';
 export class HelpWidget {
   private auth = inject(AuthService);
   private tour = inject(TourService);
+  private router = inject(Router);
   open = signal(false);
   query = signal('');
 
@@ -68,6 +70,7 @@ export class HelpWidget {
 
   replay() {
     this.open.set(false);
-    this.tour.start();
+    // inside a report, repeat the explanation of the report
+    this.tour.start(this.router.url.startsWith('/reports/') ? 'report' : 'main');
   }
 }

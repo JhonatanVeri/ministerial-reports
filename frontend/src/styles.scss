@@ -22,14 +22,6 @@ body {
   background: var(--page);
   color: #20263a;
   min-height: 100vh;
-  &::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background: url('/decor.svg') center / cover no-repeat;
-    pointer-events: none;
-    z-index: 0;
-  }
 }
 app-root {
   display: block;
@@ -135,15 +127,6 @@ a {
   padding: 1.2rem 0.8rem;
   background: linear-gradient(180deg, #fff, var(--pearl));
   border-right: 1px solid var(--silver);
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0 -1px 0 auto;
-    width: 26px;
-    pointer-events: none;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 100' preserveAspectRatio='none'%3E%3Cpath d='M20 0C4 25 30 60 8 100' fill='none' stroke='%23aeb5c3' stroke-width='2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
-      center / 100% 100% no-repeat;
-  }
   .brand {
     text-align: center;
     padding-bottom: 1rem;
@@ -1374,48 +1357,68 @@ button.help {
 }
 
 /* ---- guided tour and frequent questions ---- */
+.tour-shade {
+  position: fixed;
+  inset: 0;
+  z-index: 100; /* also keeps clicks away from the page while it is being explained */
+
+  &.dim {
+    background: rgb(10 16 32 / 68%);
+  }
+}
+.tour-hole {
+  position: fixed;
+  z-index: 101;
+  box-sizing: border-box;
+  border: 3px solid #f5b800;
+  border-radius: 12px;
+  box-shadow: 0 0 0 200vmax rgb(10 16 32 / 68%);
+  pointer-events: none;
+  transition: all 0.2s ease;
+}
 .tour {
   position: fixed;
-  right: 1rem;
-  bottom: 5rem; /* above the help button */
-  z-index: 60;
-  width: min(380px, calc(100vw - 2rem));
-  max-height: 70vh;
-  overflow: auto;
-  padding: 1rem 1.25rem;
+  z-index: 102;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 16px));
+  padding: 1rem 1.2rem;
   background: #fff;
-  border: 1px solid #d8dce6;
-  border-top: 4px solid var(--c);
   border-radius: 14px;
-  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 35%);
 
   h2 {
-    margin: 0.2rem 0 0.5rem;
+    margin: 0.2rem 0 0.4rem;
     font-size: 1.15rem;
   }
-  ol {
-    padding-left: 1.2rem;
+  p {
+    margin: 0 0 0.8rem;
   }
   .hint {
     margin: 0;
+    font-size: 0.82rem;
   }
 }
 .tour-actions {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
-}
-.tour-target {
-  outline: 3px solid #f5b800;
-  outline-offset: 2px;
-  border-radius: 10px;
+
+  button {
+    margin: 0;
+  }
+  .link {
+    margin-right: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    text-decoration: underline;
+    box-shadow: none;
+  }
 }
 .content {
   padding-bottom: 5.5rem; /* the help button never hides the last control */
-}
-.shell:has(~ app-tour .tour) .content {
-  padding-bottom: 420px; /* what the card covers can still be scrolled into view */
 }
 .help-fab {
   position: fixed;
@@ -1480,13 +1483,73 @@ button.help {
     border-top: 1px solid #e3e6ee;
   }
 }
-@media (max-width: 860px) {
-  .tour {
-    right: 0.5rem;
-    bottom: 5rem;
-    width: calc(100vw - 1rem);
-    max-height: 45vh;
-    padding: 0.75rem 1rem;
-    font-size: 0.92rem;
+
+/* ---- sidebar: everything fits without a heavy scrollbar ---- */
+.side .brand {
+  padding-bottom: 0.7rem;
+
+  img.full {
+    max-width: 150px;
+    margin-bottom: 0.4rem;
   }
+  strong {
+    font-size: 1.1rem;
+  }
+}
+.side nav {
+  gap: 0.1rem;
+  margin: 0.5rem 0 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--silver) transparent;
+
+  a {
+    padding: 0.48rem 0.8rem;
+    font-size: 1rem;
+  }
+  .group {
+    margin: 0.55rem 0.8rem 0.1rem;
+  }
+}
+
+/* ---- forms: fields as wide as what goes in them ---- */
+.content input[type='month'] {
+  max-width: 280px;
+}
+.card > label input[type='number'] {
+  display: block;
+  max-width: 280px;
+}
+@media (min-width: 861px) {
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+
+    > * {
+      flex: 1 1 110px;
+      min-width: 0;
+    }
+    > button.danger {
+      flex: 0 0 auto;
+      margin: 0;
+    }
+  }
+}
+@media (max-width: 860px) {
+  .row button.danger {
+    grid-column: 1 / -1;
+    justify-self: end;
+    margin: 0;
+  }
+  /* the report keeps its buttons stuck to the bottom: the help button goes above them */
+  .shell:has(app-report-form .actions) ~ app-help-widget .help-fab {
+    bottom: 8.5rem;
+  }
+}
+app-receipts {
+  display: block;
+  margin: 0.2rem 0 0.7rem;
+}
+app-receipts + button {
+  margin-top: 0.2rem;
 }
