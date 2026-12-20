@@ -5,6 +5,7 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
 import { TourService } from '../../shared/tour';
+import { reportProblem } from './report-check';
 import { UploadQueue } from '../../core/upload-queue';
 import { Receipts } from './receipts';
 import { PendingService } from '../../core/pending';
@@ -356,6 +357,11 @@ export class ReportForm {
     this.dialogs.success(text);
     this.pending.refresh();
   }
+  private complete(r: Report): boolean {
+    const problem = reportProblem(r.document);
+    if (problem) this.fail(problem);
+    return !problem;
+  }
   private fail(text: string) {
     this.dialogs.error(text);
   }
@@ -363,6 +369,7 @@ export class ReportForm {
     if (e.status === 409) return 'Alguien más modificó este reporte. Recarga la página para ver la última versión.';
     if (e.status === 422 && (e.error?.detail as { tithes_match?: boolean })?.tithes_match !== undefined)
       return 'Los donantes y las ofrendas varias deben coincidir con lo recaudado en los cultos.';
+    if (e.error?.detail === 'Add at least one meeting date') return 'Agrega al menos un culto con su fecha.';
     return typeof e.error?.detail === 'string' ? e.error.detail : fallback;
   }
 
@@ -402,6 +409,7 @@ export class ReportForm {
 
   save() {
     const r = this.report()!;
+    if (!this.complete(r)) return;
     this.busy.set(true);
     this.api.saveReport(r.id, r.document, r.version).subscribe({
       next: (saved) => {
@@ -421,6 +429,7 @@ export class ReportForm {
   }
   async send() {
     const r = this.report()!;
+    if (!this.complete(r)) return;
     const yes = await this.dialogs.confirm({
       title: 'Enviar al pastor zonal',
       message: `Se enviará el informe de ${r.period.slice(0, 7)}. Revisa que los datos estén completos.`,
