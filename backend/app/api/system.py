@@ -56,9 +56,17 @@ def _files() -> Check:
     return Check(name=name, ok=True, detail="Cloudinary responde")
 
 
+def _secret_key() -> Check:
+    name = "Clave de seguridad"
+    if len(get_settings().secret_key) < 32:
+        detail = "SECRET_KEY es corta: usa al menos 32 caracteres en Vercel"
+        return Check(name=name, ok=False, detail=detail)
+    return Check(name=name, ok=True, detail="Longitud suficiente")
+
+
 @router.get("/status", response_model=list[Check])
 def system_status(db: DbSession) -> list[Check]:
-    return [_database(db), _email(), _files()]
+    return [_database(db), _email(), _files(), _secret_key()]
 
 
 @router.post("/test-email", status_code=202)

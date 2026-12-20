@@ -1287,3 +1287,148 @@ button.help {
     }
   }
 }
+
+/* ---------- loading skeletons ---------- */
+.sk {
+  display: block;
+  height: 14px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #e6e8ee 25%, #f4f5f8 45%, #e6e8ee 65%) 0 0 / 300% 100%;
+  animation: sk-shine 1.3s linear infinite;
+}
+.sk-title {
+  width: 180px;
+  height: 20px;
+  margin-bottom: 1rem;
+}
+.sk-field {
+  height: 40px;
+  margin-bottom: 0.8rem;
+}
+.sk-card {
+  margin-bottom: 1rem;
+  padding: 1.1rem 1.3rem;
+  border: 1px solid var(--c-line);
+  border-radius: 18px;
+  background: #fff;
+}
+.sk-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0 1rem;
+}
+.sk-row {
+  display: grid;
+  grid-template-columns: 2fr 2fr 1fr;
+  gap: 1.5rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--c-line);
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+@keyframes sk-shine {
+  to {
+    background-position: -300% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+  }
+}
+
+/* ---------- error screens ---------- */
+.card.state {
+  max-width: 460px;
+  margin: 3rem auto;
+  text-align: center;
+  .state-icon {
+    display: inline-grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    background: #fdecec;
+    color: var(--err);
+    font-size: 1.6rem;
+  }
+  .state-code {
+    margin: 0;
+    font-size: 5.5rem;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--silver);
+  }
+  a.button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.6rem;
+    padding: 0.6rem 1.2rem;
+    border-radius: 8px;
+    background: var(--c);
+    color: #fff;
+    text-decoration: none;
+  }
+}
+
+/* ---- guided tour and frequent questions ---- */
+.tour {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 60;
+  width: min(380px, calc(100vw - 2rem));
+  max-height: 70vh;
+  overflow: auto;
+  padding: 1rem 1.25rem;
+  background: #fff;
+  border: 1px solid #d8dce6;
+  border-top: 4px solid var(--c);
+  border-radius: 14px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+
+  h2 {
+    margin: 0.2rem 0 0.5rem;
+    font-size: 1.15rem;
+  }
+  ol {
+    padding-left: 1.2rem;
+  }
+  .hint {
+    margin: 0;
+  }
+}
+.tour-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.tour-target {
+  outline: 3px solid #f5b800;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+.shell:has(~ app-tour .tour) .content {
+  padding-bottom: 340px; /* what the card covers can still be scrolled into view */
+}
+.faq summary {
+  padding: 0.6rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+.faq details + details {
+  border-top: 1px solid #e3e6ee;
+}
+@media (max-width: 860px) {
+  .tour {
+    right: 0.5rem;
+    bottom: 0.5rem;
+    width: calc(100vw - 1rem);
+    max-height: 45vh;
+    padding: 0.75rem 1rem;
+    font-size: 0.92rem;
+  }
+}

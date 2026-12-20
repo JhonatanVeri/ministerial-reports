@@ -24,9 +24,9 @@ EARLIEST = date(2000, 1, 1)
 
 class HistoricalMonthIn(BaseModel):
     period: date
-    tithes: int = Field(default=0, ge=0)
-    offerings: int = Field(default=0, ge=0)
-    total_expenses: int = Field(default=0, ge=0)
+    tithes: int = Field(default=0, ge=0, le=1_000_000_000)
+    offerings: int = Field(default=0, ge=0, le=1_000_000_000)
+    total_expenses: int = Field(default=0, ge=0, le=1_000_000_000)
 
     @field_validator("period")
     @classmethod

@@ -6,12 +6,13 @@ import { PendingService } from './core/pending';
 import { DialogHost } from './shared/dialogs';
 import { Icon } from './shared/icon';
 import { GlobalSearch } from './shared/search';
+import { Tour } from './shared/tour';
 
 const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pastor zonal', pastor: 'Pastor' };
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, DialogHost, GlobalSearch],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, DialogHost, GlobalSearch, Tour],
   template: `
     @if (auth.user(); as u) {
       <div class="shell" [class.collapsed]="collapsed()">
@@ -93,6 +94,10 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
                 <app-icon name="pulse" /> <span class="label">Estado del sistema</span>
               </a>
             }
+            <p class="group">Ayuda</p>
+            <a routerLink="/help" routerLinkActive="active" title="Preguntas frecuentes">
+              <app-icon name="info" /> <span class="label">Preguntas frecuentes</span>
+            </a>
           </nav>
         </aside>
         <div class="main">
@@ -162,6 +167,7 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
     } @else {
       <router-outlet />
     }
+    <app-tour />
     <app-dialog-host />
   `,
 })

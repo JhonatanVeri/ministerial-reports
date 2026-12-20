@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models import Church, Report, ReportStatus
-from app.models.common import today_local
+from app.models.common import local_date, today_local
 from app.schemas.report import ReportListItem
 from app.services.parameters import deadline_for
 
@@ -69,7 +69,10 @@ def zone_overview(db: Session, zone_id: uuid.UUID, period: date) -> list[ReportL
             continue
         pending = report.status == ReportStatus.DRAFT
         late = max(
-            0, ((report.submitted_at.date() if report.submitted_at else today_local()) - due).days
+            0,
+            (
+                (local_date(report.submitted_at) if report.submitted_at else today_local()) - due
+            ).days,
         )
         items.append(
             ReportListItem(

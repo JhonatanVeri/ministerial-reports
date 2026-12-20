@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, require_roles
-from app.models import Church, Parameter, Role, Rubro, RubroChurch, Zone
+from app.models import Church, Parameter, Report, Role, Rubro, RubroChurch, Zone
 from app.models.common import today_local
 from app.schemas.params import ParameterIn, ParameterOut, RubroIn, RubroOut
 from app.services import access
@@ -49,6 +49,19 @@ def list_parameters(zone_id: uuid.UUID, db: DbSession, user: CurrentUser):
 @router.put("/zones/{zone_id}/parameters", response_model=ParameterOut, dependencies=[Managers])
 def put_parameter(zone_id: uuid.UUID, payload: ParameterIn, db: DbSession, user: CurrentUser):
     _zone(db, user, zone_id)
+    # Backdating is fine while setting things up, not over months that were already reviewed.
+    reviewed = db.scalar(
+        select(Report.id)
+        .join(Church, Church.id == Report.church_id)
+        .where(
+            Church.zone_id == zone_id,
+            Report.period >= month_start(payload.valid_from),
+            Report.received_at.is_not(None),
+        )
+        .limit(1)
+    )
+    if reviewed is not None:
+        raise HTTPException(409, "There are received reports from that month on")
     if payload.church_id is not None:
         church = db.get(Church, payload.church_id)
         if church is None or church.zone_id != zone_id:

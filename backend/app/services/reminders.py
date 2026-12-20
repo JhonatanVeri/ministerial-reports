@@ -1,6 +1,7 @@
 """Deadline reminders. Meant to run once a day (GitHub Actions calls the jobs endpoint)."""
 
-from datetime import date
+import logging
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -8,13 +9,14 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models import Church, Report, ReportStatus
 from app.models.common import today_local
-from app.services import notifications
+from app.services import notifications, once
 from app.services.email import get_email_sender
 from app.services.email_templates import compose, long_date, month_name
 from app.services.parameters import deadline_for, previous_month
 
 # Days relative to the deadline on which a reminder is sent (negative = before).
 REMINDER_OFFSETS = (-3, 0, 3, 7)
+logger = logging.getLogger("reminders")
 
 
 def send_due_reminders(db: Session, today: date | None = None) -> dict[str, int]:
@@ -49,27 +51,38 @@ def send_due_reminders(db: Session, today: date | None = None) -> dict[str, int]
             f"Fecha límite: {long_date(due)}.",
         ]
         site = get_settings().frontend_url
-        for pastor in notifications.pastor_users(db, church):
-            get_email_sender().send(
-                compose(
-                    pastor.email,
-                    subject,
-                    "Recordatorio de informe",
-                    [f"Hola {pastor.full_name},", *detail],
-                    button=("Ir a mis informes", site),
-                )
+        messages = [
+            compose(
+                pastor.email,
+                subject,
+                "Recordatorio de informe",
+                [f"Hola {pastor.full_name},", *detail],
+                button=("Ir a mis informes", site),
             )
-            sent += 1
+            for pastor in notifications.pastor_users(db, church)
+        ]
         if late:
-            for zonal in notifications.zonal_users(db, church):
-                get_email_sender().send(
-                    compose(
-                        zonal.email,
-                        f"[Atrasado] {subject}",
-                        "Informe atrasado en la zona",
-                        [f"Hola {zonal.full_name},", *detail],
-                        button=("Ver los informes de la zona", f"{site}/zone"),
-                    )
+            messages += [
+                compose(
+                    zonal.email,
+                    f"[Atrasado] {subject}",
+                    "Informe atrasado en la zona",
+                    [f"Hola {zonal.full_name},", *detail],
+                    button=("Ver los informes de la zona", f"{site}/zone"),
                 )
-                sent += 1
+                for zonal in notifications.zonal_users(db, church)
+            ]
+        for message in messages:
+            # running the job twice on the same day must not repeat the e-mail
+            marker = f"reminder:{church.id}:{period}:{offset}:{message.to}"
+            if once.seen(db, marker):
+                continue
+            try:
+                get_email_sender().send(message)
+            except Exception:  # noqa: BLE001 - keep going; the next run retries this one
+                logger.exception("reminder e-mail failed")
+                continue
+            once.mark(db, marker, timedelta(days=2))
+            db.commit()
+            sent += 1
     return {"emails": sent, "already_sent": skipped}

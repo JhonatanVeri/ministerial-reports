@@ -7,81 +7,87 @@ import { PendingService } from '../../core/pending';
 import { Dialogs } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
 import { PageHeader, Pager, pageOf } from '../../shared/ui';
+import { LoadState, Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-access-requests',
-  imports: [FormsModule, Icon, PageHeader, Pager],
+  imports: [Loading, FormsModule, Icon, PageHeader, Pager],
   template: `
     <app-page-header icon="lock" heading="Acceso a reportes anteriores" />
-    @if (!isZonal()) {
-      <p class="hint">
-        Como pastor nuevo solo ves el directorio y los rubros. Para ver un reporte anterior, pide autorización al pastor
-        zonal.
-      </p>
-      <section class="card">
-        <div class="row">
-          <select name="church" [(ngModel)]="churchId">
-            @for (c of churches(); track c.id) {
-              <option [value]="c.id">{{ c.name }}</option>
-            }
-          </select>
-          <input type="month" name="month" [(ngModel)]="month" />
-          <button type="button" (click)="request()">Solicitar acceso</button>
-        </div>
-      </section>
-    }
-    <div class="toolbar">
-      <select
-        name="status"
-        aria-label="Filtrar por estado"
-        [ngModel]="status()"
-        (ngModelChange)="status.set($event); page.set(1)"
-      >
-        <option value="">Todas</option>
-        <option value="pending">Pendientes</option>
-        <option value="approved">Aprobadas</option>
-        <option value="denied">Rechazadas</option>
-      </select>
-    </div>
-    <table class="cards">
-      <thead>
-        <tr>
-          <th>Iglesia</th>
-          <th>Mes</th>
-          <th>Estado</th>
-          <th>Solicitada</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of shown(); track r.id) {
-          <tr>
-            <td data-label="Iglesia">{{ churchName(r.church_id) }}</td>
-            <td data-label="Mes">{{ r.period.slice(0, 7) }}</td>
-            <td data-label="Estado">
-              <span class="pill" [attr.data-s]="tone(r.status)">{{ label(r.status) }}</span>
-            </td>
-            <td data-label="Solicitada">{{ r.created_at.slice(0, 10) }}</td>
-            <td>
-              @if (isZonal() && r.status === 'pending') {
-                <button type="button" (click)="decide(r, true)"><app-icon name="check" /> Aprobar</button>
-                <button type="button" class="secondary" (click)="decide(r, false)">
-                  <app-icon name="close" /> Rechazar
-                </button>
+    @if (load$.ready()) {
+      @if (!isZonal()) {
+        <p class="hint">
+          Como pastor nuevo solo ves el directorio y los rubros. Para ver un reporte anterior, pide autorización al
+          pastor zonal.
+        </p>
+        <section class="card">
+          <div class="row">
+            <select name="church" [(ngModel)]="churchId">
+              @for (c of churches(); track c.id) {
+                <option [value]="c.id">{{ c.name }}</option>
               }
-            </td>
-          </tr>
-        } @empty {
+            </select>
+            <input type="month" name="month" [(ngModel)]="month" />
+            <button type="button" (click)="request()">Solicitar acceso</button>
+          </div>
+        </section>
+      }
+      <div class="toolbar">
+        <select
+          name="status"
+          aria-label="Filtrar por estado"
+          [ngModel]="status()"
+          (ngModelChange)="status.set($event); page.set(1)"
+        >
+          <option value="">Todas</option>
+          <option value="pending">Pendientes</option>
+          <option value="approved">Aprobadas</option>
+          <option value="denied">Rechazadas</option>
+        </select>
+      </div>
+      <table class="cards">
+        <thead>
           <tr>
-            <td colspan="5">No hay solicitudes.</td>
+            <th>Iglesia</th>
+            <th>Mes</th>
+            <th>Estado</th>
+            <th>Solicitada</th>
+            <th></th>
           </tr>
-        }
-      </tbody>
-    </table>
-    <app-pager [total]="found().length" [(page)]="page" />
+        </thead>
+        <tbody>
+          @for (r of shown(); track r.id) {
+            <tr>
+              <td data-label="Iglesia">{{ churchName(r.church_id) }}</td>
+              <td data-label="Mes">{{ r.period.slice(0, 7) }}</td>
+              <td data-label="Estado">
+                <span class="pill" [attr.data-s]="tone(r.status)">{{ label(r.status) }}</span>
+              </td>
+              <td data-label="Solicitada">{{ r.created_at.slice(0, 10) }}</td>
+              <td>
+                @if (isZonal() && r.status === 'pending') {
+                  <button type="button" (click)="decide(r, true)"><app-icon name="check" /> Aprobar</button>
+                  <button type="button" class="secondary" (click)="decide(r, false)">
+                    <app-icon name="close" /> Rechazar
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5">No hay solicitudes.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [total]="found().length" [(page)]="page" />
+    } @else {
+      <app-loading [state]="load$" />
+    }
   `,
 })
 export class AccessRequests {
+  load$ = new LoadState();
   private api = inject(ApiService);
   private auth = inject(AuthService);
   isZonal = computed(() => this.auth.user()?.role === 'zonal');
@@ -106,7 +112,10 @@ export class AccessRequests {
     this.reload();
   }
   private reload() {
-    this.api.accessRequests().subscribe((r) => this.requests.set(r));
+    this.api
+      .accessRequests()
+      .pipe(this.load$.track())
+      .subscribe({ next: (r) => this.requests.set(r), error: () => undefined });
   }
   churchName(id: string) {
     return this.churches().find((c) => c.id === id)?.name ?? '';

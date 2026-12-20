@@ -15,6 +15,7 @@ import sys
 import time
 
 from playwright.sync_api import Page, expect, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 BASE = os.environ.get("BASE_URL", "http://localhost:4200")
 BACKEND = os.environ.get("BACKEND_DIR", "backend")
@@ -44,6 +45,7 @@ def accept_notice(page: Page) -> None:
     if page.url.endswith("/privacy"):
         page.click("button:has-text('Acepto y continúo')")
         page.wait_for_url(re.compile(r"/(admin)?$"))
+    skip_tour(page)
 
 
 def login(page: Page, email: str) -> None:
@@ -52,6 +54,18 @@ def login(page: Page, email: str) -> None:
     page.fill("input[name=password]", PASSWORD)
     page.click("button:has-text('Ingresar')")
     page.wait_for_load_state("networkidle")
+    if page.url.rstrip("/").endswith(("/privacy", "/login")) is False:
+        skip_tour(page)
+
+
+def skip_tour(page: Page) -> None:
+    """The tutorial opens on each person's first visit."""
+    skip = page.locator("button[data-tour-skip]")
+    try:
+        skip.wait_for(timeout=2000)
+    except PlaywrightTimeout:
+        return
+    skip.click()
 
 
 def confirm(page: Page) -> None:

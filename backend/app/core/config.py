@@ -29,7 +29,7 @@ class Settings(BaseSettings):
 
     storage_backend: str = "memory"  # "memory" | "cloudinary"
     cloudinary_url: str = ""
-    max_upload_mb: int = 5
+    max_upload_mb: int = 4  # Vercel rejects bodies over 4.5 MB
     max_attachments_per_item: int = 5
     # Archive of old receipts in Google Drive ("none" disables it)
     drive_backend: str = "none"
