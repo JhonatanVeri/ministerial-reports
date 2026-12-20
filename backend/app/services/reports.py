@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import asdict
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 
 from fastapi import HTTPException, status
 from sqlalchemy import func, select, update
@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.models import (
     AccessRequest,
     AccessRequestStatus,
+    Attachment,
     Church,
     DirectoryEntry,
     ExpenseLine,
@@ -21,11 +22,12 @@ from app.models import (
     ReportDonor,
     ReportEvent,
     ReportStatus,
+    Rubro,
     ServiceRow,
     User,
 )
-from app.models.common import today_local, utcnow
-from app.schemas.report import ReportDocument, ReportUpdate
+from app.models.common import local_date, today_local, utcnow
+from app.schemas.report import MAX_MONEY, ReportDocument, ReportUpdate
 from app.services import access, attachments, notifications
 from app.services.calculations import ManualLine, Summary, SummaryInput, build_summary
 from app.services.parameters import (
@@ -82,9 +84,8 @@ def summary_to_dict(summary: Summary) -> dict:
 def late_days(report: Report) -> int:
     if report.due_date is None:
         return 0
-    reference = report.submitted_at.date() if report.submitted_at else today_local()
-    if report.status in (ReportStatus.DRAFT, ReportStatus.RETURNED) and report.submitted_at is None:
-        reference = today_local()
+    # lateness is about the first delivery: later updates do not change it
+    reference = local_date(report.submitted_at) if report.submitted_at else today_local()
     return max(0, (reference - report.due_date).days)
 
 
@@ -380,6 +381,15 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
                 status.HTTP_400_BAD_REQUEST, "A donor is not in this church's directory"
             )
 
+    rubro_ids = {e.rubro_id for e in payload.expenses if e.rubro_id}
+    if rubro_ids:
+        zone_id = db.get(Church, report.church_id).zone_id
+        known = set(
+            db.scalars(select(Rubro.id).where(Rubro.zone_id == zone_id, Rubro.id.in_(rubro_ids)))
+        )
+        if known != rubro_ids:
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown expense category")
+
     removed = _sync(
         db,
         report,
@@ -413,6 +423,9 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
         except HTTPException:
             db.rollback()
             raise
+    if abs(compute_summary(db, report).cash_balance) > MAX_MONEY:
+        db.rollback()  # next month could not store it as its previous balance
+        raise HTTPException(422, "The amounts add up to more than the system can hold")
     # Only after validation: deleting stored files cannot be rolled back.
     attachments.purge_lines(db, report.id, removed)
     if report.status == ReportStatus.SUBMITTED:
@@ -426,7 +439,32 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
 def build_snapshot(db: Session, report: Report) -> dict:
     db.refresh(report)
     document = ReportDocument.model_validate(report).model_dump(mode="json")
-    return {"document": document, "summary": summary_to_dict(compute_summary(db, report))}
+    files = db.scalars(select(Attachment.id).where(Attachment.report_id == report.id))
+    return {
+        "document": document,
+        "summary": summary_to_dict(compute_summary(db, report)),
+        "attachments": [str(file_id) for file_id in files],
+    }
+
+
+def sent_with(report: Report, attachment: Attachment) -> bool:
+    """Whether the receipt belongs to the copy the zonal pastor is looking at."""
+    listed = (report.snapshot or {}).get("attachments")
+    if listed is not None:
+        return str(attachment.id) in listed
+    # copies sent before the list was recorded
+    return report.submitted_at is None or _utc(attachment.created_at) <= _utc(report.submitted_at)
+
+
+def refresh_sent_copy(db: Session, report: Report) -> None:
+    """While sent but not yet received, what changes shows up directly."""
+    if report.status == ReportStatus.SUBMITTED:
+        db.flush()
+        report.snapshot = build_snapshot(db, report)
+
+
+def _utc(moment: datetime) -> datetime:
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 # ---------- workflow ----------
@@ -437,7 +475,7 @@ def submit_report(db: Session, user: User, report: Report) -> Report:
     _ensure_sendable(db, report)
     was_received = report.received_at is not None
     report.snapshot = build_snapshot(db, report)
-    report.submitted_at = utcnow()
+    report.submitted_at = report.submitted_at or utcnow()
     report.status = ReportStatus.RECEIVED if was_received else ReportStatus.SUBMITTED
     event = "update_sent" if was_received else "submitted"
     record_event(db, report, user, event, {"version": report.version})
@@ -470,6 +508,12 @@ def return_report(
     _lock(db, report)
     if report.status not in (ReportStatus.SUBMITTED, ReportStatus.RECEIVED):
         raise HTTPException(status.HTTP_409_CONFLICT, "Only sent reports can be returned")
+    if attachment_id is not None:
+        attachment = db.get(Attachment, attachment_id)
+        if attachment is None or attachment.report_id != report.id:
+            raise HTTPException(
+                status.HTTP_400_BAD_REQUEST, "That receipt is not part of this report"
+            )
     observation = Observation(
         report_id=report.id, author_id=user.id, text=text, attachment_id=attachment_id
     )

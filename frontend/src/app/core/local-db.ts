@@ -28,6 +28,13 @@ async function run<T>(store: Store, mode: IDBTransactionMode, op: (s: IDBObjectS
 }
 
 export const localDb = {
+  async clear(store: Store): Promise<void> {
+    if (!available()) {
+      memory[store].clear();
+      return;
+    }
+    await run(store, 'readwrite', (s) => s.clear());
+  },
   async get<T>(store: Store, key: string): Promise<T | null> {
     if (!available()) return (memory[store].get(key) as T) ?? null;
     return ((await run<T | undefined>(store, 'readonly', (s) => s.get(key))) as T) ?? null;

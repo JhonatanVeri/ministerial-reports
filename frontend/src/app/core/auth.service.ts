@@ -3,7 +3,9 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { tap } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { claimDeviceData, hasUnsentWork, wipeDeviceData } from './device-data';
 import { TokenOut, User } from './models';
+import { Dialogs } from '../shared/dialogs';
 
 const KEY = 'mr.session';
 
@@ -11,6 +13,7 @@ const KEY = 'mr.session';
 export class AuthService {
   private http = inject(HttpClient);
   private router = inject(Router);
+  private dialogs = inject(Dialogs);
   private state = signal<{ token: string; user: User } | null>(this.restore());
 
   readonly user = computed(() => this.state()?.user ?? null);
@@ -28,6 +31,7 @@ export class AuthService {
     const value = { token: out.access_token, user: out.user };
     this.state.set(value);
     localStorage.setItem(KEY, JSON.stringify(value));
+    void claimDeviceData(out.user.id);
   }
 
   login(email: string, password: string, code?: string) {
@@ -89,7 +93,18 @@ export class AuthService {
     localStorage.removeItem(KEY);
     this.router.navigateByUrl('/login');
   }
-  logout() {
+  async logout() {
+    // Signing out removes what is kept on this device; warn before unsent work is lost.
+    if (await hasUnsentWork()) {
+      const yes = await this.dialogs.confirm({
+        title: 'Hay cambios sin subir',
+        message: 'Si cierras sesión se borran de este equipo los cambios y comprobantes que no se han subido.',
+        confirmLabel: 'Cerrar y borrar',
+        danger: true,
+      });
+      if (!yes) return;
+    }
+    await wipeDeviceData();
     this.http
       .post(`${environment.apiUrl}/auth/logout`, {})
       .subscribe({ complete: () => this.clear(), error: () => this.clear() });

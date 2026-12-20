@@ -1,3 +1,4 @@
+import { tap } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -7,160 +8,168 @@ import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
 import { Dialogs, Modal } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
 import { PageHeader } from '../../shared/ui';
+import { LoadState, Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-parameters',
-  imports: [FormsModule, Icon, Modal, PageHeader],
+  imports: [Loading, FormsModule, Icon, Modal, PageHeader],
   template: `
     <app-page-header icon="sliders" heading="Parámetros de la zona">
       <button type="button" (click)="addingRubro.set(true)"><app-icon name="plus" /> Nuevo rubro</button>
     </app-page-header>
-
-    <section class="card">
-      <h2>Porcentajes y fecha límite</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Parámetro</th>
-            <th>Valor</th>
-            <th>Redondeo</th>
-            <th>Desde</th>
-            <th>Hasta</th>
-            <th>Iglesia</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (p of params(); track p.id) {
+    @if (load$.ready()) {
+      <section class="card">
+        <h2>Porcentajes y fecha límite</h2>
+        <table>
+          <thead>
             <tr>
-              <td>{{ label(p.key) }}</td>
-              <td>{{ shown(p) }}</td>
-              <td>{{ p.round_to || '' }}</td>
-              <td>{{ p.valid_from }}</td>
-              <td>{{ p.valid_to ?? 'vigente' }}</td>
-              <td>{{ churchName(p.church_id) }}</td>
+              <th>Parámetro</th>
+              <th>Valor</th>
+              <th>Redondeo</th>
+              <th>Desde</th>
+              <th>Hasta</th>
+              <th>Iglesia</th>
             </tr>
-          }
-        </tbody>
-      </table>
-      <h3>Cambiar un valor</h3>
-      <p class="hint">El cambio aplica desde el mes indicado; los meses anteriores no se modifican.</p>
-      <div class="row">
-        <select name="key" [(ngModel)]="form.key">
-          <option value="district_pct">Porcentaje Distrito (%)</option>
-          <option value="finca_pct">Fondo E. Finca (%)</option>
-          <option value="deadline_day">Día límite (1-28)</option>
-        </select>
-        <input type="number" name="value" step="0.01" min="0" placeholder="Valor" [(ngModel)]="form.value" />
-        <input type="number" name="round" min="0" placeholder="Redondeo (ej. 1000)" [(ngModel)]="form.round_to" />
-        <input type="month" name="from" [(ngModel)]="form.valid_from" />
-        <select name="church" [(ngModel)]="form.church_id">
-          <option [ngValue]="null">Toda la zona</option>
-          @for (c of churches(); track c.id) {
-            <option [ngValue]="c.id">{{ c.name }}</option>
-          }
-        </select>
-        <button type="button" (click)="saveParam()">Guardar</button>
-      </div>
-    </section>
-
-    <section class="card">
-      <h2>Archivo de comprobantes en Google Drive</h2>
-      <p class="hint">
-        Los comprobantes de más de 90 días se copian a la cuenta de Drive de la zona y se borran del almacenamiento de
-        trabajo. Estado:
-        <strong>{{ drive()?.configured ? 'conectado (carpeta ' + drive()?.folder_id + ')' : 'sin configurar' }}</strong>
-      </p>
-      <div class="row">
-        <input
-          name="dtoken"
-          type="password"
-          placeholder="Token de actualización de Google"
-          [(ngModel)]="driveForm.token"
-          autocomplete="off"
-        />
-        <input name="dfolder" placeholder="ID de la carpeta de Drive" [(ngModel)]="driveForm.folder" />
-        <button type="button" (click)="saveDrive()">Conectar Drive</button>
-      </div>
-      <p class="hint">Cómo obtener el token y la carpeta: guía de despliegue, sección «Google Drive archive».</p>
-    </section>
-
-    <section class="card">
-      <h2>Rubros de gastos</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Nombre</th>
-            <th>Tipo</th>
-            <th>Aplica a</th>
-            <th>Desde</th>
-            <th>Hasta</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (r of rubros(); track r.id) {
-            <tr>
-              <td>{{ r.name }}</td>
-              <td>
-                {{ r.kind === 'percent' ? r.value_bp / 100 + ' %' : 'Valor libre' }}{{ r.is_sent ? ' · se envía' : '' }}
-              </td>
-              <td>{{ r.applies_to_all ? 'Todas' : r.church_ids.length + ' iglesias' }}</td>
-              <td>{{ r.first_period.slice(0, 7) }}</td>
-              <td>{{ r.last_period?.slice(0, 7) ?? 'permanente' }}</td>
-              <td>
-                @if (!r.last_period) {
-                  <button type="button" class="secondary" (click)="end(r)">Terminar</button>
-                }
-              </td>
-            </tr>
-          }
-        </tbody>
-      </table>
-    </section>
-    @if (addingRubro()) {
-      <app-modal heading="Nuevo rubro" (closed)="addingRubro.set(false)">
+          </thead>
+          <tbody>
+            @for (p of params(); track p.id) {
+              <tr>
+                <td>{{ label(p.key) }}</td>
+                <td>{{ shown(p) }}</td>
+                <td>{{ p.round_to || '' }}</td>
+                <td>{{ p.valid_from }}</td>
+                <td>{{ p.valid_to ?? 'vigente' }}</td>
+                <td>{{ churchName(p.church_id) }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <h3>Cambiar un valor</h3>
+        <p class="hint">El cambio aplica desde el mes indicado; los meses anteriores no se modifican.</p>
         <div class="row">
-          <input name="rname" placeholder="Nombre (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
-          <select name="rkind" [(ngModel)]="rubro.kind">
-            <option value="free_amount">Valor libre</option>
-            <option value="percent">Porcentaje</option>
+          <select name="key" [(ngModel)]="form.key">
+            <option value="district_pct">Porcentaje Distrito (%)</option>
+            <option value="finca_pct">Fondo E. Finca (%)</option>
+            <option value="deadline_day">Día límite (1-28)</option>
           </select>
-          @if (rubro.kind === 'percent') {
+          <input type="number" name="value" step="0.01" min="0" placeholder="Valor" [(ngModel)]="form.value" />
+          <input type="number" name="round" min="0" placeholder="Redondeo (ej. 1000)" [(ngModel)]="form.round_to" />
+          <input type="month" name="from" [(ngModel)]="form.valid_from" />
+          <select name="church" [(ngModel)]="form.church_id">
+            <option [ngValue]="null">Toda la zona</option>
+            @for (c of churches(); track c.id) {
+              <option [ngValue]="c.id">{{ c.name }}</option>
+            }
+          </select>
+          <button type="button" (click)="saveParam()">Guardar</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Archivo de comprobantes en Google Drive</h2>
+        <p class="hint">
+          Los comprobantes de más de 90 días se copian a la cuenta de Drive de la zona y se borran del almacenamiento de
+          trabajo. Estado:
+          <strong>{{
+            drive()?.configured ? 'conectado (carpeta ' + drive()?.folder_id + ')' : 'sin configurar'
+          }}</strong>
+        </p>
+        <div class="row">
+          <input
+            name="dtoken"
+            type="password"
+            placeholder="Token de actualización de Google"
+            [(ngModel)]="driveForm.token"
+            autocomplete="off"
+          />
+          <input name="dfolder" placeholder="ID de la carpeta de Drive" [(ngModel)]="driveForm.folder" />
+          <button type="button" (click)="saveDrive()">Conectar Drive</button>
+        </div>
+        <p class="hint">Cómo obtener el token y la carpeta: guía de despliegue, sección «Google Drive archive».</p>
+      </section>
+
+      <section class="card">
+        <h2>Rubros de gastos</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Nombre</th>
+              <th>Tipo</th>
+              <th>Aplica a</th>
+              <th>Desde</th>
+              <th>Hasta</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of rubros(); track r.id) {
+              <tr>
+                <td>{{ r.name }}</td>
+                <td>
+                  {{ r.kind === 'percent' ? r.value_bp / 100 + ' %' : 'Valor libre'
+                  }}{{ r.is_sent ? ' · se envía' : '' }}
+                </td>
+                <td>{{ r.applies_to_all ? 'Todas' : r.church_ids.length + ' iglesias' }}</td>
+                <td>{{ r.first_period.slice(0, 7) }}</td>
+                <td>{{ r.last_period?.slice(0, 7) ?? 'permanente' }}</td>
+                <td>
+                  @if (!r.last_period) {
+                    <button type="button" class="secondary" (click)="end(r)">Terminar</button>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </section>
+      @if (addingRubro()) {
+        <app-modal heading="Nuevo rubro" (closed)="addingRubro.set(false)">
+          <div class="row">
+            <input name="rname" placeholder="Nombre (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
+            <select name="rkind" [(ngModel)]="rubro.kind">
+              <option value="free_amount">Valor libre</option>
+              <option value="percent">Porcentaje</option>
+            </select>
+            @if (rubro.kind === 'percent') {
+              <input
+                type="number"
+                name="rpct"
+                step="0.01"
+                min="0"
+                placeholder="% sobre ingresos"
+                [(ngModel)]="rubro.percent"
+              />
+            }
             <input
               type="number"
-              name="rpct"
-              step="0.01"
-              min="0"
-              placeholder="% sobre ingresos"
-              [(ngModel)]="rubro.percent"
+              name="rmonths"
+              min="1"
+              placeholder="Meses (vacío = permanente)"
+              [(ngModel)]="rubro.months"
             />
+            <label><input type="checkbox" name="rsent" [(ngModel)]="rubro.is_sent" /> Se envía</label>
+            <label><input type="checkbox" name="rall" [(ngModel)]="rubro.all" /> Todas las iglesias</label>
+          </div>
+          @if (!rubro.all) {
+            <fieldset>
+              @for (c of churches(); track c.id) {
+                <label
+                  ><input type="checkbox" [checked]="rubro.churches.has(c.id)" (change)="toggle(c.id)" />
+                  {{ c.name }}</label
+                >
+              }
+            </fieldset>
           }
-          <input
-            type="number"
-            name="rmonths"
-            min="1"
-            placeholder="Meses (vacío = permanente)"
-            [(ngModel)]="rubro.months"
-          />
-          <label><input type="checkbox" name="rsent" [(ngModel)]="rubro.is_sent" /> Se envía</label>
-          <label><input type="checkbox" name="rall" [(ngModel)]="rubro.all" /> Todas las iglesias</label>
-        </div>
-        @if (!rubro.all) {
-          <fieldset>
-            @for (c of churches(); track c.id) {
-              <label
-                ><input type="checkbox" [checked]="rubro.churches.has(c.id)" (change)="toggle(c.id)" />
-                {{ c.name }}</label
-              >
-            }
-          </fieldset>
-        }
-        <button type="button" (click)="createRubro()">Crear rubro</button>
-      </app-modal>
+          <button type="button" (click)="createRubro()">Crear rubro</button>
+        </app-modal>
+      }
+    } @else {
+      <app-loading [state]="load$" kind="form" />
     }
   `,
 })
 export class Parameters {
+  load$ = new LoadState();
   private api = inject(ApiService);
   private zone!: Zone;
   params = signal<Parameter[]>([]);
@@ -191,14 +200,19 @@ export class Parameters {
   constructor() {
     inject(HttpClient)
       .get<Zone[]>(`${environment.apiUrl}/zones`)
-      .subscribe((z) => {
-        this.zone = z[0];
-        this.reload();
+      .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
+      .subscribe((zones) => {
+        this.zone = zones[0];
+        if (zones[0]) this.reload();
+        else this.load$.done();
       });
     this.api.churches().subscribe((c) => this.churches.set(c));
   }
   private reload() {
-    this.api.parameters(this.zone.id).subscribe((p) => this.params.set(p));
+    this.api
+      .parameters(this.zone.id)
+      .pipe(this.load$.track())
+      .subscribe({ next: (p) => this.params.set(p), error: () => undefined });
     this.api.rubros(this.zone.id).subscribe((r) => this.rubros.set(r));
     this.api.zoneDrive(this.zone.id).subscribe((d) => this.drive.set(d));
   }

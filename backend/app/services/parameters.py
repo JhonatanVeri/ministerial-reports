@@ -63,13 +63,19 @@ def set_parameter(
     scope.append(
         Parameter.church_id.is_(None) if church_id is None else Parameter.church_id == church_id
     )
+    valid_to = None
     for row in db.scalars(
         select(Parameter).where(
             *scope, or_(Parameter.valid_to.is_(None), Parameter.valid_to >= valid_from)
         )
     ):
-        if row.valid_from >= valid_from:
-            db.delete(row)  # same-day correction or a rule scheduled further ahead
+        if row.valid_from == valid_from:
+            valid_to = row.valid_to
+            db.delete(row)  # same-day correction
+        elif row.valid_from > valid_from:
+            # a change already scheduled further ahead stays; the new value ends before it
+            end = row.valid_from - timedelta(days=1)
+            valid_to = end if valid_to is None else min(valid_to, end)
         else:
             row.valid_to = valid_from - timedelta(days=1)
     parameter = Parameter(
@@ -79,6 +85,7 @@ def set_parameter(
         value=value,
         round_to=round_to,
         valid_from=valid_from,
+        valid_to=valid_to,
     )
     db.add(parameter)
     db.commit()

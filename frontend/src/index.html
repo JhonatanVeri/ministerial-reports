@@ -8,9 +8,35 @@
     <meta name="theme-color" content="#1b2a4a" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="manifest" href="manifest.webmanifest" />
+    <style>
+      .boot {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+      }
+      .boot i {
+        display: block;
+        height: 64px;
+        margin-bottom: 1rem;
+        border-radius: 14px;
+        background: #e9ebf0;
+        animation: boot 1.2s ease-in-out infinite alternate;
+      }
+      .boot .boot-head {
+        width: 45%;
+        height: 36px;
+      }
+      @keyframes boot {
+        to {
+          opacity: 0.5;
+        }
+      }
+    </style>
   </head>
   <body>
-    <app-root></app-root>
+    <app-root>
+      <div class="boot" role="status" aria-label="Cargando"><i class="boot-head"></i><i></i><i></i><i></i></div>
+    </app-root>
     <noscript>Please enable JavaScript to continue using this application.</noscript>
   </body>
 </html>

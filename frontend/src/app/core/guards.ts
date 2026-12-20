@@ -20,5 +20,5 @@ export const hasRole =
   (...roles: Role[]): CanActivateFn =>
   () => {
     const role = inject(AuthService).user()?.role;
-    return (role && roles.includes(role)) || inject(Router).parseUrl('/');
+    return (role && roles.includes(role)) || inject(Router).parseUrl('/forbidden');
   };

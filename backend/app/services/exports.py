@@ -3,6 +3,7 @@
 import io
 from datetime import date
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 from openpyxl import Workbook
 from openpyxl.drawing.image import Image as XlImage
@@ -85,6 +86,15 @@ def _expense_rows(document: dict, summary: dict) -> list[tuple[str, int]]:
     rows += [(line["name"], line["amount"]) for line in summary["percent_lines"]]
     rows += [(e["name"], e["amount"]) for e in document["expenses"]]
     return rows
+
+
+def _no_formulas(wb: Workbook) -> None:
+    """Names and places are typed by people: a leading "=" must never become a formula."""
+    for sheet in wb.worksheets:
+        for row in sheet.iter_rows():
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
 
 
 # ------------------------------------------------------------------ Excel
@@ -201,6 +211,7 @@ def build_xlsx(church: str, period: date, document: dict, summary: dict) -> byte
         for cells in sheet.iter_rows():
             for cell in cells:
                 cell.alignment = Alignment(vertical="center")
+    _no_formulas(wb)
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()
@@ -235,8 +246,9 @@ def build_pdf(church: str, period: date, document: dict, summary: dict) -> bytes
         story.append(Paragraph(subtitle, title))
         story.append(
             Paragraph(
-                f"<b>Iglesia:</b> {church} &nbsp; <b>Lugar:</b> {document['place']} &nbsp; "
-                f"<b>Pastor:</b> {document['pastor_name']} &nbsp; "
+                f"<b>Iglesia:</b> {escape(church)} &nbsp; "
+                f"<b>Lugar:</b> {escape(document['place'])} &nbsp; "
+                f"<b>Pastor:</b> {escape(document['pastor_name'])} &nbsp; "
                 f"<b>Mes:</b> {month_label(period)}",
                 small,
             )
@@ -408,6 +420,7 @@ def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
         for offset, values in enumerate(pending, start=2):
             for index, value in enumerate(values, start=1):
                 ws.cell(row=row + offset, column=index, value=value)
+    _no_formulas(wb)
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()
@@ -431,7 +444,9 @@ def build_consolidated_pdf(zone: str, period: date, data: dict) -> bytes:
     if logo:
         story.append(Image(str(logo), width=1.6 * cm, height=1.6 * cm, hAlign="LEFT"))
     story.append(Paragraph("<br/>".join(ORG_LINES), small))
-    story.append(Paragraph(f"CONSOLIDADO — {zone.upper()} — {month_label(period).upper()}", title))
+    story.append(
+        Paragraph(f"CONSOLIDADO — {escape(zone.upper())} — {month_label(period).upper()}", title)
+    )
     counts = data["counts"]
     story.append(
         Paragraph(

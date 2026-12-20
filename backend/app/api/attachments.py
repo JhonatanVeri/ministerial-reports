@@ -94,6 +94,7 @@ async def upload_attachment(
     )
     db.add(attachment)
     report_service.mark_changed_after_review(report)
+    report_service.refresh_sent_copy(db, report)
     report_service.record_event(
         db, report, user, "attachment_added", {"name": attachment.original_name, "line": line_type}
     )
@@ -107,14 +108,17 @@ async def upload_attachment(
     dependencies=[FieldStaff],
 )
 def list_attachments(report_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    report, _ = report_service.get_report(db, user, report_id)
+    report, live = report_service.get_report(db, user, report_id)
     stmt = select(Attachment).where(Attachment.report_id == report.id)
-    return list(db.scalars(stmt.order_by(Attachment.created_at)))
+    files = db.scalars(stmt.order_by(Attachment.created_at))
+    return [f for f in files if live or report_service.sent_with(report, f)]
 
 
 @router.get("/attachments/{attachment_id}/download", dependencies=[FieldStaff])
 def download_attachment(attachment_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    attachment, _, _ = _attachment_for(db, user, attachment_id)
+    attachment, report, live = _attachment_for(db, user, attachment_id)
+    if not live and not report_service.sent_with(report, attachment):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Attachment not found")
     if attachment.archived_at is not None:
         if attachment.drive_url:
             # Archived copies live in the zone's Google Drive; opening them needs Drive access.
@@ -145,6 +149,7 @@ def delete_attachment(attachment_id: uuid.UUID, db: DbSession, user: CurrentUser
     )
     service.remove_attachment(db, attachment)
     report_service.mark_changed_after_review(report)
+    report_service.refresh_sent_copy(db, report)
     db.commit()
 
 

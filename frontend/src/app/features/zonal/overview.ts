@@ -1,3 +1,4 @@
+import { tap } from 'rxjs';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -9,107 +10,114 @@ import { Dialogs, Modal } from '../../shared/dialogs';
 import { PageHeader, StatusPill } from '../../shared/ui';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
+import { LoadState, Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-overview',
-  imports: [FormsModule, RouterLink, Icon, Modal, PageHeader, StatusPill],
+  imports: [Loading, FormsModule, RouterLink, Icon, Modal, PageHeader, StatusPill],
   template: `
     <app-page-header
       icon="home"
       heading="Iglesia Cristiana Cuadrangular"
       [subtitle]="churchName() || zone()?.name || ''"
     />
-    <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
-    <section class="card">
-      <label
-        ><span class="title-icon"><app-icon name="calendar" /> <strong>Mes</strong></span>
-        <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)"
-      /></label>
-    </section>
-    <table class="cards">
-      <thead>
-        <tr>
-          <th>Iglesia</th>
-          <th>Pastor</th>
-          <th>Estado</th>
-          <th>Retraso</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of items(); track r.church_id) {
-          <tr [class.missing]="r.status === 'missing'">
-            <td data-label="Iglesia">{{ r.church_name }}</td>
-            <td data-label="Pastor">{{ r.pastor_name }}</td>
-            <td data-label="Estado">
-              <app-status [status]="r.status" />
-              @if (r.pending_update) {
-                <em>(actualización pendiente)</em>
-              }
-            </td>
-            <td data-label="Retraso">{{ r.late_days > 0 ? r.late_days + ' días' : '' }}</td>
-            <td>
-              @if (r.id && r.status === 'submitted') {
-                <button type="button" (click)="receive(r)"><app-icon name="check" /> Marcar como recibido</button>
-                <button type="button" class="secondary" (click)="startReturn(r)">
-                  <app-icon name="history" /> Devolver
-                </button>
-              } @else if (r.id && r.status !== 'returned') {
-                <a class="action" [routerLink]="['/reports', r.id]"><app-icon name="eye" /> Abrir</a>
-              }
-            </td>
-          </tr>
-        }
-      </tbody>
-    </table>
-    @if (consolidated(); as c) {
+    @if (load$.ready()) {
+      <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
       <section class="card">
-        <h2 class="title-icon"><app-icon name="file" /> Consolidado de la zona (reportes recibidos)</h2>
-        <dl>
-          <dt>Reportes recibidos</dt>
-          <dd>{{ c.counts['received'] }} de {{ c.counts['total'] }}</dd>
-          <dt>Diezmos</dt>
-          <dd>{{ m(c.totals['tithes']) }}</dd>
-          <dt>Ofrendas</dt>
-          <dd>{{ m(c.totals['offerings']) }}</dd>
-          <dt>Total entradas</dt>
-          <dd>{{ m(c.totals['total_entries']) }}</dd>
-          <dt>Porcentaje Distrito</dt>
-          <dd>{{ m(c.totals['district']) }}</dd>
-          <dt>Fondo E. Finca</dt>
-          <dd>{{ m(c.totals['finca']) }}</dd>
-          <dt class="total">Total a enviar</dt>
-          <dd class="total">{{ m(c.totals['total_to_send']) }}</dd>
-          <dt>Bautizados en agua</dt>
-          <dd>{{ c.totals['baptized_water'] }}</dd>
-          <dt>Convertidos</dt>
-          <dd>{{ c.totals['converts'] }}</dd>
-        </dl>
-        <p class="note">
-          <app-icon name="info" /> Solo suma los reportes que ya marcaste como recibidos, con su última versión enviada.
-        </p>
-      </section>
-    }
-    <p class="summary-line">
-      <app-icon name="check" /> Recibidos: {{ count('received') }} · Enviados por revisar: {{ count('submitted') }} ·
-      Sin reporte:
-      {{ count('missing') }}
-    </p>
-    @if (returning(); as r) {
-      <app-modal [heading]="'Devolver a ' + r.church_name" (closed)="returning.set(null)">
         <label
-          >Observaciones para el pastor
-          <textarea name="obs" rows="4" [(ngModel)]="observation"></textarea>
-        </label>
-        <div class="modal-actions">
-          <button type="button" class="secondary" (click)="returning.set(null)">Cancelar</button>
-          <button type="button" (click)="sendReturn(r)">Enviar observaciones</button>
-        </div>
-      </app-modal>
+          ><span class="title-icon"><app-icon name="calendar" /> <strong>Mes</strong></span>
+          <input type="month" name="month" [ngModel]="month()" (ngModelChange)="change($event)"
+        /></label>
+      </section>
+      <table class="cards">
+        <thead>
+          <tr>
+            <th>Iglesia</th>
+            <th>Pastor</th>
+            <th>Estado</th>
+            <th>Retraso</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of items(); track r.church_id) {
+            <tr [class.missing]="r.status === 'missing'">
+              <td data-label="Iglesia">{{ r.church_name }}</td>
+              <td data-label="Pastor">{{ r.pastor_name }}</td>
+              <td data-label="Estado">
+                <app-status [status]="r.status" />
+                @if (r.pending_update) {
+                  <em>(actualización pendiente)</em>
+                }
+              </td>
+              <td data-label="Retraso">{{ r.late_days > 0 ? r.late_days + ' días' : '' }}</td>
+              <td>
+                @if (r.id && r.status === 'submitted') {
+                  <button type="button" (click)="receive(r)"><app-icon name="check" /> Marcar como recibido</button>
+                  <button type="button" class="secondary" (click)="startReturn(r)">
+                    <app-icon name="history" /> Devolver
+                  </button>
+                } @else if (r.id && r.status !== 'returned') {
+                  <a class="action" [routerLink]="['/reports', r.id]"><app-icon name="eye" /> Abrir</a>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (consolidated(); as c) {
+        <section class="card">
+          <h2 class="title-icon"><app-icon name="file" /> Consolidado de la zona (reportes recibidos)</h2>
+          <dl>
+            <dt>Reportes recibidos</dt>
+            <dd>{{ c.counts['received'] }} de {{ c.counts['total'] }}</dd>
+            <dt>Diezmos</dt>
+            <dd>{{ m(c.totals['tithes']) }}</dd>
+            <dt>Ofrendas</dt>
+            <dd>{{ m(c.totals['offerings']) }}</dd>
+            <dt>Total entradas</dt>
+            <dd>{{ m(c.totals['total_entries']) }}</dd>
+            <dt>Porcentaje Distrito</dt>
+            <dd>{{ m(c.totals['district']) }}</dd>
+            <dt>Fondo E. Finca</dt>
+            <dd>{{ m(c.totals['finca']) }}</dd>
+            <dt class="total">Total a enviar</dt>
+            <dd class="total">{{ m(c.totals['total_to_send']) }}</dd>
+            <dt>Bautizados en agua</dt>
+            <dd>{{ c.totals['baptized_water'] }}</dd>
+            <dt>Convertidos</dt>
+            <dd>{{ c.totals['converts'] }}</dd>
+          </dl>
+          <p class="note">
+            <app-icon name="info" /> Solo suma los reportes que ya marcaste como recibidos, con su última versión
+            enviada.
+          </p>
+        </section>
+      }
+      <p class="summary-line">
+        <app-icon name="check" /> Recibidos: {{ count('received') }} · Enviados por revisar: {{ count('submitted') }} ·
+        Sin reporte:
+        {{ count('missing') }}
+      </p>
+      @if (returning(); as r) {
+        <app-modal [heading]="'Devolver a ' + r.church_name" (closed)="returning.set(null)">
+          <label
+            >Observaciones para el pastor
+            <textarea name="obs" rows="4" [(ngModel)]="observation"></textarea>
+          </label>
+          <div class="modal-actions">
+            <button type="button" class="secondary" (click)="returning.set(null)">Cancelar</button>
+            <button type="button" (click)="sendReturn(r)">Enviar observaciones</button>
+          </div>
+        </app-modal>
+      }
+    } @else {
+      <app-loading [state]="load$" />
     }
   `,
 })
 export class Overview {
+  load$ = new LoadState();
   private api = inject(ApiService);
   zone = signal<Zone | null>(null);
   churchName = signal('');
@@ -131,9 +139,11 @@ export class Overview {
     this.api.myChurches().subscribe((list) => this.churchName.set(list.map((c) => c.name).join(' · ')));
     inject(HttpClient)
       .get<Zone[]>(`${environment.apiUrl}/zones`)
+      .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
       .subscribe((zones) => {
         this.zone.set(zones[0] ?? null);
         this.refresh();
+        if (!zones[0]) this.load$.done();
       });
   }
   private defaultMonth() {
@@ -183,7 +193,10 @@ export class Overview {
     const z = this.zone();
     if (!z) return;
     const period = this.month() + '-01';
-    this.api.overview(z.id, period).subscribe((r) => this.items.set(r));
+    this.api
+      .overview(z.id, period)
+      .pipe(this.load$.track())
+      .subscribe({ next: (r) => this.items.set(r), error: () => undefined });
     this.api.consolidated(z.id, period).subscribe((c) => this.consolidated.set(c));
   }
   count(status: string) {

@@ -1,6 +1,6 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { RouterLink, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { LoginImage } from '../../core/models';
@@ -10,7 +10,7 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, Icon, RouterLink],
   template: `
     <div
       class="login"
@@ -77,6 +77,7 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
               <p class="error" role="alert">{{ error() }}</p>
             }
             <button type="submit" class="cta" [disabled]="busy()"><app-icon name="login" /> Ingresar</button>
+            <p style="text-align: center"><a routerLink="/forgot-password">¿Olvidaste tu contraseña?</a></p>
           </form>
         </main>
         <div class="divider cross"><span>✝</span></div>

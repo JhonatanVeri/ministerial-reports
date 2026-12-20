@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -9,6 +9,7 @@ import { Receipts } from './receipts';
 import { PendingService } from '../../core/pending';
 import { Dialogs } from '../../shared/dialogs';
 import { Help } from '../../shared/help';
+import { LoadState, Loading } from '../../shared/loading';
 import { Icon } from '../../shared/icon';
 import { PageHeader, StatusPill } from '../../shared/ui';
 import {
@@ -41,7 +42,7 @@ const MOVEMENTS: [string, string][] = [
 
 @Component({
   selector: 'app-report-form',
-  imports: [FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
+  imports: [Loading, FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
   template: `
     @if (report(); as r) {
       <app-page-header icon="file" [heading]="r.church_name + ' · ' + r.period.slice(0, 7)">
@@ -246,7 +247,7 @@ const MOVEMENTS: [string, string][] = [
         }
       </section>
     } @else {
-      <p>Cargando…</p>
+      <app-loading [state]="load$" kind="form" />
     }
   `,
 })
@@ -277,14 +278,18 @@ export class ReportForm {
   m = money;
   doc = computed(() => this.report()!.document as unknown as Record<string, number>);
 
+  load$ = new LoadState();
+
   constructor() {
     this.load();
-    window.addEventListener('online', () => {
+    const reconnected = () => {
       if (this.unsynced() && this.report()?.editable) this.save();
       this.uploads.flush(this.id).then((n) => {
         if (n > 0) this.loadFiles();
       });
-    });
+    };
+    window.addEventListener('online', reconnected);
+    inject(DestroyRef).onDestroy(() => window.removeEventListener('online', reconnected));
   }
 
   toggleHistory() {
@@ -337,8 +342,8 @@ export class ReportForm {
           if (n > 0) this.loadFiles();
         });
       },
-      error: () => {
-        this.fail('No se pudo abrir el reporte. Revisa tu conexión.');
+      error: (e) => {
+        this.load$.failed.set(e.status);
       },
     });
     this.loadFiles();
@@ -389,6 +394,7 @@ export class ReportForm {
   }
   remove<T>(list: T[], index: number) {
     list.splice(index, 1);
+    this.stash(); // a removed row must not come back from the local draft
   }
 
   save() {

@@ -15,11 +15,14 @@ from app.main import create_app  # noqa: E402
 
 @pytest.fixture()
 def db_session() -> Session:
-    engine = build_engine("sqlite://")
+    # CI points TEST_DATABASE_URL at PostgreSQL; locally an in-memory SQLite is enough
+    engine = build_engine(os.environ.get("TEST_DATABASE_URL", "sqlite://"))
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)()
     yield session
     session.close()
+    Base.metadata.drop_all(engine)
     engine.dispose()
 
 
