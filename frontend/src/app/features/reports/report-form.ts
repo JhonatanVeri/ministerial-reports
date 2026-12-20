@@ -9,6 +9,7 @@ import { Receipts } from './receipts';
 import { PendingService } from '../../core/pending';
 import { Dialogs } from '../../shared/dialogs';
 import { Help } from '../../shared/help';
+import { LoadState, Loading } from '../../shared/loading';
 import { Icon } from '../../shared/icon';
 import { PageHeader, StatusPill } from '../../shared/ui';
 import {
@@ -41,7 +42,7 @@ const MOVEMENTS: [string, string][] = [
 
 @Component({
   selector: 'app-report-form',
-  imports: [FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
+  imports: [Loading, FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
   template: `
     @if (report(); as r) {
       <app-page-header icon="file" [heading]="r.church_name + ' · ' + r.period.slice(0, 7)">
@@ -246,7 +247,7 @@ const MOVEMENTS: [string, string][] = [
         }
       </section>
     } @else {
-      <p>Cargando…</p>
+      <app-loading [state]="load$" kind="form" />
     }
   `,
 })
@@ -276,6 +277,8 @@ export class ReportForm {
   observationFile: string | null = null;
   m = money;
   doc = computed(() => this.report()!.document as unknown as Record<string, number>);
+
+  load$ = new LoadState();
 
   constructor() {
     this.load();
@@ -337,8 +340,8 @@ export class ReportForm {
           if (n > 0) this.loadFiles();
         });
       },
-      error: () => {
-        this.fail('No se pudo abrir el reporte. Revisa tu conexión.');
+      error: (e) => {
+        this.load$.failed.set(e.status);
       },
     });
     this.loadFiles();

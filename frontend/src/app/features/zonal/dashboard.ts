@@ -1,3 +1,4 @@
+import { tap } from 'rxjs';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { HttpClient } from '@angular/common/http';
@@ -8,142 +9,149 @@ import { Icon } from '../../shared/icon';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 import { PageHeader } from '../../shared/ui';
+import { LoadState, Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [FormsModule, Icon, PageHeader],
+  imports: [Loading, FormsModule, Icon, PageHeader],
   template: `
     <app-page-header icon="chart" heading="Tablero de la zona" />
-    <p class="hint">
-      Cuenta solo lo que ya marcaste como recibido, más los totales históricos cargados por los pastores.
-    </p>
-    <section class="card filters">
-      <label
-        >Desde <input type="month" name="start" [ngModel]="start()" (ngModelChange)="setRange($event, end())"
-      /></label>
-      <label
-        >Hasta <input type="month" name="end" [ngModel]="end()" (ngModelChange)="setRange(start(), $event)"
-      /></label>
-      <span class="spacer"></span>
-      <button type="button" class="secondary" (click)="download('xlsx')">
-        <app-icon name="file" /> Consolidado Excel
-      </button>
-      <button type="button" class="secondary" (click)="download('pdf')">
-        <app-icon name="file" /> Consolidado PDF
-      </button>
-    </section>
-    <p class="hint">El consolidado exportable es del mes «Hasta».</p>
-    @if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    }
-    @if (data(); as d) {
-      <section class="kpis">
-        <div class="kpi">
-          <span>Entradas</span><strong>{{ m(d.kpis.total_entries_total) }}</strong>
-          @if (d.kpis.last_month?.entries_change_bp !== null && d.kpis.last_month) {
-            <small [class.down]="d.kpis.last_month.entries_change_bp! < 0">
-              {{ change(d.kpis.last_month.entries_change_bp!) }} vs. mes anterior
-            </small>
-          }
-        </div>
-        <div class="kpi">
-          <span>Gastos</span><strong>{{ m(d.kpis.total_expenses_total) }}</strong>
-        </div>
-        <div class="kpi">
-          <span>Total a enviar</span><strong>{{ m(d.kpis.total_to_send_total) }}</strong>
-        </div>
-        <div class="kpi">
-          <span>Entregas a tiempo</span>
-          <strong>{{ d.kpis.on_time_rate_bp === null ? '—' : pct(d.kpis.on_time_rate_bp) }}</strong>
-          <small>{{ d.kpis.reports_received }} recibidos de {{ d.kpis.reports_expected }} esperados</small>
-        </div>
+    @if (load$.ready()) {
+      <p class="hint">
+        Cuenta solo lo que ya marcaste como recibido, más los totales históricos cargados por los pastores.
+      </p>
+      <section class="card filters">
+        <label
+          >Desde <input type="month" name="start" [ngModel]="start()" (ngModelChange)="setRange($event, end())"
+        /></label>
+        <label
+          >Hasta <input type="month" name="end" [ngModel]="end()" (ngModelChange)="setRange(start(), $event)"
+        /></label>
+        <span class="spacer"></span>
+        <button type="button" class="secondary" (click)="download('xlsx')">
+          <app-icon name="file" /> Consolidado Excel
+        </button>
+        <button type="button" class="secondary" (click)="download('pdf')">
+          <app-icon name="file" /> Consolidado PDF
+        </button>
       </section>
-
-      <section class="card">
-        <h2 class="title-icon"><app-icon name="chart" /> Entradas y gastos por mes</h2>
-        @if (bars().length) {
-          <svg viewBox="0 0 640 240" role="img" aria-label="Entradas y gastos por mes">
-            @for (b of bars(); track b.label) {
-              <rect [attr.x]="b.x" [attr.y]="b.yIn" width="22" [attr.height]="b.hIn" fill="#1b2a4a" />
-              <rect [attr.x]="b.x + 24" [attr.y]="b.yOut" width="22" [attr.height]="b.hOut" fill="#9aa3b8" />
-              <text [attr.x]="b.x + 23" y="232" text-anchor="middle" font-size="11" fill="#4b5365">{{ b.label }}</text>
-            }
-            <line x1="0" y1="212" x2="640" y2="212" stroke="#c8ceda" />
-          </svg>
-          <p class="legend"><i class="sw navy"></i> Entradas <i class="sw grey"></i> Gastos</p>
-        }
-        <table>
-          <thead>
-            <tr>
-              <th>Mes</th>
-              <th>Entradas</th>
-              <th>Gastos</th>
-              <th>Informes</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (s of d.series; track s.period) {
-              <tr>
-                <td>{{ monthLabel(s.period) }}</td>
-                <td>{{ m(s.total_entries) }}</td>
-                <td>{{ m(s.total_expenses) }}</td>
-                <td>
-                  {{ s.counts.received }}/{{ s.counts.expected }}
-                  @if (s.counts.historical) {
-                    <small>(+{{ s.counts.historical }} históricos)</small>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </section>
-
-      <section class="card">
-        <h2 class="title-icon"><app-icon name="users" /> Comparación entre iglesias</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Iglesia</th>
-              <th>Informes</th>
-              <th>Atrasados</th>
-              <th>Entradas</th>
-              <th>Promedio mensual</th>
-              <th>Diezmo por miembro</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of d.churches; track c.church_id) {
-              <tr>
-                <td>{{ c.church_name }}</td>
-                <td>
-                  {{ c.reports_received }}/{{ c.reports_expected }}
-                  @if (c.historical_months) {
-                    <small>(+{{ c.historical_months }} hist.)</small>
-                  }
-                </td>
-                <td>{{ c.late_reports }}</td>
-                <td>{{ m(c.total_entries) }}</td>
-                <td>{{ m(c.avg_monthly_entries) }}</td>
-                <td>{{ c.tithe_per_member === null ? '—' : m(c.tithe_per_member) }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </section>
-
-      @if (d.expenses_by_rubro.length) {
-        <section class="card">
-          <h2 class="title-icon"><app-icon name="file" /> Gastos por rubro</h2>
-          @for (r of d.expenses_by_rubro; track r.name) {
-            <div class="rubro">
-              <span>{{ r.name }}</span>
-              <div class="track"><div class="fill" [style.width.%]="r.share_bp / 100"></div></div>
-              <span>{{ m(r.amount) }} · {{ pct(r.share_bp) }}</span>
-            </div>
-          }
-        </section>
+      <p class="hint">El consolidado exportable es del mes «Hasta».</p>
+      @if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
       }
+      @if (data(); as d) {
+        <section class="kpis">
+          <div class="kpi">
+            <span>Entradas</span><strong>{{ m(d.kpis.total_entries_total) }}</strong>
+            @if (d.kpis.last_month?.entries_change_bp !== null && d.kpis.last_month) {
+              <small [class.down]="d.kpis.last_month.entries_change_bp! < 0">
+                {{ change(d.kpis.last_month.entries_change_bp!) }} vs. mes anterior
+              </small>
+            }
+          </div>
+          <div class="kpi">
+            <span>Gastos</span><strong>{{ m(d.kpis.total_expenses_total) }}</strong>
+          </div>
+          <div class="kpi">
+            <span>Total a enviar</span><strong>{{ m(d.kpis.total_to_send_total) }}</strong>
+          </div>
+          <div class="kpi">
+            <span>Entregas a tiempo</span>
+            <strong>{{ d.kpis.on_time_rate_bp === null ? '—' : pct(d.kpis.on_time_rate_bp) }}</strong>
+            <small>{{ d.kpis.reports_received }} recibidos de {{ d.kpis.reports_expected }} esperados</small>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2 class="title-icon"><app-icon name="chart" /> Entradas y gastos por mes</h2>
+          @if (bars().length) {
+            <svg viewBox="0 0 640 240" role="img" aria-label="Entradas y gastos por mes">
+              @for (b of bars(); track b.label) {
+                <rect [attr.x]="b.x" [attr.y]="b.yIn" width="22" [attr.height]="b.hIn" fill="#1b2a4a" />
+                <rect [attr.x]="b.x + 24" [attr.y]="b.yOut" width="22" [attr.height]="b.hOut" fill="#9aa3b8" />
+                <text [attr.x]="b.x + 23" y="232" text-anchor="middle" font-size="11" fill="#4b5365">
+                  {{ b.label }}
+                </text>
+              }
+              <line x1="0" y1="212" x2="640" y2="212" stroke="#c8ceda" />
+            </svg>
+            <p class="legend"><i class="sw navy"></i> Entradas <i class="sw grey"></i> Gastos</p>
+          }
+          <table>
+            <thead>
+              <tr>
+                <th>Mes</th>
+                <th>Entradas</th>
+                <th>Gastos</th>
+                <th>Informes</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (s of d.series; track s.period) {
+                <tr>
+                  <td>{{ monthLabel(s.period) }}</td>
+                  <td>{{ m(s.total_entries) }}</td>
+                  <td>{{ m(s.total_expenses) }}</td>
+                  <td>
+                    {{ s.counts.received }}/{{ s.counts.expected }}
+                    @if (s.counts.historical) {
+                      <small>(+{{ s.counts.historical }} históricos)</small>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+
+        <section class="card">
+          <h2 class="title-icon"><app-icon name="users" /> Comparación entre iglesias</h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Iglesia</th>
+                <th>Informes</th>
+                <th>Atrasados</th>
+                <th>Entradas</th>
+                <th>Promedio mensual</th>
+                <th>Diezmo por miembro</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (c of d.churches; track c.church_id) {
+                <tr>
+                  <td>{{ c.church_name }}</td>
+                  <td>
+                    {{ c.reports_received }}/{{ c.reports_expected }}
+                    @if (c.historical_months) {
+                      <small>(+{{ c.historical_months }} hist.)</small>
+                    }
+                  </td>
+                  <td>{{ c.late_reports }}</td>
+                  <td>{{ m(c.total_entries) }}</td>
+                  <td>{{ m(c.avg_monthly_entries) }}</td>
+                  <td>{{ c.tithe_per_member === null ? '—' : m(c.tithe_per_member) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+
+        @if (d.expenses_by_rubro.length) {
+          <section class="card">
+            <h2 class="title-icon"><app-icon name="file" /> Gastos por rubro</h2>
+            @for (r of d.expenses_by_rubro; track r.name) {
+              <div class="rubro">
+                <span>{{ r.name }}</span>
+                <div class="track"><div class="fill" [style.width.%]="r.share_bp / 100"></div></div>
+                <span>{{ m(r.amount) }} · {{ pct(r.share_bp) }}</span>
+              </div>
+            }
+          </section>
+        }
+      }
+    } @else {
+      <app-loading [state]="load$" />
     }
   `,
   styles: `
@@ -233,6 +241,7 @@ import { PageHeader } from '../../shared/ui';
   `,
 })
 export class Dashboard {
+  load$ = new LoadState();
   private api = inject(ApiService);
   private zone = signal<Zone | null>(null);
   data = signal<Analytics | null>(null);
@@ -262,9 +271,11 @@ export class Dashboard {
   constructor() {
     inject(HttpClient)
       .get<Zone[]>(`${environment.apiUrl}/zones`)
+      .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
       .subscribe((zones) => {
         this.zone.set(zones[0] ?? null);
         this.load();
+        if (!zones[0]) this.load$.done();
       });
   }
   private monthsAgo(n: number) {
@@ -290,10 +301,14 @@ export class Dashboard {
     if (!z || !this.start() || !this.end()) return;
     this.api.analytics(z.id, this.start() + '-01', this.end() + '-01').subscribe({
       next: (d) => {
+        this.load$.done();
         this.error.set('');
         this.data.set(d);
       },
-      error: () => this.error.set('Revisa el rango: máximo 24 meses y «Desde» no puede ser posterior a «Hasta».'),
+      error: (e) => {
+        if (e.status !== 422 && e.status !== 400) this.load$.failed.set(e.status);
+        this.error.set('Revisa el rango: máximo 24 meses y «Desde» no puede ser posterior a «Hasta».');
+      },
     });
   }
   download(format: 'xlsx' | 'pdf') {

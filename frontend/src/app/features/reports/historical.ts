@@ -30,99 +30,105 @@ const MONTH_NAMES = [
   'noviembre',
   'diciembre',
 ];
+import { LoadState, Loading } from '../../shared/loading';
 
 @Component({
   selector: 'app-historical',
-  imports: [FormsModule, PageHeader],
+  imports: [Loading, FormsModule, PageHeader],
   template: `
     <app-page-header icon="history" heading="Totales de meses anteriores" />
-    <p class="hint">
-      Para los meses previos al sistema, escribe solo los totales (sin detalle). Se suman al tablero de la zona, pero no
-      cuentan como informe recibido. Un mes que ya tiene informe completo no se puede cargar aquí.
-    </p>
-    @if (churches().length > 1) {
-      <label
-        >Iglesia
-        <select name="church" [ngModel]="churchId()" (ngModelChange)="pick($event)">
-          @for (c of churches(); track c.id) {
-            <option [value]="c.id">{{ c.name }}</option>
+    @if (load$.ready()) {
+      <p class="hint">
+        Para los meses previos al sistema, escribe solo los totales (sin detalle). Se suman al tablero de la zona, pero
+        no cuentan como informe recibido. Un mes que ya tiene informe completo no se puede cargar aquí.
+      </p>
+      @if (churches().length > 1) {
+        <label
+          >Iglesia
+          <select name="church" [ngModel]="churchId()" (ngModelChange)="pick($event)">
+            @for (c of churches(); track c.id) {
+              <option [value]="c.id">{{ c.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      <div class="toolbar">
+        <select name="year" aria-label="Filtrar por año" [ngModel]="year()" (ngModelChange)="year.set($event)">
+          <option value="">Todos los años</option>
+          @for (y of years; track y) {
+            <option [value]="y">{{ y }}</option>
           }
         </select>
-      </label>
-    }
-    <div class="toolbar">
-      <select name="year" aria-label="Filtrar por año" [ngModel]="year()" (ngModelChange)="year.set($event)">
-        <option value="">Todos los años</option>
-        @for (y of years; track y) {
-          <option [value]="y">{{ y }}</option>
-        }
-      </select>
-    </div>
-    <table>
-      <thead>
-        <tr>
-          <th>Mes</th>
-          <th>Diezmos</th>
-          <th>Ofrendas</th>
-          <th>Gastos</th>
-          <th>Total entradas</th>
-          <th></th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (r of shown(); track r.period) {
+      </div>
+      <table>
+        <thead>
           <tr>
-            <td>{{ r.label }}</td>
-            <td>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                [name]="'t' + r.period"
-                [attr.name]="'t' + r.period"
-                [(ngModel)]="r.tithes"
-                [disabled]="!canEdit()"
-              />
-            </td>
-            <td>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                [name]="'o' + r.period"
-                [attr.name]="'o' + r.period"
-                [(ngModel)]="r.offerings"
-                [disabled]="!canEdit()"
-              />
-            </td>
-            <td>
-              <input
-                type="number"
-                min="0"
-                step="1"
-                [name]="'e' + r.period"
-                [attr.name]="'e' + r.period"
-                [(ngModel)]="r.total_expenses"
-                [disabled]="!canEdit()"
-              />
-            </td>
-            <td>{{ (r.tithes ?? 0) + (r.offerings ?? 0) }}</td>
-            <td>
-              @if (r.saved && canEdit()) {
-                <button type="button" class="secondary danger" (click)="remove(r)">Quitar</button>
-              }
-            </td>
+            <th>Mes</th>
+            <th>Diezmos</th>
+            <th>Ofrendas</th>
+            <th>Gastos</th>
+            <th>Total entradas</th>
+            <th></th>
           </tr>
-        }
-      </tbody>
-    </table>
-    @if (canEdit()) {
-      <button type="button" (click)="save()">Guardar totales</button>
+        </thead>
+        <tbody>
+          @for (r of shown(); track r.period) {
+            <tr>
+              <td>{{ r.label }}</td>
+              <td>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  [name]="'t' + r.period"
+                  [attr.name]="'t' + r.period"
+                  [(ngModel)]="r.tithes"
+                  [disabled]="!canEdit()"
+                />
+              </td>
+              <td>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  [name]="'o' + r.period"
+                  [attr.name]="'o' + r.period"
+                  [(ngModel)]="r.offerings"
+                  [disabled]="!canEdit()"
+                />
+              </td>
+              <td>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  [name]="'e' + r.period"
+                  [attr.name]="'e' + r.period"
+                  [(ngModel)]="r.total_expenses"
+                  [disabled]="!canEdit()"
+                />
+              </td>
+              <td>{{ (r.tithes ?? 0) + (r.offerings ?? 0) }}</td>
+              <td>
+                @if (r.saved && canEdit()) {
+                  <button type="button" class="secondary danger" (click)="remove(r)">Quitar</button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+      @if (canEdit()) {
+        <button type="button" (click)="save()">Guardar totales</button>
+      }
+      <p class="hint">Valores en pesos colombianos, sin puntos ni comas.</p>
+    } @else {
+      <app-loading [state]="load$" />
     }
-    <p class="hint">Valores en pesos colombianos, sin puntos ni comas.</p>
   `,
 })
 export class Historical {
+  load$ = new LoadState();
   private api = inject(ApiService);
   private auth = inject(AuthService);
   churches = signal<Church[]>([]);
@@ -139,6 +145,7 @@ export class Historical {
     this.api.churches().subscribe((list) => {
       this.churches.set(list);
       if (list[0]) this.pick(list[0].id);
+      else this.load$.done();
     });
   }
 
@@ -166,17 +173,20 @@ export class Historical {
     this.load();
   }
   private load() {
-    this.api.historical(this.churchId()).subscribe((saved) => {
-      const byPeriod = new Map(saved.map((s) => [s.period, s]));
-      this.rows.set(
-        this.emptyRows().map((r) => {
-          const s = byPeriod.get(r.period);
-          return s
-            ? { ...r, tithes: s.tithes, offerings: s.offerings, total_expenses: s.total_expenses, saved: true }
-            : r;
-        }),
-      );
-    });
+    this.api
+      .historical(this.churchId())
+      .pipe(this.load$.track())
+      .subscribe((saved) => {
+        const byPeriod = new Map(saved.map((s) => [s.period, s]));
+        this.rows.set(
+          this.emptyRows().map((r) => {
+            const s = byPeriod.get(r.period);
+            return s
+              ? { ...r, tithes: s.tithes, offerings: s.offerings, total_expenses: s.total_expenses, saved: true }
+              : r;
+          }),
+        );
+      });
   }
   save() {
     const months = this.rows()
