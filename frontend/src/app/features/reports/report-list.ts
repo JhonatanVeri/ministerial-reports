@@ -45,7 +45,7 @@ function previousMonth(): string {
         }
       </select>
     </div>
-    <table>
+    <table class="cards">
       <thead>
         <tr>
           <th>Iglesia</th>
@@ -58,15 +58,15 @@ function previousMonth(): string {
       <tbody>
         @for (r of shown(); track r.id) {
           <tr>
-            <td>{{ r.church_name }}</td>
-            <td>{{ r.period.slice(0, 7) }}</td>
-            <td>
+            <td data-label="Iglesia">{{ r.church_name }}</td>
+            <td data-label="Mes">{{ r.period.slice(0, 7) }}</td>
+            <td data-label="Estado">
               <app-status [status]="r.status" />
               @if (r.late_days > 0) {
                 <span class="late">({{ r.late_days }} días de retraso)</span>
               }
             </td>
-            <td>{{ r.due_date }}</td>
+            <td data-label="Vence">{{ r.due_date }}</td>
             <td>
               <a class="action" [routerLink]="['/reports', r.id]"><app-icon name="eye" /> Abrir</a>
             </td>

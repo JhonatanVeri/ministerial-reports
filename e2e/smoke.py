@@ -247,6 +247,19 @@ def main() -> None:
         confirm(page)
         expect(page.locator("img[alt='Imagen de la galería']")).to_have_count(0)
 
+        step("zonal checks the activity log, the profile and the global search")
+        page.goto(f"{BASE}/activity")
+        expect(page.locator("tbody")).to_contain_text("Devolvió informe")
+        with page.expect_download() as info:
+            page.click("button:has-text('Descargar Excel')")
+        assert info.value.suggested_filename == "actividad.xlsx"
+        page.goto(f"{BASE}/profile")
+        page.fill("input[name=phone]", "3000000000")
+        page.click("button:has-text('Guardar datos')")
+        expect(page.locator("[role=status]")).to_contain_text("Datos guardados")
+        page.fill("input[name=global-search]", "Laguna")
+        expect(page.locator(".search .drop a").first).to_be_visible()
+
         step("zonal enables two-factor, keeps recovery codes and logs in with one")
         page.goto(f"{BASE}/security")
         page.click("button:has-text('Configurar')")

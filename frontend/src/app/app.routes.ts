@@ -15,6 +15,9 @@ import { Overview } from './features/zonal/overview';
 import { Dashboard } from './features/zonal/dashboard';
 import { Historical } from './features/reports/historical';
 import { Parameters } from './features/zonal/parameters';
+import { Profile } from './features/auth/profile';
+import { Activity } from './features/zonal/activity';
+import { SystemStatus } from './features/zonal/system';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -35,6 +38,9 @@ export const routes: Routes = [
   { path: 'access', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: AccessRequests },
   { path: 'admin', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Administration },
   { path: 'security', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Security },
+  { path: 'profile', canActivate: [loggedIn], component: Profile },
+  { path: 'activity', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Activity },
+  { path: 'system', canActivate: [loggedIn, hasRole('admin')], component: SystemStatus },
   { path: 'reports/:id', canActivate: [loggedIn], component: ReportForm },
   { path: '**', redirectTo: '' },
 ];
