@@ -1,22 +1,25 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Icon } from '../../shared/icon';
 import { ApiService } from '../../core/api.service';
-import { Consolidated, ReportListItem, STATUS_LABEL, Zone, money } from '../../core/models';
+import { Consolidated, ReportListItem, Zone, money } from '../../core/models';
+import { PendingService } from '../../core/pending';
+import { Dialogs, Modal } from '../../shared/dialogs';
+import { PageHeader, StatusPill } from '../../shared/ui';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
 
 @Component({
   selector: 'app-overview',
-  imports: [FormsModule, RouterLink, Icon],
+  imports: [FormsModule, RouterLink, Icon, Modal, PageHeader, StatusPill],
   template: `
-    <h1>Iglesia Cristiana Cuadrangular</h1>
-    <h2>{{ churchName() || zone()?.name }}</h2>
+    <app-page-header
+      icon="home"
+      heading="Iglesia Cristiana Cuadrangular"
+      [subtitle]="churchName() || zone()?.name || ''"
+    />
     <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
-    @if (message()) {
-      <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
-    }
     <section class="card">
       <label
         ><span class="title-icon"><app-icon name="calendar" /> <strong>Mes</strong></span>
@@ -39,7 +42,7 @@ import { environment } from '../../../environments/environment';
             <td>{{ r.church_name }}</td>
             <td>{{ r.pastor_name }}</td>
             <td>
-              <span class="pill" [attr.data-s]="r.status">{{ label(r.status) }}</span>
+              <app-status [status]="r.status" />
               @if (r.pending_update) {
                 <em>(actualización pendiente)</em>
               }
@@ -51,12 +54,8 @@ import { environment } from '../../../environments/environment';
                 <button type="button" class="secondary" (click)="startReturn(r)">
                   <app-icon name="history" /> Devolver
                 </button>
-                @if (returning() === r.id) {
-                  <input name="obs" placeholder="Observaciones para el pastor" [(ngModel)]="observation" />
-                  <button type="button" (click)="sendReturn(r)">Enviar observaciones</button>
-                }
               } @else if (r.id && r.status !== 'returned') {
-                <a [routerLink]="['/reports', r.id]">Abrir</a>
+                <a class="action" [routerLink]="['/reports', r.id]"><app-icon name="eye" /> Abrir</a>
               }
             </td>
           </tr>
@@ -96,6 +95,18 @@ import { environment } from '../../../environments/environment';
       Sin reporte:
       {{ count('missing') }}
     </p>
+    @if (returning(); as r) {
+      <app-modal [heading]="'Devolver a ' + r.church_name" (closed)="returning.set(null)">
+        <label
+          >Observaciones para el pastor
+          <textarea name="obs" rows="4" [(ngModel)]="observation"></textarea>
+        </label>
+        <div class="modal-actions">
+          <button type="button" class="secondary" (click)="returning.set(null)">Cancelar</button>
+          <button type="button" (click)="sendReturn(r)">Enviar observaciones</button>
+        </div>
+      </app-modal>
+    }
   `,
 })
 export class Overview {
@@ -106,13 +117,17 @@ export class Overview {
   month = signal(this.defaultMonth());
   consolidated = signal<Consolidated | null>(null);
   m = money;
-  message = signal('');
-  isError = signal(false);
-  returning = signal<string | null>(null);
+  private dialogs = inject(Dialogs);
+  private pending = inject(PendingService);
+  returning = signal<ReportListItem | null>(null);
   observation = '';
-  label = (s: string) => STATUS_LABEL[s] ?? s;
 
   constructor() {
+    // a pending notice links here with ?month=YYYY-MM
+    inject(ActivatedRoute).queryParamMap.subscribe((q) => {
+      const month = q.get('month');
+      if (month) this.change(month);
+    });
     this.api.myChurches().subscribe((list) => this.churchName.set(list.map((c) => c.name).join(' · ')));
     inject(HttpClient)
       .get<Zone[]>(`${environment.apiUrl}/zones`)
@@ -125,35 +140,39 @@ export class Overview {
     const d = new Date();
     return new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString().slice(0, 7);
   }
-  private say(text: string, error = false) {
-    this.message.set(text);
-    this.isError.set(error);
-  }
-  receive(r: ReportListItem) {
+  async receive(r: ReportListItem) {
+    const yes = await this.dialogs.confirm({
+      title: 'Marcar como recibido',
+      message: `El informe de ${r.church_name} sumará al consolidado y podrás abrirlo.`,
+      confirmLabel: 'Marcar como recibido',
+    });
+    if (!yes) return;
     this.api.receive(r.id!).subscribe({
       next: () => {
-        this.say(`Reporte de ${r.church_name} recibido.`);
+        this.dialogs.success(`Reporte de ${r.church_name} recibido.`);
         this.refresh();
+        this.pending.refresh();
       },
-      error: () => this.say('No se pudo marcar como recibido.', true),
+      error: () => this.dialogs.error('No se pudo marcar como recibido.'),
     });
   }
   startReturn(r: ReportListItem) {
-    this.returning.set(this.returning() === r.id ? null : r.id);
+    this.returning.set(r);
     this.observation = '';
   }
   sendReturn(r: ReportListItem) {
     if (this.observation.trim().length < 3) {
-      this.say('Escribe la observación (mínimo 3 caracteres).', true);
+      this.dialogs.error('Escribe la observación (mínimo 3 caracteres).');
       return;
     }
     this.api.returnReport(r.id!, this.observation).subscribe({
       next: () => {
-        this.say(`Devuelto a ${r.church_name} con observaciones.`);
         this.returning.set(null);
+        this.dialogs.success(`Devuelto a ${r.church_name} con observaciones.`);
         this.refresh();
+        this.pending.refresh();
       },
-      error: () => this.say('No se pudo devolver el reporte.', true),
+      error: () => this.dialogs.error('No se pudo devolver el reporte.'),
     });
   }
   change(value: string) {

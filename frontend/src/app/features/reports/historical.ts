@@ -4,7 +4,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Church } from '../../core/models';
-import { Icon } from '../../shared/icon';
+import { Dialogs } from '../../shared/dialogs';
+import { PageHeader } from '../../shared/ui';
 
 interface Row {
   period: string;
@@ -32,9 +33,9 @@ const MONTH_NAMES = [
 
 @Component({
   selector: 'app-historical',
-  imports: [FormsModule, Icon],
+  imports: [FormsModule, PageHeader],
   template: `
-    <h1 class="title-icon"><app-icon name="history" /> Totales de meses anteriores</h1>
+    <app-page-header icon="history" heading="Totales de meses anteriores" />
     <p class="hint">
       Para los meses previos al sistema, escribe solo los totales (sin detalle). Se suman al tablero de la zona, pero no
       cuentan como informe recibido. Un mes que ya tiene informe completo no se puede cargar aquí.
@@ -49,9 +50,14 @@ const MONTH_NAMES = [
         </select>
       </label>
     }
-    @if (message()) {
-      <p [class]="isError() ? 'error' : 'ok'" role="status">{{ message() }}</p>
-    }
+    <div class="toolbar">
+      <select name="year" aria-label="Filtrar por año" [ngModel]="year()" (ngModelChange)="year.set($event)">
+        <option value="">Todos los años</option>
+        @for (y of years; track y) {
+          <option [value]="y">{{ y }}</option>
+        }
+      </select>
+    </div>
     <table>
       <thead>
         <tr>
@@ -64,7 +70,7 @@ const MONTH_NAMES = [
         </tr>
       </thead>
       <tbody>
-        @for (r of rows(); track r.period) {
+        @for (r of shown(); track r.period) {
           <tr>
             <td>{{ r.label }}</td>
             <td>
@@ -122,8 +128,11 @@ export class Historical {
   churches = signal<Church[]>([]);
   churchId = signal('');
   rows = signal<Row[]>(this.emptyRows());
-  message = signal('');
-  isError = signal(false);
+  private dialogs = inject(Dialogs);
+  year = signal('');
+  years = [...new Set(this.emptyRows().map((r) => r.period.slice(0, 4)))];
+  // filtering only hides rows: saving still covers every month that has values
+  shown = computed(() => this.rows().filter((r) => r.period.startsWith(this.year())));
   canEdit = computed(() => this.auth.user()?.role === 'pastor');
 
   constructor() {
@@ -149,12 +158,11 @@ export class Historical {
     });
   }
   private say(text: string, error = false) {
-    this.message.set(text);
-    this.isError.set(error);
+    if (error) this.dialogs.error(text);
+    else this.dialogs.success(text);
   }
   pick(id: string) {
     this.churchId.set(id);
-    this.message.set('');
     this.load();
   }
   private load() {
@@ -197,7 +205,14 @@ export class Historical {
         ),
     });
   }
-  remove(r: Row) {
+  async remove(r: Row) {
+    const yes = await this.dialogs.confirm({
+      title: 'Quitar mes',
+      message: `Se borrarán los totales de ${r.label}.`,
+      confirmLabel: 'Quitar',
+      danger: true,
+    });
+    if (!yes) return;
     this.api.deleteHistorical(this.churchId(), r.period).subscribe({
       next: () => {
         this.say(`Se quitó ${r.label}.`);
