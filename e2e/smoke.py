@@ -33,7 +33,7 @@ def cli(*args: str) -> str:
 
 def activate(page: Page, link: str) -> None:
     page.goto(link)
-    page.fill("input[name=pw]", PASSWORD)
+    page.fill("input[name=password]", PASSWORD)
     page.click("button:has-text('Guardar')")
     accept_notice(page)
 
