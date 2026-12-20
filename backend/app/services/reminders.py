@@ -5,10 +5,12 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.models import Church, Report, ReportStatus
 from app.models.common import today_local
 from app.services import notifications
-from app.services.email import EmailMessage, get_email_sender
+from app.services.email import get_email_sender
+from app.services.email_templates import compose, long_date, month_name
 from app.services.parameters import deadline_for, previous_month
 
 # Days relative to the deadline on which a reminder is sent (negative = before).
@@ -35,19 +37,39 @@ def send_due_reminders(db: Session, today: date | None = None) -> dict[str, int]
             skipped += 1
             continue
         late = offset > 0
-        subject = (
-            f"Report overdue by {offset} days: {church.name}"
-            if late
-            else f"Report due {'today' if offset == 0 else f'in {-offset} days'}: {church.name}"
-        )
-        body = f"The report for {period:%Y-%m} is not sent yet. Due date: {due}."
+        days = "1 día" if abs(offset) == 1 else f"{abs(offset)} días"
+        if late:
+            subject = f"Informe atrasado {days}: {church.name}"
+        elif offset == 0:
+            subject = f"El informe vence hoy: {church.name}"
+        else:
+            subject = f"El informe vence en {days}: {church.name}"
+        detail = [
+            f"El informe de {month_name(period)} de {church.name} todavía no se ha enviado.",
+            f"Fecha límite: {long_date(due)}.",
+        ]
+        site = get_settings().frontend_url
         for pastor in notifications.pastor_users(db, church):
-            get_email_sender().send(EmailMessage(to=pastor.email, subject=subject, body=body))
+            get_email_sender().send(
+                compose(
+                    pastor.email,
+                    subject,
+                    "Recordatorio de informe",
+                    [f"Hola {pastor.full_name},", *detail],
+                    button=("Ir a mis informes", site),
+                )
+            )
             sent += 1
         if late:
             for zonal in notifications.zonal_users(db, church):
                 get_email_sender().send(
-                    EmailMessage(to=zonal.email, subject=f"[Late] {subject}", body=body)
+                    compose(
+                        zonal.email,
+                        f"[Atrasado] {subject}",
+                        "Informe atrasado en la zona",
+                        [f"Hola {zonal.full_name},", *detail],
+                        button=("Ver los informes de la zona", f"{site}/zone"),
+                    )
                 )
                 sent += 1
     return {"emails": sent, "already_sent": skipped}

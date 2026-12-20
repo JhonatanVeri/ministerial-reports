@@ -32,7 +32,7 @@ def test_reminder_three_days_before_the_deadline(db_session, setup, outbox):
     result = send_due_reminders(db_session, today=date(2026, 11, 2))
     assert result["emails"] == 1
     assert outbox[0].to == "pastor@example.org"
-    assert "in 3 days" in outbox[0].subject
+    assert "vence en 3 días" in outbox[0].subject
 
 
 def test_no_reminder_on_other_days(db_session, setup, outbox):
@@ -43,7 +43,7 @@ def test_no_reminder_on_other_days(db_session, setup, outbox):
 def test_late_reminder_also_warns_the_zonal(db_session, setup, outbox):
     send_due_reminders(db_session, today=date(2026, 11, 8))
     assert sorted(m.to for m in outbox) == ["pastor@example.org", "zonal@example.org"]
-    assert "overdue by 3 days" in outbox[0].subject
+    assert "atrasado 3 días" in outbox[0].subject
 
 
 def test_jobs_require_the_shared_token(client):

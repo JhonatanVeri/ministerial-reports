@@ -17,6 +17,7 @@ class EmailMessage:
     to: str
     subject: str
     body: str
+    html: str | None = None
 
 
 class EmailSender(Protocol):
@@ -48,6 +49,7 @@ class ResendEmailSender:
                 "to": [message.to],
                 "subject": message.subject,
                 "text": message.body,
+                **({"html": message.html} if message.html else {}),
             },
             timeout=10,
         )
@@ -67,6 +69,8 @@ class SmtpEmailSender:
         mime["To"] = message.to
         mime["Subject"] = message.subject
         mime.set_content(message.body)
+        if message.html:
+            mime.add_alternative(message.html, subtype="html")
         with smtplib.SMTP(self._host, self._port, timeout=15) as server:
             server.starttls(context=ssl.create_default_context())
             server.login(self._user, self._password)

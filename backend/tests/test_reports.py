@@ -215,7 +215,7 @@ def test_editing_a_received_report_requires_sending_an_update(client, world, out
     outbox.clear()
     update = client.post(f"/api/reports/{report['id']}/submit", headers=pastor)
     assert update.json()["status"] == "received"  # no second manual receive needed
-    assert "updated" in outbox[0].subject
+    assert "Informe actualizado" in outbox[0].subject
     seen = client.get(f"/api/reports/{report['id']}", headers=zonal).json()
     assert seen["summary"]["total_expenses"] == 278_000
 
