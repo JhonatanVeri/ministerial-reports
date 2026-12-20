@@ -50,6 +50,10 @@ def main(argv: list[str] | None = None) -> None:
     opened = sub.add_parser("open-backup", help="decrypt a backup file (.mrb) into a JSON file")
     opened.add_argument("source")
     opened.add_argument("target")
+    restored = sub.add_parser(
+        "restore-backup", help="load a backup (.mrb) into the EMPTY database of DATABASE_URL"
+    )
+    restored.add_argument("source")
     args = parser.parse_args(argv)
     if args.command == "create-admin":
         print(create_admin(args.email, args.name))
@@ -65,6 +69,16 @@ def main(argv: list[str] | None = None) -> None:
         with open(args.target, "w", encoding="utf-8") as target:
             json.dump(payload, target, ensure_ascii=False, indent=1)
         print(f"{sum(len(r) for r in payload['tables'].values())} rows written to {args.target}")
+    elif args.command == "restore-backup":
+        from app.services.backup import open_sealed, restore
+
+        with open(args.source, "rb") as source:
+            payload = open_sealed(source.read())
+        with SessionLocal() as db:
+            try:
+                print(f"{restore(db, payload)} rows restored")
+            except ValueError as error:
+                raise SystemExit(str(error)) from error
 
 
 if __name__ == "__main__":
