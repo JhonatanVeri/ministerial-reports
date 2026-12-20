@@ -35,7 +35,7 @@ jobs:
       - run: |
           python -m venv backend/.venv
           backend/.venv/bin/pip install -r backend/requirements.txt
-          pip install playwright
+          pip install playwright pillow
       - run: npm ci
         working-directory: frontend
       - run: ./e2e/reset-db.sh
