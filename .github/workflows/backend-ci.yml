@@ -4,8 +4,7 @@ on:
   push:
     branches: [main, develop]
     paths: ["backend/**", ".github/workflows/backend-ci.yml"]
-  pull_request:
-    paths: ["backend/**", ".github/workflows/backend-ci.yml"]
+  pull_request: # every PR: these checks are required by branch protection
 
 jobs:
   test:
