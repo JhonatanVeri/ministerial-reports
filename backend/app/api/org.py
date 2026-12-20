@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.core.crypto import encrypt
-from app.models import Church, DirectoryEntry, Role, User, Zone
+from app.models import AssignmentKind, Church, DirectoryEntry, Role, User, Zone
 from app.models.common import utcnow
 from app.schemas.auth import AccountOut, UserOut
 from app.schemas.org import (
@@ -28,6 +28,7 @@ from app.services.invitations import send_invitation
 
 router = APIRouter(tags=["organization"])
 AdminOnly = Depends(require_roles(Role.ADMIN))
+ZonalOnly = Depends(require_roles(Role.ZONAL))
 AdminOrZonal = Depends(require_roles(Role.ADMIN, Role.ZONAL))
 PastorOrZonal = Depends(require_roles(Role.PASTOR, Role.ZONAL))
 
@@ -68,11 +69,15 @@ def set_zonal_pastor(zone_id: uuid.UUID, payload: ZonalAssignmentIn, db: DbSessi
     return user
 
 
-@router.put("/zones/{zone_id}/drive", response_model=ZoneDriveOut, dependencies=[AdminOrZonal])
+@router.put("/zones/{zone_id}/drive", response_model=ZoneDriveOut, dependencies=[ZonalOnly])
 def set_zone_drive(
     zone_id: uuid.UUID, payload: ZoneDriveIn, db: DbSession, user: CurrentUser
 ) -> ZoneDriveOut:
-    """Connect the zone's Google Drive account for the receipt archive (token kept encrypted)."""
+    """Connect the zone's Google Drive account for the receipt archive (token kept encrypted).
+
+    Zonal pastors only: whoever owns that Drive receives receipts and backups, and the
+    administrator must never see report data.
+    """
     access.ensure_can_manage_zone(db, user, zone_id)
     zone = db.get(Zone, zone_id)
     if zone is None:
@@ -126,6 +131,9 @@ def assign_pastor(church_id: uuid.UUID, payload: AssignmentIn, db: DbSession, us
     target = db.get(User, payload.user_id)
     if target is None:
         raise HTTPException(404, "User not found")
+    if user.role == Role.ZONAL and payload.kind == AssignmentKind.TITULAR:
+        # A new titular assignment closes the person's previous one, wherever it is.
+        access.ensure_not_titular_elsewhere(db, user, target)
     return assignments.assign_pastor(db, church, target, payload.kind, payload.start_date)
 
 

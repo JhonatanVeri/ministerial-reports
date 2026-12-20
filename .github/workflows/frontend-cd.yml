@@ -24,6 +24,8 @@ jobs:
     steps:
       - name: Check deployment secrets
         id: ready
+        # Runs before checkout, so the job default folder does not exist yet.
+        working-directory: .
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
