@@ -20,9 +20,8 @@ const link = (path: string) => `.side a[href="${path}"]`;
 
 const END: TourStep = {
   title: 'Cuando tengas dudas',
-  text: 'En «Preguntas frecuentes» están las respuestas y puedes repetir este tutorial cuando quieras.',
-  path: '/help',
-  target: link('/help'),
+  text: 'El botón «?» de la esquina abre las preguntas frecuentes, y desde ahí puedes repetir este tutorial.',
+  target: '.help-fab',
 };
 
 export const TOURS: Record<Role, TourStep[]> = {
