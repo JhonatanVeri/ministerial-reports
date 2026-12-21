@@ -67,7 +67,9 @@ against a mocked one.
 ## Pipelines
 
 - `backend-ci.yml`: ruff check/format, migrations up/down/up and tests against PostgreSQL.
-- `backend-cd.yml`: on `main`, runs `alembic upgrade head` on Neon, then deploys to Vercel.
+- `backend-cd.yml`: on `main`, runs `alembic upgrade head` on Neon, then deploys to Vercel. It fails (red) if its secrets are missing,
+  and after deploying checks `GET /api/health/schema`; the daily *Scheduled jobs* run checks it too. If it
+  reports `outdated`, run `alembic upgrade head` against Neon's direct URL.
 - `frontend-ci.yml` / `frontend-cd.yml`: tests and build; deploy to Vercel on `main`.
 - `scheduled-jobs.yml`: daily reminders at 08:00 Bogotá.
 

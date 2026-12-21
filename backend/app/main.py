@@ -1,5 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.api import (
     activity,
@@ -13,7 +15,9 @@ from app.api import (
     reports,
     system,
 )
+from app.api.deps import DbSession
 from app.core.config import get_settings
+from app.schema_version import SCHEMA_VERSION
 
 
 def create_app() -> FastAPI:
@@ -41,6 +45,19 @@ def create_app() -> FastAPI:
     def health() -> dict[str, str]:
         # Lightweight on purpose: the PWA calls it to wake the backend up.
         return {"status": "ok"}
+
+    @app.get("/api/health/schema", tags=["system"], response_model=None)
+    def schema_health(db: DbSession) -> dict[str, str] | JSONResponse:
+        """200 when the database is on the migration this code expects, 503 when it is behind."""
+        try:
+            current = db.execute(text("select version_num from alembic_version")).scalar()
+        except Exception:  # noqa: BLE001 - no table yet, or the database is not reachable
+            db.rollback()
+            current = None
+        body = {"database": current or "none", "expected": SCHEMA_VERSION}
+        if current != SCHEMA_VERSION:
+            return JSONResponse({"schema": "outdated", **body}, status_code=503)
+        return {"schema": "ok", **body}
 
     app.include_router(auth.router, prefix="/api")
     app.include_router(org.router, prefix="/api")
