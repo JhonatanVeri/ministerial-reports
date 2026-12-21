@@ -21,6 +21,11 @@ class ChurchIn(BaseModel):
     place: str = ""
 
 
+class ChurchEdit(BaseModel):
+    name: str = Field(min_length=2, max_length=160)
+    place: str = ""
+
+
 class ChurchOut(ChurchIn):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
