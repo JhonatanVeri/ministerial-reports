@@ -16,9 +16,7 @@ import { LoadState, Loading } from '../../shared/loading';
   imports: [Loading, FormsModule, Icon, Modal, PageHeader],
   template: `
     <app-page-header icon="sliders" heading="Parámetros de la zona">
-      <button data-tour="new-rubro" type="button" (click)="addingRubro.set(true)">
-        <app-icon name="plus" /> Nuevo rubro
-      </button>
+      <button data-tour="new-rubro" type="button" (click)="newRubro()"><app-icon name="plus" /> Nuevo rubro</button>
     </app-page-header>
     @if (load$.ready()) {
       <section class="card">
@@ -124,8 +122,11 @@ import { LoadState, Loading } from '../../shared/loading';
                 <td>{{ r.first_period.slice(0, 7) }}</td>
                 <td>{{ r.last_period?.slice(0, 7) ?? 'permanente' }}</td>
                 <td>
+                  <button type="button" class="secondary" (click)="editRubro(r)">Editar</button>
                   @if (!r.last_period) {
                     <button type="button" class="secondary" (click)="end(r)">Terminar</button>
+                  } @else {
+                    <button type="button" class="secondary" (click)="reopen(r)">Reactivar</button>
                   }
                 </td>
               </tr>
@@ -134,10 +135,16 @@ import { LoadState, Loading } from '../../shared/loading';
         </table>
       </section>
       @if (addingRubro()) {
-        <app-modal heading="Nuevo rubro" (closed)="addingRubro.set(false)">
+        <app-modal [heading]="editingRubro ? 'Editar rubro' : 'Nuevo rubro'" (closed)="addingRubro.set(false)">
+          @if (editingRubro) {
+            <p class="hint">
+              El tipo y el mes de inicio no cambian. Los informes ya enviados conservan lo que enviaron; los demás usan
+              los valores nuevos.
+            </p>
+          }
           <div class="row">
             <input required name="rname" placeholder="Nombre * (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
-            <select name="rkind" [(ngModel)]="rubro.kind">
+            <select name="rkind" [disabled]="!!editingRubro" [(ngModel)]="rubro.kind">
               <option value="free_amount">Valor libre</option>
               <option value="percent">Porcentaje</option>
             </select>
@@ -151,13 +158,15 @@ import { LoadState, Loading } from '../../shared/loading';
                 [(ngModel)]="rubro.percent"
               />
             }
-            <input
-              type="number"
-              name="rmonths"
-              min="1"
-              placeholder="Meses (vacío = permanente)"
-              [(ngModel)]="rubro.months"
-            />
+            @if (!editingRubro) {
+              <input
+                type="number"
+                name="rmonths"
+                min="1"
+                placeholder="Meses (vacío = permanente)"
+                [(ngModel)]="rubro.months"
+              />
+            }
             <label><input type="checkbox" name="rsent" [(ngModel)]="rubro.is_sent" /> Se envía</label>
             <label><input type="checkbox" name="rall" [(ngModel)]="rubro.all" /> Todas las iglesias</label>
           </div>
@@ -171,7 +180,7 @@ import { LoadState, Loading } from '../../shared/loading';
               }
             </fieldset>
           }
-          <button type="button" (click)="createRubro()">Crear rubro</button>
+          <button type="button" (click)="createRubro()">{{ editingRubro ? 'Guardar cambios' : 'Crear rubro' }}</button>
         </app-modal>
       }
     } @else {
@@ -191,6 +200,8 @@ export class Parameters {
   driveForm = { token: '', folder: '' };
   private dialogs = inject(Dialogs);
   addingRubro = signal(false);
+  /** The rubro being edited; null while creating a new one. */
+  editingRubro: Rubro | null = null;
   label = (k: string) => PARAM_LABEL[k] ?? k;
   form = {
     key: 'district_pct',
@@ -284,6 +295,41 @@ export class Parameters {
       error: (e) => this.say(this.detail(e, 'No se pudo guardar el parámetro.'), true),
     });
   }
+  newRubro() {
+    this.editingRubro = null;
+    this.rubro = {
+      name: '',
+      kind: 'free_amount',
+      percent: null,
+      months: null,
+      is_sent: true,
+      all: true,
+      churches: new Set(),
+    };
+    this.addingRubro.set(true);
+  }
+  editRubro(r: Rubro) {
+    this.editingRubro = r;
+    this.rubro = {
+      name: r.name,
+      kind: r.kind,
+      percent: r.kind === 'percent' ? r.value_bp / 100 : null,
+      months: null,
+      is_sent: r.is_sent,
+      all: r.applies_to_all,
+      churches: new Set(r.church_ids),
+    };
+    this.addingRubro.set(true);
+  }
+  reopen(r: Rubro) {
+    this.api.reopenRubro(r.id).subscribe({
+      next: () => {
+        this.say('Rubro reactivado: se aplica de nuevo, sin fecha de fin.');
+        this.reload();
+      },
+      error: (e) => this.say(this.detail(e, 'No se pudo reactivar el rubro.'), true),
+    });
+  }
   createRubro() {
     const r = this.rubro;
     const months = r.months;
@@ -304,14 +350,25 @@ export class Parameters {
       value_bp: r.kind === 'percent' ? Math.round((r.percent ?? 0) * 100) : 0,
       duration_months: r.months || null,
     };
-    this.api.createRubro(this.zone.id, body).subscribe({
+    const editing = this.editingRubro;
+    const request = editing
+      ? this.api.editRubro(editing.id, {
+          name: body.name,
+          value_bp: body.value_bp,
+          round_to: editing.round_to,
+          is_sent: body.is_sent,
+          applies_to_all: body.applies_to_all,
+          church_ids: body.church_ids,
+        })
+      : this.api.createRubro(this.zone.id, body);
+    request.subscribe({
       next: () => {
-        this.say('Rubro creado.');
+        this.say(editing ? 'Rubro actualizado.' : 'Rubro creado.');
         this.rubro.name = '';
         this.addingRubro.set(false);
         this.reload();
       },
-      error: (e) => this.say(this.detail(e, 'No se pudo crear el rubro. Revisa los datos.'), true),
+      error: (e) => this.say(this.detail(e, 'No se pudo guardar el rubro. Revisa los datos.'), true),
     });
   }
   async end(r: Rubro) {

@@ -2,13 +2,13 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.api.deps import CurrentUser, DbSession, require_roles
-from app.models import Church, Parameter, Report, Role, Rubro, RubroChurch, Zone
+from app.models import Church, Parameter, Report, Role, Rubro, RubroChurch, RubroKind, Zone
 from app.models.common import today_local
-from app.schemas.params import ParameterIn, ParameterOut, RubroIn, RubroOut
-from app.services import access
+from app.schemas.params import ParameterIn, ParameterOut, RubroEdit, RubroIn, RubroOut
+from app.services import access, activity
 from app.services.parameters import month_start, set_parameter
 
 router = APIRouter(tags=["parameters"])
@@ -111,6 +111,49 @@ def create_rubro(zone_id: uuid.UUID, payload: RubroIn, db: DbSession, user: Curr
     if not payload.applies_to_all:
         for church_id in set(payload.church_ids):
             db.add(RubroChurch(rubro_id=rubro.id, church_id=church_id))
+    db.commit()
+    return _rubro_out(db, rubro)
+
+
+def _rubro_for(db, user, rubro_id: uuid.UUID) -> Rubro:
+    rubro = db.get(Rubro, rubro_id)
+    if rubro is None:
+        raise HTTPException(404, "Rubro not found")
+    _zone(db, user, rubro.zone_id)
+    return rubro
+
+
+@router.patch("/rubros/{rubro_id}", response_model=RubroOut, dependencies=[Managers])
+def edit_rubro(rubro_id: uuid.UUID, payload: RubroEdit, db: DbSession, user: CurrentUser):
+    """Reports already sent keep what they were sent with; the rest use the new values."""
+    rubro = _rubro_for(db, user, rubro_id)
+    if rubro.kind == RubroKind.PERCENT and payload.value_bp <= 0:
+        raise HTTPException(422, "A percentage rubro needs a value greater than zero")
+    if payload.church_ids:
+        valid = set(db.scalars(select(Church.id).where(Church.zone_id == rubro.zone_id)))
+        if not set(payload.church_ids) <= valid:
+            raise HTTPException(400, "Some churches do not belong to this zone")
+    rubro.name, rubro.round_to, rubro.is_sent = payload.name, payload.round_to, payload.is_sent
+    if rubro.kind == RubroKind.PERCENT:
+        rubro.value_bp = payload.value_bp
+    rubro.applies_to_all = payload.applies_to_all
+    db.execute(delete(RubroChurch).where(RubroChurch.rubro_id == rubro.id))
+    if not payload.applies_to_all:
+        for church_id in set(payload.church_ids):
+            db.add(RubroChurch(rubro_id=rubro.id, church_id=church_id))
+    activity.record(db, user, "rubro_edited", rubro.name, rubro.zone_id)
+    db.commit()
+    return _rubro_out(db, rubro)
+
+
+@router.post("/rubros/{rubro_id}/reopen", response_model=RubroOut, dependencies=[Managers])
+def reopen_rubro(rubro_id: uuid.UUID, db: DbSession, user: CurrentUser):
+    """Apply the rubro again, permanently, from the month it stopped (reopens an ended one)."""
+    rubro = _rubro_for(db, user, rubro_id)
+    if rubro.last_period is None and rubro.is_active:
+        raise HTTPException(409, "The rubro is already running")
+    rubro.last_period, rubro.is_active = None, True
+    activity.record(db, user, "rubro_reopened", rubro.name, rubro.zone_id)
     db.commit()
     return _rubro_out(db, rubro)
 

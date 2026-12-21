@@ -73,6 +73,9 @@ import { LoadState, Loading } from '../../shared/loading';
               <td data-label="Vence">{{ r.due_date }}</td>
               <td>
                 <a class="action" [routerLink]="['/reports', r.id]"><app-icon name="eye" /> Abrir</a>
+                @if (r.id && r.status === 'draft' && !r.submitted_at && !isZonal()) {
+                  <button type="button" class="danger" (click)="remove(r)">Eliminar</button>
+                }
               </td>
             </tr>
           } @empty {
@@ -112,6 +115,31 @@ export class ReportList {
       .reports()
       .pipe(this.load$.track())
       .subscribe({ next: (r) => this.reports.set(r), error: () => undefined });
+  }
+
+  isZonal = computed(() => this.user()?.role !== 'pastor');
+  async remove(r: ReportListItem) {
+    if (!r.id) return;
+    const id = r.id;
+    const yes = await this.dialogs.confirm({
+      title: 'Eliminar informe',
+      message: `Se borrará el borrador de ${r.church_name} (${r.period.slice(0, 7)}) con sus comprobantes. Solo se pueden eliminar informes que nunca se enviaron. Esto no se puede deshacer.`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    });
+    if (!yes) return;
+    this.api.deleteReport(id).subscribe({
+      next: () => {
+        this.reports.update((list) => list.filter((x) => x.id !== id));
+        this.dialogs.success('Informe eliminado.');
+      },
+      error: (e) =>
+        this.dialogs.error(
+          typeof e.error?.detail === 'string'
+            ? 'Solo se puede eliminar un informe sin enviar.'
+            : 'No se pudo eliminar el informe.',
+        ),
+    });
   }
 
   create(church: Church, copy: boolean) {
