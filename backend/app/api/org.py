@@ -1,4 +1,5 @@
 import uuid
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import or_, select
@@ -26,6 +27,7 @@ from app.schemas.org import (
     DirectoryIn,
     DirectoryOut,
     UserCreate,
+    UserEdit,
     ZonalAssignmentIn,
     ZoneDriveIn,
     ZoneDriveOut,
@@ -155,6 +157,12 @@ def edit_church(
     church.name, church.place = payload.name, payload.place
     try:
         activity.record(db, user, "church_edited", f"{old} → {church.name}", church.zone_id)
+        if payload.is_active is not None and payload.is_active != church.is_active:
+            church.is_active = payload.is_active
+            if not church.is_active:
+                assignments.end_church_assignments(db, church)
+            action = "church_reactivated" if church.is_active else "church_deactivated"
+            activity.record(db, user, action, church.name, church.zone_id)
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -163,9 +171,13 @@ def edit_church(
 
 
 @router.get("/churches", response_model=list[ChurchOut])
-def list_churches(db: DbSession, user: CurrentUser, mine: bool = False) -> list[Church]:
+def list_churches(
+    db: DbSession, user: CurrentUser, mine: bool = False, include_inactive: bool = False
+) -> list[Church]:
     """Visible churches; with `mine`, only those where the user is the assigned pastor."""
     stmt = select(Church).order_by(Church.name)
+    if not include_inactive:
+        stmt = stmt.where(Church.is_active.is_(True))
     if mine:
         stmt = stmt.where(Church.id.in_(access.assigned_church_ids(db, user)))
     elif user.role != Role.ADMIN:
@@ -182,7 +194,11 @@ def list_churches(db: DbSession, user: CurrentUser, mine: bool = False) -> list[
 def assign_pastor(church_id: uuid.UUID, payload: AssignmentIn, db: DbSession, user: CurrentUser):
     church = access.get_church(db, church_id)
     access.ensure_can_manage_zone(db, user, church.zone_id)
+    if not church.is_active:
+        raise _conflict("The church is inactive; reactivate it first")
     target = db.get(User, payload.user_id)
+    if target is not None and not target.is_active:
+        raise _conflict("That account is deactivated; reactivate it first")
     if target is None:
         raise HTTPException(404, "User not found")
     if user.role == Role.ZONAL and payload.kind == AssignmentKind.TITULAR:
@@ -205,6 +221,8 @@ def create_user(payload: UserCreate, db: DbSession, user: CurrentUser) -> User:
             raise HTTPException(400, "church_id is required for pastors")
         church = access.get_church(db, payload.church_id)
         access.ensure_can_manage_zone(db, user, church.zone_id)
+        if not church.is_active:
+            raise _conflict("The church is inactive; reactivate it first")
     elif payload.role == Role.ZONAL:
         if payload.zone_id is None:
             raise HTTPException(400, "zone_id is required for zonal pastors")
@@ -255,6 +273,87 @@ def _zone_of_pastor(db, zonal: User, target: User) -> uuid.UUID | None:
     )
 
 
+def _manages(db, zonal: User, target: User) -> uuid.UUID | None:
+    """Zone of the zonal pastor that `target` (a pastor) belongs to, or None.
+
+    A pastor belongs to the zone where they serve now; one who serves nowhere belongs to the
+    zones where they served before.
+    """
+    if target.role != Role.PASTOR:
+        return None
+    zones = access.zonal_zone_ids(db, zonal)
+    rows = db.execute(
+        select(Church.zone_id, PastorAssignment.end_date)
+        .join(PastorAssignment, PastorAssignment.church_id == Church.id)
+        .where(PastorAssignment.user_id == target.id)
+    ).all()
+    today = today_local()
+    serving = [zone for zone, end in rows if end is None or end >= today]
+    for zone in serving or [zone for zone, _ in rows]:
+        if zone in zones:
+            return zone
+    return None
+
+
+def _target_for(db, user: User, user_id: uuid.UUID) -> tuple[User, uuid.UUID | None]:
+    """The account to manage and the zone to log it under; 404 when the caller may not touch it."""
+    target = db.get(User, user_id)
+    missing = HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    if target is None:
+        raise missing
+    if user.role == Role.ZONAL:
+        zone_id = _manages(db, user, target)
+        if zone_id is None:
+            raise missing
+        return target, zone_id
+    if target.role == Role.ADMIN:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrators edit their own profile")
+    return target, None
+
+
+@router.patch("/users/{user_id}", response_model=UserOut, dependencies=[AdminOrZonal])
+def edit_user(user_id: uuid.UUID, payload: UserEdit, db: DbSession, user: CurrentUser) -> User:
+    """Name, phone and e-mail of another person (the e-mail only while the account is unused)."""
+    target, zone_id = _target_for(db, user, user_id)
+    email = payload.email.lower()
+    pending = target.password_hash is None
+    changes_email = email != target.email
+    if changes_email and user.role != Role.ADMIN and not pending:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "The e-mail of an account already in use can only be changed by support",
+        )
+    old = target.email
+    target.full_name, target.phone = payload.full_name, payload.phone
+    if changes_email:
+        target.email = email
+        if not pending:
+            target.session_id = None  # whoever was signed in with the old address is signed out
+    try:
+        activity.record(db, user, "user_edited", f"{old} → {target.email}", zone_id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("That email is already registered") from None
+    if changes_email and pending and target.is_active:
+        send_invitation(target)  # the old invitation went to the wrong address
+    return target
+
+
+@router.post("/users/{user_id}/reactivate", response_model=UserOut, dependencies=[AdminOrZonal])
+def reactivate_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
+    """Turns a deactivated account back on. Assignments are not restored: assign it again."""
+    target, zone_id = _target_for(db, user, user_id)
+    if target.is_active:
+        raise _conflict("That account is already active")
+    target.is_active = True
+    activity.record(db, user, "user_reactivated", target.email, zone_id)
+    db.commit()
+    if target.password_hash is None:
+        send_invitation(target)
+    return target
+
+
 @router.post("/users/{user_id}/resend-invitation", status_code=202, dependencies=[AdminOrZonal])
 def resend_invitation(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> dict[str, str]:
     missing = HTTPException(404, "No pending invitation for that user")
@@ -275,22 +374,17 @@ def resend_invitation(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> d
 @router.get(
     "/zones/{zone_id}/pastors", response_model=list[ZonePastorOut], dependencies=[ZonalOnly]
 )
-def list_zone_pastors(zone_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    """Who currently serves each church of the zone (contact data only)."""
+def list_zone_pastors(zone_id: uuid.UUID, db: DbSession, user: CurrentUser, inactive: bool = False):
+    """Who serves each church of the zone, plus pastors of the zone with no church right now.
+
+    With `inactive`, pastors whose account was deactivated are listed too (to reactivate them).
+    """
     access.ensure_can_manage_zone(db, user, zone_id)
-    rows = db.execute(
-        select(User, PastorAssignment.kind, Church.name)
-        .join(PastorAssignment, PastorAssignment.user_id == User.id)
-        .join(Church, Church.id == PastorAssignment.church_id)
-        .where(
-            Church.zone_id == zone_id,
-            User.is_active,
-            or_(PastorAssignment.end_date.is_(None), PastorAssignment.end_date >= today_local()),
-        )
-        .order_by(User.full_name, Church.name)
-    )
-    return [
-        ZonePastorOut(
+    today = today_local()
+    open_now = or_(PastorAssignment.end_date.is_(None), PastorAssignment.end_date >= today)
+
+    def out(person: User, church_name: str, kind) -> ZonePastorOut:
+        return ZonePastorOut(
             user_id=person.id,
             full_name=person.full_name,
             email=person.email,
@@ -298,19 +392,59 @@ def list_zone_pastors(zone_id: uuid.UUID, db: DbSession, user: CurrentUser):
             church_name=church_name,
             kind=kind,
             pending_invitation=person.password_hash is None,
+            is_active=person.is_active,
         )
-        for person, kind, church_name in rows
-    ]
+
+    rows = db.execute(
+        select(User, PastorAssignment.kind, Church.name)
+        .join(PastorAssignment, PastorAssignment.user_id == User.id)
+        .join(Church, Church.id == PastorAssignment.church_id)
+        .where(Church.zone_id == zone_id, Church.is_active.is_(True), User.is_active, open_now)
+        .order_by(User.full_name, Church.name)
+    )
+    result = [out(person, church_name, kind) for person, kind, church_name in rows]
+
+    serving = set(
+        db.scalars(
+            select(PastorAssignment.user_id)
+            .join(User, User.id == PastorAssignment.user_id)
+            .join(Church, Church.id == PastorAssignment.church_id)
+            .where(User.is_active, Church.is_active.is_(True), open_now)
+        )
+    )
+    former = db.execute(
+        select(User, Church.name, PastorAssignment.end_date)
+        .join(PastorAssignment, PastorAssignment.user_id == User.id)
+        .join(Church, Church.id == PastorAssignment.church_id)
+        .where(Church.zone_id == zone_id, User.role == Role.PASTOR)
+    ).all()
+    last: dict[uuid.UUID, tuple[User, str, date]] = {}
+    for person, church_name, end in former:
+        end = end or date.max
+        if person.id not in serving and (person.id not in last or end > last[person.id][2]):
+            last[person.id] = (person, church_name, end)
+    for person, church_name, _ in sorted(last.values(), key=lambda row: row[0].full_name):
+        if person.is_active:
+            result.append(out(person, "", None))
+        elif inactive:
+            result.append(out(person, church_name, None))
+    return result
 
 
-@router.post("/users/{user_id}/deactivate", response_model=UserOut, dependencies=[AdminOnly])
+@router.post("/users/{user_id}/deactivate", response_model=UserOut, dependencies=[AdminOrZonal])
 def deactivate_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
-    target = db.get(User, user_id)
-    if target is None:
-        raise HTTPException(404, "User not found")
-    if target.role == Role.ADMIN:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Administrators cannot be deactivated here")
-    activity.record(db, user, "user_deactivated", target.email)
+    if user.role == Role.ADMIN:
+        target = db.get(User, user_id)
+        if target is None:
+            raise HTTPException(404, "User not found")
+        if target.role == Role.ADMIN:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN, "Administrators cannot be deactivated here"
+            )
+        zone_id = None
+    else:
+        target, zone_id = _target_for(db, user, user_id)
+    activity.record(db, user, "user_deactivated", target.email, zone_id)
     assignments.deactivate_user(db, target)
     return target
 
