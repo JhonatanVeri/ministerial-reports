@@ -60,23 +60,25 @@ import { LoadState, Loading } from '../../shared/loading';
                     }}{{ z.zonal_until ? ' · hasta ' + z.zonal_until : '' }}</small
                   >
                 </span>
-                <button type="button" class="secondary" (click)="openEdit('zone', z.id, z.name)">
-                  <app-icon name="edit" /> Cambiar nombre
-                </button>
-                @if (z.is_active === false) {
-                  <button type="button" class="secondary" (click)="setZoneActive(z, true)">Reactivar</button>
-                } @else {
-                  <button type="button" class="secondary" (click)="openDrive(z)">
-                    <app-icon name="file" /> Google Drive
+                <span class="row-actions">
+                  <button type="button" class="secondary" (click)="openEdit('zone', z.id, z.name)">
+                    <app-icon name="edit" /> Cambiar nombre
                   </button>
-                  <button type="button" class="secondary" (click)="openZonal(z)">
-                    <app-icon name="users" /> Cambiar pastor zonal
-                  </button>
-                  @if (z.zonal_name) {
-                    <button type="button" class="secondary" (click)="endZonal(z)">Terminar periodo</button>
+                  @if (z.is_active === false) {
+                    <button type="button" class="secondary" (click)="setZoneActive(z, true)">Reactivar</button>
+                  } @else {
+                    <button type="button" class="secondary" (click)="openDrive(z)">
+                      <app-icon name="file" /> Google Drive
+                    </button>
+                    <button type="button" class="secondary" (click)="openZonal(z)">
+                      <app-icon name="users" /> Cambiar pastor zonal
+                    </button>
+                    @if (z.zonal_name) {
+                      <button type="button" class="secondary" (click)="endZonal(z)">Terminar periodo</button>
+                    }
+                    <button type="button" class="danger" (click)="setZoneActive(z, false)">Desactivar</button>
                   }
-                  <button type="button" class="danger" (click)="setZoneActive(z, false)">Desactivar</button>
-                }
+                </span>
               </li>
             } @empty {
               <li>Aún no hay zonas.</li>
@@ -88,8 +90,10 @@ import { LoadState, Loading } from '../../shared/loading';
         <section class="card">
           <h2>Iglesias</h2>
           @if (!isAdmin() && zones()[0]; as z) {
-            <p class="hint">
-              Zona: <b>{{ z.name }}</b>
+            <p class="hint zone-line">
+              <span
+                >Zona: <b>{{ z.name }}</b></span
+              >
               <button type="button" class="secondary" (click)="openEdit('zone', z.id, z.name)">
                 <app-icon name="edit" /> Cambiar nombre
               </button>
@@ -107,17 +111,19 @@ import { LoadState, Loading } from '../../shared/loading';
                     <small class="hint">Pastor: {{ pastorOf(c.name) }}</small>
                   }
                 </span>
-                <button type="button" class="secondary" (click)="openEdit('church', c.id, c.name, c.place)">
-                  <app-icon name="edit" /> Editar
-                </button>
-                @if (c.is_active === false) {
-                  <button type="button" class="secondary" (click)="setChurchActive(c, true)">Reactivar</button>
-                } @else {
-                  <button type="button" class="secondary" (click)="openAssign(c)">
-                    <app-icon name="users" /> Cambiar pastor
+                <span class="row-actions">
+                  <button type="button" class="secondary" (click)="openEdit('church', c.id, c.name, c.place)">
+                    <app-icon name="edit" /> Editar
                   </button>
-                  <button type="button" class="danger" (click)="setChurchActive(c, false)">Desactivar</button>
-                }
+                  @if (c.is_active === false) {
+                    <button type="button" class="secondary" (click)="setChurchActive(c, true)">Reactivar</button>
+                  } @else {
+                    <button type="button" class="secondary" (click)="openAssign(c)">
+                      <app-icon name="users" /> Cambiar pastor
+                    </button>
+                    <button type="button" class="danger" (click)="setChurchActive(c, false)">Desactivar</button>
+                  }
+                </span>
               </li>
             } @empty {
               <li>Aún no hay iglesias.</li>
@@ -201,8 +207,8 @@ import { LoadState, Loading } from '../../shared/loading';
         <section class="card">
           <h2>Soporte de cuentas</h2>
           <p class="hint">
-            Desbloquea, restablece la doble autenticación, reenvía invitaciones, edita datos o desactiva y reactiva
-            cuentas. No da acceso a ningún reporte.
+            Desbloquea cuentas, reenvía invitaciones, edita datos o desactiva y reactiva cuentas. No da acceso a ningún
+            reporte.
           </p>
           <div class="toolbar">
             <input
@@ -251,24 +257,26 @@ import { LoadState, Loading } from '../../shared/loading';
                     <span class="pill" data-s="returned">Bloqueada</span>
                   }
                 </span>
-                @if (a.is_locked) {
-                  <button type="button" (click)="unlock(a.id)">Desbloquear</button>
-                }
-                @if (a.is_active && a.pending_invitation) {
-                  <button type="button" class="secondary" (click)="resend(a.id)">
-                    <app-icon name="send" /> Reenviar invitación
-                  </button>
-                }
-                @if (a.role !== 'admin') {
-                  <button type="button" class="secondary" (click)="openPerson(a.id, a, !a.pending_invitation)">
-                    <app-icon name="edit" /> Editar
-                  </button>
-                  @if (a.is_active) {
-                    <button type="button" class="danger" (click)="deactivate(a.id, a.full_name)">Desactivar</button>
-                  } @else {
-                    <button type="button" class="secondary" (click)="reactivate(a.id, a.full_name)">Reactivar</button>
+                <span class="row-actions">
+                  @if (a.is_locked) {
+                    <button type="button" (click)="unlock(a.id)">Desbloquear</button>
                   }
-                }
+                  @if (a.is_active && a.pending_invitation) {
+                    <button type="button" class="secondary" (click)="resend(a.id)">
+                      <app-icon name="send" /> Reenviar invitación
+                    </button>
+                  }
+                  @if (a.role !== 'admin') {
+                    <button type="button" class="secondary" (click)="openPerson(a.id, a, !a.pending_invitation)">
+                      <app-icon name="edit" /> Editar
+                    </button>
+                    @if (a.is_active) {
+                      <button type="button" class="danger" (click)="deactivate(a.id, a.full_name)">Desactivar</button>
+                    } @else {
+                      <button type="button" class="secondary" (click)="reactivate(a.id, a.full_name)">Reactivar</button>
+                    }
+                  }
+                </span>
               </li>
             } @empty {
               <li>Sin resultados.</li>
@@ -281,9 +289,9 @@ import { LoadState, Loading } from '../../shared/loading';
         <section class="card">
           <h2 class="title-icon"><app-icon name="image" /> Imágenes del inicio de sesión</h2>
           <p class="hint">
-            Fondo y galería (hasta 12; en el ingreso se muestran 4 que van rotando) que se ven en la pantalla de
-            ingreso. Mientras haya menos de 4, los espacios libres muestran las imágenes predeterminadas. Acepta JPG,
-            PNG o WebP; se ajustan solas de tamaño.
+            Fondo y galería de la pantalla de ingreso (hasta 12 imágenes). En el ingreso se muestran 4 a la vez y van
+            rotando; si hay menos de 4, los espacios libres usan imágenes predeterminadas. Acepta JPG, PNG o WebP y se
+            ajustan solas de tamaño.
           </p>
           <h3>Fondo</h3>
           @if (background(); as b) {
