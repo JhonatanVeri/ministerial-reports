@@ -11,6 +11,7 @@ import enum
 import gzip
 import hashlib
 import json
+import logging
 import os
 import uuid
 from datetime import date, datetime
@@ -25,6 +26,7 @@ from app.core.config import get_settings
 from app.db import Base
 from app.models import Zone
 from app.models.common import utcnow
+from app.services import app_settings
 from app.services.drive import get_archive
 
 MAGIC = b"MRB1"
@@ -133,8 +135,17 @@ def run_backup(db: Session) -> dict[str, object]:
     name = f"respaldo-{utcnow():%Y-%m-%d-%H%M}.mrb"
     stored = archive.upload(["Respaldos"], name, "application/octet-stream", blob)
     rows = sum(len(r) for r in payload["tables"].values())
+    app_settings.record_backup(db, name, rows)
+    removed = 0
+    prune = getattr(archive, "prune", None)
+    if prune is not None:
+        try:  # an old copy that cannot be deleted must never fail today's backup
+            removed = prune(["Respaldos"], get_settings().backup_keep)
+        except Exception:  # noqa: BLE001
+            logging.getLogger("backup").exception("could not prune old backups")
     return {
         "status": "ok",
+        "pruned": removed,
         "file": name,
         "bytes": len(blob),
         "rows": rows,

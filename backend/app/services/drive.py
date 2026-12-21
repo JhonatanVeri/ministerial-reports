@@ -117,6 +117,27 @@ class GoogleDriveArchive:
         payload = response.json()
         return DriveFile(payload["id"], payload.get("webViewLink", ""))
 
+    def prune(self, path: list[str], keep: int) -> int:
+        """Delete all but the newest ``keep`` files of a folder; returns how many were removed."""
+        parent = self.folder_id
+        for part in path:
+            parent = self._folder(parent, part)
+        found = self.http.get(
+            f"{API}/files",
+            params={
+                "q": f"'{parent}' in parents and mimeType != '{FOLDER_MIME}' and trashed = false",
+                "orderBy": "createdTime desc",
+                "fields": "files(id)",
+                "pageSize": 1000,
+            },
+            headers=self._headers(),
+        )
+        found.raise_for_status()
+        old = [f["id"] for f in found.json().get("files", [])][keep:]
+        for file_id in old:
+            self.http.delete(f"{API}/files/{file_id}", headers=self._headers()).raise_for_status()
+        return len(old)
+
 
 _override: DriveArchive | None = None
 _cache: dict[str, GoogleDriveArchive] = {}

@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     max_attachments_per_item: int = 5
     # Archive of old receipts in Google Drive ("none" disables it)
     drive_backend: str = "none"
+    backup_keep: int = 30  # newest backups kept in Drive; older ones are deleted
     archive_after_days: int = 90
     google_client_id: str = ""
     google_client_secret: str = ""
