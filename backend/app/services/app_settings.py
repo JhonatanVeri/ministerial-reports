@@ -6,6 +6,7 @@ from app.models import Role
 from app.models.appsetting import AppSetting
 
 TWO_FACTOR = "two_factor_roles"
+LAST_BACKUP = "last_backup"
 
 
 def two_factor_roles(db: Session) -> set[Role]:
@@ -23,3 +24,21 @@ def set_two_factor_roles(db: Session, roles: set[Role]) -> None:
     else:
         row.value = value
     db.commit()
+
+
+def record_backup(db: Session, file: str, rows: int) -> None:
+    """Remember when the last backup reached Drive, so the administrator can see it went well."""
+    from app.models.common import utcnow
+
+    value = {"at": utcnow().isoformat(), "file": file, "rows": rows}
+    row = db.get(AppSetting, LAST_BACKUP)
+    if row is None:
+        db.add(AppSetting(key=LAST_BACKUP, value=value))
+    else:
+        row.value = value
+    db.commit()
+
+
+def last_backup(db: Session) -> dict | None:
+    row = db.get(AppSetting, LAST_BACKUP)
+    return row.value if row else None

@@ -65,9 +65,31 @@ def _secret_key() -> Check:
     return Check(name=name, ok=True, detail="Longitud suficiente")
 
 
+def _backup(db) -> Check:
+    from datetime import UTC, datetime
+
+    name = "Copia de seguridad"
+    last = app_settings.last_backup(db)
+    if not last:
+        return Check(
+            name=name, ok=False, detail="Aún no hay copias: revisa Google Drive y las tareas"
+        )
+    moment = datetime.fromisoformat(last["at"])
+    moment = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    days = (datetime.now(UTC) - moment).days
+    when = moment.astimezone().strftime("%d/%m/%Y %H:%M")
+    if days >= 2:
+        return Check(
+            name=name,
+            ok=False,
+            detail=f"La última fue hace {days} días ({when}): revisa las tareas",
+        )
+    return Check(name=name, ok=True, detail=f"Última: {when}")
+
+
 @router.get("/status", response_model=list[Check])
 def system_status(db: DbSession) -> list[Check]:
-    return [_database(db), _email(), _files(), _secret_key()]
+    return [_database(db), _email(), _files(), _secret_key(), _backup(db)]
 
 
 @router.post("/test-email", status_code=202)
