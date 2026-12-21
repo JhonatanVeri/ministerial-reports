@@ -17,6 +17,7 @@ import { LoadState, Loading } from '../../shared/loading';
       heading="Directorio de la iglesia"
       [subtitle]="load$.ready() ? (people().length === 1 ? '1 persona' : people().length + ' personas') : ''"
     >
+      <button type="button" class="secondary" (click)="exportList()"><app-icon name="file" /> Descargar Excel</button>
       <button data-tour="add-person" type="button" (click)="close(); adding.set(true)">
         <app-icon name="plus" /> Agregar persona
       </button>
@@ -171,6 +172,20 @@ export class Directory {
         this.dialogs.error(
           e.status === 409 ? 'Esa cédula ya está en el directorio.' : 'No se pudo guardar. Revisa nombre y cédula.',
         ),
+    });
+  }
+  exportList() {
+    const church = this.church();
+    if (!church) return;
+    this.api.exportDirectory(church.id).subscribe({
+      next: (blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `directorio-${church.name}.xlsx`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      },
+      error: () => this.dialogs.error('No se pudo descargar el directorio.'),
     });
   }
   edit(p: DirectoryEntry) {

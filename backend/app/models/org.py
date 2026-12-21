@@ -25,6 +25,7 @@ class Zone(Base, Timestamped):
 
     id: Mapped[uuid.UUID] = uuid_pk()
     name: Mapped[str] = mapped_column(sa.String(120), unique=True)
+    is_active: Mapped[bool] = mapped_column(default=True)
     # Google Drive account of the zone for the receipt archive (token stored encrypted)
     drive_refresh_token: Mapped[str | None] = mapped_column(sa.String(1000))
     drive_folder_id: Mapped[str | None] = mapped_column(sa.String(128))
