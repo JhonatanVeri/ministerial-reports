@@ -24,7 +24,9 @@ import { LoadState, Loading } from '../../shared/loading';
       [subtitle]="load$.ready() ? (reports().length === 1 ? '1 informe' : reports().length + ' informes') : ''"
     />
     @if (load$.ready()) {
-      <label>Mes del reporte <input data-tour="month" type="month" name="month" [(ngModel)]="month" /></label>
+      <label class="inline-field"
+        >Mes del reporte <input data-tour="month" type="month" name="month" [(ngModel)]="month"
+      /></label>
       @for (church of churches(); track church.id) {
         <section class="card">
           <h2>{{ church.name }}</h2>

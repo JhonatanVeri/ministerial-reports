@@ -12,6 +12,10 @@ from app.core.config import get_settings
 from app.services.email import EmailMessage
 
 SITE_NAME = "ICC Distrito Nororiente"
+SPAM_HINT = (
+    "¿Este mensaje llegó a Spam? Ábrelo y pulsa «No es spam»: así verás el logo y los próximos "
+    "correos del sistema llegarán a tu bandeja de entrada."
+)
 _NAVY = "#1b2a4a"
 _FONT = "font-family:'Times New Roman',Times,serif;"
 _MONTHS = (
@@ -54,6 +58,7 @@ def compose(
     quote: str | None = None,
     code: str | None = None,
     note: str | None = None,
+    spam_hint: bool = False,
 ) -> EmailMessage:
     """Build a message with a plain-text body and its HTML version."""
     text = [title, "", *paragraphs]
@@ -87,6 +92,12 @@ def compose(
         text += ["", note]
         inner += _paragraph(note, "font-size:14px;color:#6b7280;margin:0;")
 
+    if spam_hint:
+        text += ["", SPAM_HINT]
+        inner += (
+            f'<p style="margin:18px 0 0;padding-top:14px;border-top:1px solid #e3e6ee;'
+            f'font-size:13px;line-height:1.45;color:#6b7280;">{escape(SPAM_HINT)}</p>'
+        )
     embedded = _logo_bytes()
     # Embedded in the message when possible; otherwise fall back to the public address.
     logo = (

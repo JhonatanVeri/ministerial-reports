@@ -49,6 +49,7 @@ def issue(user: User) -> bool:
                 f"Vence en {settings.login_code_minutes} minutos. Si no intentaste iniciar "
                 "sesión, ignora este mensaje y cambia tu contraseña."
             ),
+            spam_hint=True,
         )
     )
     return True
