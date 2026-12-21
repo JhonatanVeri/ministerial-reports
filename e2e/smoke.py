@@ -319,6 +319,14 @@ def main() -> None:
         expect(page.locator("section.card", has_text="Consolidado")).to_be_visible()
         page.screenshot(path=f"{SHOTS}/04-consolidated.png", full_page=True)
 
+        step("zonal reads the directory of the zone without being able to change it")
+        page.goto(f"{BASE}/directory")
+        expect(page.locator("tr", has_text="Maria Lopez Perez")).to_be_visible()
+        assert page.locator("button:has-text('Agregar persona')").count() == 0
+        assert page.locator("button:has-text('Editar')").count() == 0
+        assert page.locator("input.switch").count() == 0
+        page.screenshot(path=f"{SHOTS}/04b-zonal-directory.png")
+
         step("export downloads work")
         page.goto(report_url)
         for fmt in ("Excel", "PDF"):

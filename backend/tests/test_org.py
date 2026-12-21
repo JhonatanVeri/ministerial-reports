@@ -160,6 +160,22 @@ def test_directory_is_private_to_each_church(client, db_session, world):
     assert cross.status_code == 403
 
 
+def test_zonal_reads_the_directory_of_their_zone_but_cannot_change_it(client, db_session, world):
+    assign_pastor(db_session, make_user(db_session, "p1@example.org"), world["church"])
+    mine = login(client, "p1@example.org")
+    body = {"full_name": "Ana Perez", "document_id": "123456"}
+    created = client.post(f"/api/churches/{world['church'].id}/directory", headers=mine, json=body)
+    assert created.status_code == 201
+    zonal = login(client, "zonal@example.org")
+    url = f"/api/churches/{world['church'].id}/directory"
+    listed = client.get(url, headers=zonal)
+    assert listed.status_code == 200 and listed.json()[0]["document_id"] == "123456"
+    assert client.get(url + "/export", headers=zonal).status_code == 200
+    assert client.post(url, headers=zonal, json={**body, "document_id": "999"}).status_code == 403
+    outside = client.get(f"/api/churches/{world['foreign'].id}/directory", headers=zonal)
+    assert outside.status_code == 403
+
+
 def test_admin_cannot_read_directories(client, world):
     headers = login(client, "admin@example.org")
     response = client.get(f"/api/churches/{world['church'].id}/directory", headers=headers)

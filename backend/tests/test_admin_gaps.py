@@ -181,11 +181,12 @@ def test_the_directory_can_be_exported_to_excel_without_formulas(client, world):
     assert rows[0] == ("Nombre", "Cédula", "Dirección", "Activo")
     assert ("Maria Lopez", "001234", None, "Sí") in rows  # the leading zeros survive
     assert any(row[0] == "=SUM(1+1)" for row in rows)  # text, never a formula
-    other = make_user_headers(client, world)
+    # the zonal pastor of the zone may export it too; the admin may not
+    zonal = login(client, "old@example.org")
     assert (
-        client.get(f"/api/churches/{church.id}/directory/export", headers=other).status_code == 403
+        client.get(f"/api/churches/{church.id}/directory/export", headers=zonal).status_code == 200
     )
-
-
-def make_user_headers(client, world):
-    return login(client, "old@example.org")  # a zonal is not assigned to the church
+    admin = login(client, "admin@example.org")
+    assert (
+        client.get(f"/api/churches/{church.id}/directory/export", headers=admin).status_code == 403
+    )

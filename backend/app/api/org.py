@@ -562,14 +562,14 @@ def unlock_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
     dependencies=[PastorOrZonal],
 )
 def list_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser):
-    access.ensure_can_edit_church(db, user, church_id)
+    access.ensure_can_read_directory(db, user, church_id)
     stmt = select(DirectoryEntry).where(DirectoryEntry.church_id == church_id)
     return list(db.scalars(stmt.order_by(DirectoryEntry.full_name)))
 
 
 @router.get("/churches/{church_id}/directory/export", dependencies=[PastorOrZonal])
 def export_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Response:
-    church = access.ensure_can_edit_church(db, user, church_id)
+    church = access.ensure_can_read_directory(db, user, church_id)
     people = db.scalars(
         select(DirectoryEntry)
         .where(DirectoryEntry.church_id == church_id)
