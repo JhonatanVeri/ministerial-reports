@@ -22,9 +22,10 @@ export interface ZonePastor {
   full_name: string;
   email: string;
   phone: string;
-  church_name: string;
-  kind: 'titular' | 'caretaker';
+  church_name: string; // empty: not serving any church now
+  kind: 'titular' | 'caretaker' | null;
   pending_invitation: boolean;
+  is_active: boolean;
 }
 export interface ActivityEntry {
   at: string;
@@ -46,6 +47,7 @@ export interface Church {
   id: string;
   name: string;
   place?: string;
+  is_active?: boolean;
   zone_id: string;
 }
 export interface Zone {
