@@ -42,34 +42,45 @@ import { LoadState, Loading } from '../../shared/loading';
                 <td>{{ p.valid_to ?? 'vigente' }}</td>
                 <td>{{ churchName(p.church_id) }}</td>
               </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-row">Aún no hay valores definidos para esta zona.</td>
+              </tr>
             }
           </tbody>
         </table>
         <h3>Cambiar un valor</h3>
         <p class="hint">El cambio aplica desde el mes indicado; los meses anteriores no se modifican.</p>
-        <div class="row">
-          <select name="key" [(ngModel)]="form.key">
-            <option value="district_pct">Porcentaje Distrito (%)</option>
-            <option value="finca_pct">Fondo E. Finca (%)</option>
-            <option value="deadline_day">Día límite (1-28)</option>
-          </select>
-          <input
-            required
-            type="number"
-            name="value"
-            step="0.01"
-            min="0"
-            placeholder="Valor *"
-            [(ngModel)]="form.value"
-          />
-          <input type="number" name="round" min="0" placeholder="Redondeo (ej. 1000)" [(ngModel)]="form.round_to" />
-          <input required type="month" name="from" [(ngModel)]="form.valid_from" />
-          <select name="church" [(ngModel)]="form.church_id">
-            <option [ngValue]="null">Toda la zona</option>
-            @for (c of churches(); track c.id) {
-              <option [ngValue]="c.id">{{ c.name }}</option>
-            }
-          </select>
+        <div class="row form-row">
+          <label
+            >Parámetro
+            <select name="key" [(ngModel)]="form.key">
+              <option value="district_pct">Porcentaje Distrito (%)</option>
+              <option value="finca_pct">Fondo E. Finca (%)</option>
+              <option value="deadline_day">Día límite (1-28)</option>
+            </select>
+          </label>
+          <label
+            >Valor <b class="req" aria-hidden="true">*</b>
+            <input required type="number" name="value" step="0.01" min="0" [(ngModel)]="form.value" />
+          </label>
+          <label
+            >Redondeo <small class="hint">(ej. 1000)</small>
+            <input type="number" name="round" min="0" [(ngModel)]="form.round_to" />
+          </label>
+          <label
+            >Desde el mes <b class="req" aria-hidden="true">*</b>
+            <input required type="month" name="from" [(ngModel)]="form.valid_from" />
+          </label>
+          <label
+            >Aplica a
+            <select name="church" [(ngModel)]="form.church_id">
+              <option [ngValue]="null">Toda la zona</option>
+              @for (c of churches(); track c.id) {
+                <option [ngValue]="c.id">{{ c.name }}</option>
+              }
+            </select>
+          </label>
           <button data-tour="save-param" type="button" (click)="saveParam()">Guardar</button>
         </div>
       </section>
@@ -120,6 +131,10 @@ import { LoadState, Loading } from '../../shared/loading';
                     <button type="button" class="secondary" (click)="reopen(r)">Reactivar</button>
                   }
                 </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty-row">Aún no hay rubros de gastos. Crea el primero con «Nuevo rubro».</td>
               </tr>
             }
           </tbody>

@@ -17,10 +17,12 @@ import { LoadState, Loading } from '../../shared/loading';
       heading="Directorio de la iglesia"
       [subtitle]="load$.ready() ? (people().length === 1 ? '1 persona' : people().length + ' personas') : ''"
     >
-      <button type="button" class="secondary" (click)="exportList()"><app-icon name="file" /> Descargar Excel</button>
-      <button data-tour="add-person" type="button" (click)="close(); adding.set(true)">
-        <app-icon name="plus" /> Agregar persona
-      </button>
+      @if (load$.ready()) {
+        <button type="button" class="secondary" (click)="exportList()"><app-icon name="file" /> Descargar Excel</button>
+        <button data-tour="add-person" type="button" (click)="close(); adding.set(true)">
+          <app-icon name="plus" /> Agregar persona
+        </button>
+      }
     </app-page-header>
     @if (load$.ready()) {
       <label
