@@ -4,7 +4,9 @@ Layout uses tables and inline styles, which is what mail clients (Gmail, Outlook
 """
 
 from datetime import date
+from functools import lru_cache
 from html import escape
+from pathlib import Path
 
 from app.core.config import get_settings
 from app.services.email import EmailMessage
@@ -15,6 +17,16 @@ _FONT = "font-family:'Times New Roman',Times,serif;"
 _MONTHS = (
     "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre"
 ).split()
+
+
+@lru_cache(maxsize=1)
+def _logo_bytes() -> bytes | None:
+    """The logo that travels inside every message (None if the file is missing)."""
+    path = Path(__file__).resolve().parents[1] / "assets" / "logo-row.png"
+    try:
+        return path.read_bytes()
+    except OSError:
+        return None
 
 
 def month_name(period: date) -> str:
@@ -75,7 +87,13 @@ def compose(
         text += ["", note]
         inner += _paragraph(note, "font-size:14px;color:#6b7280;margin:0;")
 
-    logo = escape(f"{get_settings().frontend_url}/logo-row.png", quote=True)
+    embedded = _logo_bytes()
+    # Embedded in the message when possible; otherwise fall back to the public address.
+    logo = (
+        "cid:logo-row"
+        if embedded
+        else escape(f"{get_settings().frontend_url}/logo-row.png", quote=True)
+    )
     html = f"""<!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -100,4 +118,10 @@ def compose(
 </table></td></tr></table>
 </body></html>"""
     text += ["", f"— {SITE_NAME}"]
-    return EmailMessage(to=to, subject=subject, body="\n".join(text), html=html)
+    return EmailMessage(
+        to=to,
+        subject=subject,
+        body="\n".join(text),
+        html=html,
+        inline_images={"logo-row": embedded} if embedded else None,
+    )

@@ -17,8 +17,9 @@ databases), `FRONTEND_URL`, `CORS_ORIGINS`, `JOBS_TOKEN`, `EMAIL_BACKEND`, `STOR
 
 ## GitHub configuration
 
-Environment `production` with secrets: `DATABASE_URL_DIRECT`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`,
-`VERCEL_BACKEND_PROJECT_ID`, `API_URL`, `JOBS_TOKEN`.
+Secrets (repository or the `production` environment): `DATABASE_URL_DIRECT` (Neon's direct URL, used to migrate),
+`API_URL` and `JOBS_TOKEN`. The API itself is published by Vercel's own Git integration on every push to `main`; the
+backend workflow does not deploy.
 
 ## First run
 
@@ -67,8 +68,9 @@ against a mocked one.
 ## Pipelines
 
 - `backend-ci.yml`: ruff check/format, migrations up/down/up and tests against PostgreSQL.
-- `backend-cd.yml`: on `main`, runs `alembic upgrade head` on Neon, then deploys to Vercel. It fails (red) if its secrets are missing,
-  and after deploying checks `GET /api/health/schema`; the daily *Scheduled jobs* run checks it too. If it
+- `backend-cd.yml`: on `main`, runs `alembic upgrade head` on Neon (Vercel publishes the code by itself in parallel).
+  It fails (red) if `DATABASE_URL_DIRECT` is missing, and then polls `GET /api/health/schema` for up to four
+  minutes until the database and the code agree; the daily *Scheduled jobs* run checks it too. If it
   reports `outdated`, run `alembic upgrade head` against Neon's direct URL.
 - `frontend-ci.yml` / `frontend-cd.yml`: tests and build; deploy to Vercel on `main`.
 - `scheduled-jobs.yml`: daily reminders at 08:00 Bogotá.
