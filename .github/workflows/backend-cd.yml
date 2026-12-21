@@ -24,15 +24,12 @@ jobs:
         working-directory: .
         env:
           DATABASE_URL_DIRECT: ${{ secrets.DATABASE_URL_DIRECT }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_BACKEND_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
         run: |
-          if [ -n "$DATABASE_URL_DIRECT" ] && [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_BACKEND_PROJECT_ID" ]; then
+          if [ -n "$DATABASE_URL_DIRECT" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             # Never report a green deploy that did nothing: the database would be left behind the code.
-            echo "::error::Deployment secrets are missing in the production environment, so the database migration did NOT run. Add DATABASE_URL_DIRECT, VERCEL_TOKEN, VERCEL_ORG_ID and VERCEL_BACKEND_PROJECT_ID (docs/deployment.md), or run 'alembic upgrade head' on Neon by hand."
+            echo "::error::Deployment secrets are missing in the production environment, so the database migration did NOT run. Add the DATABASE_URL_DIRECT secret (docs/deployment.md), or run 'alembic upgrade head' on Neon by hand."
             exit 1
           fi
       - uses: actions/checkout@v7
@@ -51,17 +48,6 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL_DIRECT }}
         run: alembic upgrade head
-      - name: Deploy to Vercel
-        if: steps.ready.outputs.ready == 'true'
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_BACKEND_PROJECT_ID }}
-        run: |
-          npm install --global vercel@latest
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          vercel build --prod --token="$VERCEL_TOKEN"
-          vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
       - name: Verify the database is on the migration the code expects
         if: steps.ready.outputs.ready == 'true'
         env:
@@ -71,11 +57,11 @@ jobs:
             echo "::warning::API_URL is not configured; the schema check was skipped."
             exit 0
           fi
-          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+          for attempt in $(seq 1 24); do
             code=$(curl --silent --max-time 30 --output schema.txt --write-out '%{http_code}' "${API_URL%/}/api/health/schema" || true)
             cat schema.txt 2>/dev/null; echo
             [ "$code" = "200" ] && exit 0
-            sleep 10  # the new deployment may take a moment to go live
+            sleep 10  # Vercel publishes the new code by itself; give it up to four minutes
           done
           echo "::error::The API reports the database is not on the expected migration (HTTP $code). Run 'alembic upgrade head' on Neon."
           exit 1
