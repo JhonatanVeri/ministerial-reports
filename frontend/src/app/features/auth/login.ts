@@ -5,13 +5,14 @@ import { RouterLink, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { LoginImage } from '../../core/models';
+import { BlurUp } from '../../shared/blur-up';
 import { Icon } from '../../shared/icon';
 
 const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, Icon, RouterLink],
+  imports: [FormsModule, Icon, RouterLink, BlurUp],
   template: `
     <div
       class="login"
@@ -136,7 +137,18 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
           </defs>
         </svg>
         @for (url of visible(); track $index) {
-          <figure><img [src]="url" alt="" [style.clip-path]="'url(#frame' + ($index + 1) + ')'" /></figure>
+          <figure>
+            @for (shown of [url]; track shown) {
+              <img
+                appBlurUp
+                animate.enter="fade-in"
+                animate.leave="fade-out"
+                [src]="shown"
+                alt=""
+                [style.clip-path]="'url(#frame' + ($index + 1) + ')'"
+              />
+            }
+          </figure>
         }
       </aside>
     </div>

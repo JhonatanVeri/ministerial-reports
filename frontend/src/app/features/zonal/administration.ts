@@ -6,7 +6,9 @@ import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { Account, Church, LoginImage, Zone, ZonePastor } from '../../core/models';
 import { PendingService } from '../../core/pending';
+import { BlurUp } from '../../shared/blur-up';
 import { Dialogs, Modal } from '../../shared/dialogs';
+import { injectCrossfade } from '../../shared/motion';
 import { Icon } from '../../shared/icon';
 import { PageHeader, Pager, matches, pageOf } from '../../shared/ui';
 import { LoadState, Loading } from '../../shared/loading';
@@ -14,7 +16,7 @@ import { LoadState, Loading } from '../../shared/loading';
 /** Admin: zones and zonal pastors. Zonal: churches and their pastors. */
 @Component({
   selector: 'app-administration',
-  imports: [Loading, FormsModule, Icon, Modal, PageHeader, Pager],
+  imports: [Loading, FormsModule, Icon, Modal, PageHeader, Pager, BlurUp],
   template: `
     <app-page-header icon="settings" heading="Administración" [subtitle]="summary()">
       @if (tab() === 'zones') {
@@ -35,7 +37,7 @@ import { LoadState, Loading } from '../../shared/loading';
     @if (load$.ready()) {
       <div data-tour="tabs" class="tabs" role="tablist">
         @for (t of tabs(); track t.id) {
-          <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" (click)="tab.set(t.id)">
+          <button type="button" role="tab" [attr.aria-selected]="tab() === t.id" (click)="fade(() => tab.set(t.id))">
             {{ t.label }}
           </button>
         }
@@ -286,7 +288,7 @@ import { LoadState, Loading } from '../../shared/loading';
           <h3>Fondo</h3>
           @if (background(); as b) {
             <div class="thumb wide">
-              <img [src]="b.url" alt="Fondo actual" />
+              <img appBlurUp [src]="b.url" alt="Fondo actual" />
               <button type="button" class="danger" (click)="removeImage(b.id)">Quitar</button>
             </div>
           }
@@ -302,7 +304,7 @@ import { LoadState, Loading } from '../../shared/loading';
           <div class="thumbs">
             @for (g of gallery(); track g.id) {
               <div class="thumb">
-                <img [src]="g.url" alt="Imagen de la galería" />
+                <img appBlurUp [src]="g.url" alt="Imagen de la galería" />
                 <div class="thumb-actions">
                   <button
                     type="button"
@@ -556,6 +558,7 @@ export class Administration {
   background = computed(() => this.images().find((i) => i.slot === 'background') ?? null);
   gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
   private dialogs = inject(Dialogs);
+  protected fade = injectCrossfade();
   private pending = inject(PendingService);
   dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | 'person' | 'assign' | 'zonalPick' | 'drive' | null>(null);
   tabs = computed(() => [
