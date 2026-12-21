@@ -105,6 +105,15 @@ export class ApiService {
   createRubro(zoneId: string, body: Record<string, unknown>) {
     return this.http.post<Rubro>(this.url(`/zones/${zoneId}/rubros`), body);
   }
+  editRubro(id: string, body: Record<string, unknown>) {
+    return this.http.patch<Rubro>(this.url(`/rubros/${id}`), body);
+  }
+  reopenRubro(id: string) {
+    return this.http.post<Rubro>(this.url(`/rubros/${id}/reopen`), {});
+  }
+  deleteReport(id: string) {
+    return this.http.delete<void>(this.url(`/reports/${id}`));
+  }
   endRubro(id: string) {
     return this.http.post<Rubro>(this.url(`/rubros/${id}/end`), {});
   }

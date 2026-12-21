@@ -1,3 +1,4 @@
+import uuid
 from datetime import date
 
 import pytest
@@ -9,7 +10,7 @@ from app.services.parameters import (
     resolve_parameter,
     set_parameter,
 )
-from tests.factories import assign_zonal, login, make_church, make_user, make_zone
+from tests.factories import assign_pastor, assign_zonal, login, make_church, make_user, make_zone
 
 
 @pytest.fixture()
@@ -145,3 +146,71 @@ def test_percent_rubro_requires_a_value(client, setup):
         json={"name": "Broken", "kind": "percent", "value_bp": 0},
     )
     assert response.status_code == 422
+
+
+def test_rubros_can_be_edited_and_reopened(client, db_session, setup):
+    zone, church, other = setup
+    headers = login(client, "zonal@example.org")
+    created = client.post(
+        f"/api/zones/{zone.id}/rubros",
+        headers=headers,
+        json={"name": "Sociales", "kind": "percent", "value_bp": 100, "first_period": "2026-11-01"},
+    ).json()
+    edit = {
+        "name": "Fondo social",
+        "value_bp": 250,
+        "round_to": 100,
+        "is_sent": False,
+        "applies_to_all": False,
+        "church_ids": [str(church.id)],
+    }
+    ok = client.patch(f"/api/rubros/{created['id']}", headers=headers, json=edit)
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body["name"] == "Fondo social" and body["value_bp"] == 250 and body["is_sent"] is False
+    assert body["church_ids"] == [str(church.id)] and body["kind"] == "percent"
+    assert [r.name for r in applicable_rubros(db_session, church, date(2026, 12, 1))] == [
+        "Fondo social"
+    ]
+    assert applicable_rubros(db_session, other, date(2026, 12, 1)) == []
+
+    zero = client.patch(
+        f"/api/rubros/{created['id']}", headers=headers, json=edit | {"value_bp": 0}
+    )
+    assert zero.status_code == 422
+    nobody = client.patch(
+        f"/api/rubros/{created['id']}",
+        headers=headers,
+        json=edit | {"church_ids": [], "applies_to_all": False},
+    )
+    assert nobody.status_code == 422
+    foreign = client.patch(
+        f"/api/rubros/{created['id']}",
+        headers=headers,
+        json=edit | {"church_ids": [str(uuid.uuid4())]},
+    )
+    assert foreign.status_code == 400
+
+    assert client.post(f"/api/rubros/{created['id']}/reopen", headers=headers).status_code == 409
+    client.post(f"/api/rubros/{created['id']}/end", headers=headers)
+    ended = client.get(f"/api/zones/{zone.id}/rubros", headers=headers).json()[0]
+    assert ended["last_period"] is not None
+    reopened = client.post(f"/api/rubros/{created['id']}/reopen", headers=headers)
+    assert reopened.status_code == 200 and reopened.json()["last_period"] is None
+    assert applicable_rubros(db_session, church, date(2030, 1, 1)) != []
+
+
+def test_only_the_zonal_of_the_zone_edits_its_rubros(client, db_session, setup):
+    zone, church, other = setup
+    headers = login(client, "zonal@example.org")
+    created = client.post(
+        f"/api/zones/{zone.id}/rubros",
+        headers=headers,
+        json={"name": "Sociales", "kind": "free_amount"},
+    ).json()
+    pastor = make_user(db_session, "pastor@example.org")
+    assign_pastor(db_session, pastor, church)
+    mine = login(client, "pastor@example.org")
+    body = {"name": "Otro nombre"}
+    assert client.patch(f"/api/rubros/{created['id']}", headers=mine, json=body).status_code == 403
+    assert client.post(f"/api/rubros/{created['id']}/reopen", headers=mine).status_code == 403

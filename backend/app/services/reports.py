@@ -5,7 +5,7 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -28,7 +28,7 @@ from app.models import (
 )
 from app.models.common import local_date, today_local, utcnow
 from app.schemas.report import MAX_MONEY, ReportDocument, ReportUpdate
-from app.services import access, attachments, notifications
+from app.services import access, activity, attachments, notifications
 from app.services.calculations import ManualLine, Summary, SummaryInput, build_summary
 from app.services.parameters import (
     applicable_rubros,
@@ -158,6 +158,29 @@ def require_editor(db: Session, user: User, report_id: uuid.UUID) -> Report:
     if not live or not can_edit(db, user, report):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot edit this report")
     return report
+
+
+# ---------- delete ----------
+def delete_draft(db: Session, user: User, report: Report) -> None:
+    """Removes a report that was never sent (created by mistake). Sent reports are never deleted."""
+    if report.status != ReportStatus.DRAFT or report.submitted_at or report.received_at:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Only a report that was never sent can be deleted"
+        )
+    church = db.get(Church, report.church_id)
+    for attachment in db.scalars(select(Attachment).where(Attachment.report_id == report.id)):
+        attachments.remove_attachment(db, attachment)
+    db.execute(delete(Observation).where(Observation.report_id == report.id))
+    db.execute(delete(ReportEvent).where(ReportEvent.report_id == report.id))
+    activity.record(
+        db,
+        user,
+        "report_deleted",
+        f"{church.name if church else ''} · {report.period:%Y-%m}",
+        church.zone_id if church else None,
+    )
+    db.delete(report)
+    db.commit()
 
 
 # ---------- create ----------
