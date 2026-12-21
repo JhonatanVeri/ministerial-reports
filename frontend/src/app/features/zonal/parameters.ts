@@ -1,7 +1,7 @@
 import { only, showProblems, tooShort } from '../../shared/form-check';
 import { tap } from 'rxjs';
 import { HttpClient } from '@angular/common/http';
-import { Component, ElementRef, inject, signal } from '@angular/core';
+import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
@@ -10,6 +10,12 @@ import { Dialogs, Modal } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
 import { PageHeader } from '../../shared/ui';
 import { LoadState, Loading } from '../../shared/loading';
+
+const DEFAULT_PARAMS = [
+  { key: 'district_pct', value: 1000, round_to: 1000 },
+  { key: 'finca_pct', value: 100, round_to: 100 },
+  { key: 'deadline_day', value: 5, round_to: 0 },
+];
 
 @Component({
   selector: 'app-parameters',
@@ -30,9 +36,22 @@ import { LoadState, Loading } from '../../shared/loading';
               <th>Desde</th>
               <th>Hasta</th>
               <th>Iglesia</th>
+              <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody>
+            @for (d of initial(); track d.key) {
+              <tr>
+                <td>{{ label(d.key) }}</td>
+                <td>{{ d.key === 'deadline_day' ? 'Día ' + d.value : d.value / 100 + ' %' }}</td>
+                <td>{{ d.round_to || '' }}</td>
+                <td colspan="2"><span class="pill">Valor inicial del sistema</span></td>
+                <td>Toda la zona</td>
+                <td>
+                  <button type="button" class="secondary" (click)="change(d.key, d.value, d.round_to)">Cambiar</button>
+                </td>
+              </tr>
+            }
             @for (p of params(); track p.id) {
               <tr>
                 <td>{{ label(p.key) }}</td>
@@ -41,10 +60,17 @@ import { LoadState, Loading } from '../../shared/loading';
                 <td>{{ p.valid_from }}</td>
                 <td>{{ p.valid_to ?? 'vigente' }}</td>
                 <td>{{ churchName(p.church_id) }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="empty-row">Aún no hay valores definidos para esta zona.</td>
+                <td>
+                  @if (!p.valid_to) {
+                    <button
+                      type="button"
+                      class="secondary"
+                      (click)="change(p.key, p.value, p.round_to ?? 0, p.church_id)"
+                    >
+                      Cambiar
+                    </button>
+                  }
+                </td>
               </tr>
             }
           </tbody>
@@ -253,6 +279,22 @@ export class Parameters {
   }
   churchName(id: string | null) {
     return id ? (this.churches().find((c) => c.id === id)?.name ?? '') : 'Toda la zona';
+  }
+  /** Values the system uses until the zone sets its own (10 %, 1 %, day 5): shown so they can be changed. */
+  initial = computed(() =>
+    DEFAULT_PARAMS.filter((d) => !this.params().some((p) => p.key === d.key && !p.church_id && !p.valid_to)),
+  );
+  /** Pre-fills the form below with the current value so it only has to be edited. */
+  change(key: string, value: number, round_to: number, church_id: string | null = null) {
+    const today = new Date();
+    this.form = {
+      key,
+      value: key === 'deadline_day' ? value : value / 100,
+      round_to,
+      valid_from: `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`,
+      church_id,
+    };
+    this.host.nativeElement.querySelector('[data-tour="save-param"]')?.scrollIntoView({ block: 'center' });
   }
   shown(p: Parameter) {
     return p.key === 'deadline_day' ? 'Día ' + p.value : p.value / 100 + ' %';

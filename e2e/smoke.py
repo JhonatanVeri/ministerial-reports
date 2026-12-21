@@ -193,6 +193,12 @@ def main() -> None:
 
         step("zonal creates, edits, ends and reopens a rubro")
         page.goto(f"{BASE}/zone/parameters")
+        initial = page.locator("tr", has_text="Valor inicial del sistema")
+        expect(initial).to_have_count(3)  # 10 %, 1 % and day 5 are shown, not hidden
+        expect(page.locator("tr", has_text="Porcentaje Distrito")).to_contain_text("10 %")
+        expect(page.locator("tr", has_text="Día límite")).to_contain_text("Día 5")
+        page.locator("tr", has_text="Fondo E. Finca").locator("button:has-text('Cambiar')").click()
+        expect(page.locator("input[name=value]")).to_have_value("1")  # pre-filled, only to be edited
         page.click("button:has-text('Nuevo rubro')")
         page.fill("input[name=rname]", "Fondo social")
         page.click("dialog button:has-text('Crear rubro')")
