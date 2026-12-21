@@ -8,7 +8,6 @@ export interface User {
   phone: string;
   role: Role;
   is_active: boolean;
-  totp_enabled?: boolean;
   data_notice_accepted_at?: string | null;
   last_login_at?: string | null;
   last_login_device?: string | null;
@@ -33,6 +32,11 @@ export interface ActivityEntry {
   action: string;
   label: string;
   target: string;
+}
+export interface SecurityPolicy {
+  admin: boolean;
+  zonal: boolean;
+  pastor: boolean;
 }
 export interface SystemCheck {
   name: string;

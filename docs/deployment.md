@@ -54,12 +54,12 @@ zone's Google Drive and removed from Cloudinary, which keeps the free storage sm
    step 3: `POST https://www.googleapis.com/drive/v3/files` with the body
    `{"name": "Reportes ICC", "mimeType": "application/vnd.google-apps.folder"}`; the `id` of the answer is
    the folder ID.
-4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the API project, redeploy, and paste the refresh
-   token and the folder ID in *Parámetros* (zonal pastors only). Alternatively, one Drive for the whole
+4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the API project, redeploy, and the administrator
+   pastes the refresh token and the folder ID in *Administración → Zonas → Google Drive*. Alternatively, one Drive for the whole
    deployment: `DRIVE_BACKEND=google`, `GOOGLE_REFRESH_TOKEN` and `GOOGLE_DRIVE_FOLDER_ID` in the API project.
 
-Each zone connects its **own** Drive account from the *Parámetros* screen (refresh token + folder
-ID, stored encrypted); zones without one fall back to the deployment-wide `GOOGLE_*` variables, and
+Each zone has its **own** Drive account, connected by the administrator from *Administración → Zonas*
+(refresh token + folder ID, stored encrypted; the zonal pastor only sees whether it is connected); zones without one fall back to the deployment-wide `GOOGLE_*` variables, and
 zones with neither keep their receipts in Cloudinary. The archive is organised as
 `<church>/<yyyy-mm>/<file>`. The client has not been run against the real Google API yet, only
 against a mocked one.
@@ -89,18 +89,16 @@ A personal Gmail account allows roughly 500 messages a day, far more than this z
 
 ## Second factor by e-mail
 
-With `EMAIL_BACKEND=smtp` (or `resend`) working, set `EMAIL_LOGIN_CODE=true`. After the password, every user
-(administrator, zonal and pastors) receives a 6-digit code by e-mail that expires in 10 minutes, allows 5
-tries and is not re-sent within 30 seconds. While it is on, the authenticator-app flow is not used (the
-accounts that enrolled keep their data but are asked for the e-mailed code). Leave it `false` in development.
-Do not turn it on before sending e-mail is verified, or nobody can sign in; the administrator can still
-create invitation links with `python -m app.cli invitation-link`.
+With `EMAIL_BACKEND=smtp` (or `resend`) working, the administrator turns the e-mailed code on per role in
+*Seguridad*. After the password, those users receive a 6-digit code that expires in 10 minutes, allows 5 tries
+and is not re-sent within 30 seconds. `EMAIL_LOGIN_CODE=true` forces it for everybody. Do not turn it on
+before sending e-mail is verified (use *Estado del sistema → correo de prueba*). If nobody can sign in,
+run `python -m app.cli two-factor-off`; invitation links still work with `python -m app.cli invitation-link`.
 
 ## Support (administrator)
 
 The administrator never sees reports. From *Administración → Soporte de cuentas* they can unlock an account
-locked by failed logins and reset two-factor authentication for someone who lost the phone and the recovery
-codes (the person enrols again after the next login).
+locked by failed logins.
 
 
 ## Sign-in page pictures

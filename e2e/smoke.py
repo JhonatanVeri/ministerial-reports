@@ -4,15 +4,10 @@ Prerequisites: API on :8000, `ng serve` on :4200 (proxying /api), a fresh databa
 `pip install playwright`. Run:  python e2e/smoke.py  (set BACKEND_PY to the backend venv python).
 """
 
-import base64
-import hashlib
-import hmac
 import os
 import re
-import struct
 import subprocess
 import sys
-import time
 
 from playwright.sync_api import Page, expect, sync_playwright
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -79,11 +74,23 @@ def logout(page: Page) -> None:
     page.wait_for_url(re.compile(r"/login"))
 
 
-def totp(secret: str) -> str:
-    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
-    digest = hmac.new(key, struct.pack(">Q", int(time.time() // 30)), hashlib.sha1).digest()
-    offset = digest[-1] & 0x0F
-    return f"{(struct.unpack('>I', digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+def plant_login_code(email: str, code: str) -> None:
+    """The real code only exists in the e-mail; the test stores a known one for that user."""
+    script = (
+        "from datetime import timedelta\n"
+        "from sqlalchemy import select\n"
+        "from app.db import SessionLocal\n"
+        "from app.models import User\n"
+        "from app.models.common import utcnow\n"
+        "from app.services.login_code import _digest\n"
+        "with SessionLocal() as db:\n"
+        f"    u = db.scalar(select(User).where(User.email == {email!r}))\n"
+        f"    u.login_code_hash = _digest({code!r})\n"
+        "    u.login_code_expires_at = utcnow() + timedelta(minutes=5)\n"
+        "    u.login_code_attempts = 0\n"
+        "    db.commit()\n"
+    )
+    subprocess.run([PY, "-c", script], cwd=BACKEND, check=True)
 
 
 def step(name: str) -> None:
@@ -397,25 +404,37 @@ def main() -> None:
         page.fill("input[name=global-search]", "Laguna")
         expect(page.locator(".search .drop a").first).to_be_visible()
 
-        step("zonal enables two-factor, keeps recovery codes and logs in with one")
-        page.goto(f"{BASE}/security")
-        page.click("button:has-text('Configurar')")
-        secret = page.locator("code").first.inner_text().strip()
-        page.fill("input[name=c2]", totp(secret))
-        page.click("button:has-text('Activar')")
-        expect(page.locator("[role=alert]")).to_contain_text("códigos de recuperación")
-        recovery = [c.strip() for c in page.locator("[role=alert] code").all_inner_texts()]
-        assert len(recovery) == 8, recovery
+        step("admin connects the zone's Drive and asks the zonal pastor for an e-mailed code")
         logout(page)
+        login(page, "admin@e2e.org")
+        page.goto(f"{BASE}/admin")
+        page.click("button:has-text('Google Drive')")
+        page.fill("input[name=dtoken]", "1//refresh-token-e2e")
+        page.fill("input[name=dfolder]", "folder-e2e-1")
+        page.click("button:has-text('Conectar Drive')")
+        expect(page.locator("[role=status]").first).to_contain_text("Drive conectado")
+        page.goto(f"{BASE}/security")
+        page.locator("input.switch[aria-label='Pedir código a Pastores zonales']").check()
+        expect(page.locator("[role=status]").first).to_contain_text("Se pedirá el código")
+        logout(page)
+
+        step("the zonal pastor signs in with the e-mailed code and sees the animation")
         page.goto(f"{BASE}/login")
         page.fill("input[name=email]", "zonal@e2e.org")
         page.fill("input[name=password]", PASSWORD)
         page.click("button:has-text('Ingresar')")
-        expect(page.locator("input[name=code]")).to_be_visible()  # second factor requested
-        page.fill("input[name=code]", recovery[0])
-        page.click("button:has-text('Ingresar')")
+        expect(page.locator("input[name=code]")).to_be_visible()  # code step
+        plant_login_code("zonal@e2e.org", "123456")
+        page.fill("input[name=code]", "000000")  # wrong first: stays on the form
+        expect(page.locator(".error")).to_contain_text("incorrecto")
+        plant_login_code("zonal@e2e.org", "123456")
+        page.fill("input[name=code]", "123456")  # the sixth digit sends it by itself
+        expect(page.locator(".welcome")).to_be_visible()
+        page.screenshot(path=f"{SHOTS}/06-code-accepted.png")
         page.wait_for_url(re.compile(r"/$"))
-        page.screenshot(path=f"{SHOTS}/06-after-recovery-login.png")
+        page.goto(f"{BASE}/zone/parameters")
+        expect(page.locator("body")).to_contain_text("conectado (carpeta folder-e2e-1)")
+        expect(page.locator("input[name=dtoken]")).to_have_count(0)
 
         browser.close()
     print("E2E OK")

@@ -28,6 +28,7 @@ LABELS = {
     "user_edited": "Editó los datos de",
     "user_reactivated": "Reactivó la cuenta",
     "report_deleted": "Eliminó un informe sin enviar",
+    "security_policy": "Cambió quién recibe código por correo",
     "rubro_edited": "Editó el rubro",
     "zone_deactivated": "Desactivó la zona",
     "zone_reactivated": "Reactivó la zona",

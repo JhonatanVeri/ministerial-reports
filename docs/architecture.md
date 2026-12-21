@@ -46,12 +46,12 @@ report faces, the money-to-send table and the donors list. An optional logo is r
 - Five consecutive failed logins lock the account for 15 minutes (`MAX_FAILED_LOGINS`,
   `LOCKOUT_MINUTES`). Unknown e-mails get the same 401 answer. Limitation: attempts against
   non-existent accounts are not counted; add an edge rate limit (Vercel firewall) for volume attacks.
-- Optional TOTP (RFC 6238, implemented with the standard library) for zonal pastors and admins:
-  `POST /auth/2fa/setup`, `/enable`, `/disable`. The login answers `401 two_factor_required` when the
-  code is missing. The seed is encrypted at rest (AES-256-GCM, key derived from `SECRET_KEY`, see
-  `app/core/crypto.py`), and eight one-time recovery codes (stored as SHA-256 hashes) are shown once at
-  enrolment; they can be regenerated with `POST /auth/2fa/recovery-codes`. Rotating `SECRET_KEY`
-  invalidates stored seeds and Drive tokens, so re-enrol 2FA and reconnect Drive when you do.
+- Second factor: a 6-digit code e-mailed after the password (expires in 10 minutes, 5 tries, not re-sent
+  within 30 seconds). The administrator chooses per role who gets asked in *Seguridad*
+  (`GET/PUT /system/security`, stored in `app_settings`); `EMAIL_LOGIN_CODE=true` forces it for everybody.
+  The login answers `401 two_factor_required` when the code is missing, and `503 code_not_sent` if the mail
+  server fails. If e-mail breaks and nobody can sign in: `python -m app.cli two-factor-off`. There is no
+  authenticator app or QR code. Rotating `SECRET_KEY` invalidates stored Drive tokens: reconnect Drive.
 
 ## Personal-data notice
 

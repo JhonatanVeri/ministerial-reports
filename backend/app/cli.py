@@ -50,6 +50,10 @@ def main(argv: list[str] | None = None) -> None:
     opened = sub.add_parser("open-backup", help="decrypt a backup file (.mrb) into a JSON file")
     opened.add_argument("source")
     opened.add_argument("target")
+    sub.add_parser(
+        "two-factor-off",
+        help="stop asking for the e-mailed code (if the mail server breaks and nobody can sign in)",
+    )
     restored = sub.add_parser(
         "restore-backup", help="load a backup (.mrb) into the EMPTY database of DATABASE_URL"
     )
@@ -69,6 +73,14 @@ def main(argv: list[str] | None = None) -> None:
         with open(args.target, "w", encoding="utf-8") as target:
             json.dump(payload, target, ensure_ascii=False, indent=1)
         print(f"{sum(len(r) for r in payload['tables'].values())} rows written to {args.target}")
+    elif args.command == "two-factor-off":
+        from app.services.app_settings import set_two_factor_roles
+
+        with SessionLocal() as db:
+            set_two_factor_roles(db, set())
+        print(
+            "Nobody is asked for the e-mailed code now (also unset EMAIL_LOGIN_CODE if you set it)."
+        )
     elif args.command == "restore-backup":
         from app.services.backup import open_sealed, restore
 

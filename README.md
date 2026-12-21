@@ -11,7 +11,7 @@ are in English.
 
 | Area | State |
 | --- | --- |
-| Backend API (FastAPI) | Auth with 2FA, organization, parameters, reports, receipts, exports, activity log, jobs |
+| Backend API (FastAPI) | Auth with e-mailed code, organization, parameters, reports, receipts, exports, activity log, jobs |
 | Frontend (Angular PWA) | Sign-in and password recovery, report form with offline drafts, zonal views |
 | CI/CD (GitHub Actions) | Tests (backend on PostgreSQL), end-to-end run, scheduled reminders. Deploys need the `production` environment secrets, see [deployment](docs/deployment.md) |
 | Google Drive archive and backups | Implemented; needs Drive credentials, see [deployment](docs/deployment.md) |

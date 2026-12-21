@@ -81,15 +81,18 @@ def test_zone_without_drive_is_skipped(client, db_session, monkeypatch, report_c
 def test_zone_drive_credentials_are_stored_encrypted_and_used(
     client, db_session, monkeypatch, report_ctx, storage
 ):
-    from app.models import Zone
+    from app.models import Role, Zone
     from app.services import drive
+    from tests.factories import make_user
 
+    make_user(db_session, "admin@example.org", Role.ADMIN)
+    admin = login(client, "admin@example.org")
     zonal = login(client, "zonal@example.org")
     zone = db_session.query(Zone).one()
     response = client.put(
         f"/api/zones/{zone.id}/drive",
         json={"refresh_token": "1//refresh-token-value", "folder_id": "folder-123"},
-        headers=zonal,
+        headers=admin,
     )
     assert response.status_code == 200 and response.json() == {
         "configured": True,
@@ -104,6 +107,16 @@ def test_zone_drive_credentials_are_stored_encrypted_and_used(
 
     archive = drive.get_archive(zone)
     assert archive.refresh_token == "1//refresh-token-value" and archive.folder_id == "folder-123"
+
+
+def test_the_zonal_pastor_sees_the_state_but_cannot_connect_a_drive(client, db_session, report_ctx):
+    from app.models import Zone
+
+    zone = db_session.query(Zone).one()
+    zonal = login(client, "zonal@example.org")
+    body = {"refresh_token": "1//refresh-token-value", "folder_id": "folder-123"}
+    assert client.put(f"/api/zones/{zone.id}/drive", json=body, headers=zonal).status_code == 403
+    assert client.get(f"/api/zones/{zone.id}/drive", headers=zonal).json()["configured"] is False
 
 
 def test_pastors_cannot_connect_a_drive(client, db_session, report_ctx):

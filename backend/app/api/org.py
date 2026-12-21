@@ -174,14 +174,14 @@ def set_zonal_pastor(
     return user
 
 
-@router.put("/zones/{zone_id}/drive", response_model=ZoneDriveOut, dependencies=[ZonalOnly])
+@router.put("/zones/{zone_id}/drive", response_model=ZoneDriveOut, dependencies=[AdminOnly])
 def set_zone_drive(
     zone_id: uuid.UUID, payload: ZoneDriveIn, db: DbSession, user: CurrentUser
 ) -> ZoneDriveOut:
     """Connect the zone's Google Drive account for the receipt archive (token kept encrypted).
 
-    Zonal pastors only: whoever owns that Drive receives receipts and backups, and the
-    administrator must never see report data.
+    The administrator sets this up (it is a technical task); the zonal pastor only sees whether it
+    is connected. The Drive belongs to the district account, which then holds the receipts.
     """
     access.ensure_can_manage_zone(db, user, zone_id)
     zone = db.get(Zone, zone_id)
@@ -551,20 +551,6 @@ def unlock_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
     activity.record(db, user, "user_unlocked", target.email)
     target.failed_logins = 0
     target.locked_until = None
-    db.commit()
-    return target
-
-
-@router.post("/users/{user_id}/reset-2fa", response_model=UserOut, dependencies=[AdminOnly])
-def reset_two_factor(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
-    """For a user who lost the phone and the recovery codes: they enrol again after logging in."""
-    target = db.get(User, user_id)
-    if target is None:
-        raise HTTPException(404, "User not found")
-    activity.record(db, user, "two_factor_reset", target.email)
-    target.totp_secret = None
-    target.totp_enabled = False
-    target.recovery_code_hashes = None
     db.commit()
     return target
 
