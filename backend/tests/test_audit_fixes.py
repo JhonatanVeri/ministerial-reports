@@ -68,7 +68,7 @@ def test_zonal_cannot_move_a_titular_from_another_zone(client, world, db_session
     assert client.post(url, headers=admin, json={"user_id": str(outsider.id)}).status_code == 201
 
 
-def test_only_the_zonal_pastor_connects_the_zone_drive(client, world, db_session):
+def test_only_the_administrator_connects_the_zone_drive(client, world, db_session):
     make_user(db_session, "admin@example.org", Role.ADMIN)
     other_zonal = make_user(db_session, "otro@example.org", Role.ZONAL)
     assign_zonal(db_session, other_zonal, make_zone(db_session, "Zona Norte"))
@@ -76,9 +76,9 @@ def test_only_the_zonal_pastor_connects_the_zone_drive(client, world, db_session
     body = {"refresh_token": "refresh-token-123456", "folder_id": "folder123"}
 
     for email, expected in [
-        ("admin@example.org", 403),
+        ("zonal@example.org", 403),
         ("otro@example.org", 403),
-        ("zonal@example.org", 200),
+        ("admin@example.org", 200),
     ]:
         assert client.put(url, headers=login(client, email), json=body).status_code == expected
 

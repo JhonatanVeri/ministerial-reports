@@ -148,7 +148,7 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
                 <div class="drop">
                   <p class="drop-title">{{ u.email }}</p>
                   <a routerLink="/profile"><app-icon name="user" /> Mi perfil</a>
-                  @if (u.role !== 'pastor') {
+                  @if (u.role === 'admin') {
                     <a routerLink="/security"><app-icon name="shield" /> Seguridad</a>
                   }
                   <button type="button" class="secondary" (click)="auth.logout()">

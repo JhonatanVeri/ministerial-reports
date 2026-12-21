@@ -1768,3 +1768,115 @@ app-receipts + button {
     font-size: 0.88rem;
   }
 }
+
+/* ---------- motion: cross-fade, blur and magnification ---------- */
+/* Screens and tabs fade into each other (View Transitions); the layout around them does not move. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.22s;
+  animation-timing-function: ease-in-out;
+}
+/* Cards and tabs of a new screen or tab ease in instead of popping in. */
+.content .card,
+.content .tabs {
+  animation: soft-in 0.28s ease-out both;
+}
+/* The login pictures cross-fade when they rotate: the new one fades in while the old one fades out. */
+.login .strip figure img {
+  position: absolute;
+  inset: 0;
+  animation: none;
+  &.fade-in {
+    animation: soft-in 0.9s ease both;
+  }
+  &.fade-out {
+    animation: soft-out 0.9s ease both;
+  }
+}
+@keyframes soft-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Pictures arrive blurred and sharpen when loaded. */
+img.blur-up {
+  filter: blur(14px);
+}
+img[appBlurUp] {
+  transition: filter 0.45s ease;
+}
+/* Windows open with a small rise and a stronger blur behind them. */
+dialog.modal[open] {
+  animation: modal-in 0.22s ease-out both;
+  &::backdrop {
+    background: #1b2a4a59;
+    backdrop-filter: blur(7px) saturate(1.1);
+    -webkit-backdrop-filter: blur(7px) saturate(1.1);
+    animation: soft-in 0.22s ease-out both;
+  }
+}
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+/* The side menu is slightly translucent over the page, like the top bar. */
+.side {
+  background: linear-gradient(180deg, #ffffffeb, #f4f5f7e6);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+/* Magnification: pictures and buttons grow a little under the pointer (mouse only). */
+@media (hover: hover) {
+  .thumb img {
+    cursor: zoom-in;
+    transition: transform 0.25s ease;
+    &:hover {
+      transform: scale(1.06);
+    }
+  }
+  .side nav a {
+    transition: transform 0.15s ease;
+    &:hover {
+      transform: scale(1.03);
+    }
+  }
+}
+/* Receipt viewer */
+.viewer-stage {
+  max-height: 68vh;
+  overflow: auto;
+  border-radius: 10px;
+  background: #f1f2f4;
+  img {
+    display: block;
+    max-width: none;
+    transition: width 0.25s ease;
+    cursor: zoom-in;
+    &.zoomed {
+      cursor: zoom-out;
+    }
+  }
+}
+.viewer-actions {
+  align-items: center;
+  justify-content: center;
+}
+dialog.modal:has(.viewer-stage) {
+  width: min(900px, 94vw);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

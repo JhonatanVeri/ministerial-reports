@@ -5,13 +5,14 @@ import { RouterLink, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { LoginImage } from '../../core/models';
+import { BlurUp } from '../../shared/blur-up';
 import { Icon } from '../../shared/icon';
 
 const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
 
 @Component({
   selector: 'app-login',
-  imports: [FormsModule, Icon, RouterLink],
+  imports: [FormsModule, Icon, RouterLink, BlurUp],
   template: `
     <div
       class="login"
@@ -68,20 +69,47 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
               </label>
             </div>
             @if (needsCode()) {
-              <div class="field">
+              <div class="field code-field">
                 <span class="badge"><app-icon name="shield" /></span>
                 <label
-                  >{{ emailCode() ? 'Código enviado a tu correo' : 'Código de verificación (o de recuperación)' }}
-                  <input name="code" autocomplete="one-time-code" maxlength="12" [(ngModel)]="code" />
+                  >Código enviado a tu correo
+                  <input
+                    name="code"
+                    class="code-input"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    maxlength="6"
+                    placeholder="······"
+                    [ngModel]="code"
+                    (ngModelChange)="onCode($event)"
+                  />
                 </label>
               </div>
+              <p class="hint" style="text-align: center">
+                ¿No llegó? Revisa spam o
+                <button type="button" class="link" [disabled]="busy()" (click)="resend()">envía un código nuevo</button>
+              </p>
             }
             @if (error()) {
               <p class="error" role="alert">{{ error() }}</p>
             }
-            <button type="submit" class="cta" [disabled]="busy()"><app-icon name="login" /> Ingresar</button>
+            <button type="submit" class="cta" [disabled]="busy() || done()">
+              <app-icon name="login" /> {{ needsCode() ? 'Verificar código' : 'Ingresar' }}
+            </button>
             <p style="text-align: center"><a routerLink="/forgot-password">¿Olvidaste tu contraseña?</a></p>
           </form>
+          @if (done()) {
+            <div class="welcome" role="status" aria-live="polite">
+              <svg viewBox="0 0 52 52" width="96" height="96" aria-hidden="true">
+                <circle class="ring" cx="26" cy="26" r="23" fill="none" />
+                <path class="tick" fill="none" d="M15 27l8 8 15-17" />
+              </svg>
+              <strong>¡Verificado!</strong>
+              <span>Entrando…</span>
+              <i class="spark s1"></i><i class="spark s2"></i><i class="spark s3"></i><i class="spark s4"></i>
+              <i class="spark s5"></i><i class="spark s6"></i>
+            </div>
+          }
         </main>
         <div class="divider cross"><span>✝</span></div>
       </div>
@@ -109,10 +137,165 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
           </defs>
         </svg>
         @for (url of visible(); track $index) {
-          <figure><img [src]="url" alt="" [style.clip-path]="'url(#frame' + ($index + 1) + ')'" /></figure>
+          <figure>
+            @for (shown of [url]; track shown) {
+              <img
+                appBlurUp
+                animate.enter="fade-in"
+                animate.leave="fade-out"
+                [src]="shown"
+                alt=""
+                [style.clip-path]="'url(#frame' + ($index + 1) + ')'"
+              />
+            }
+          </figure>
         }
       </aside>
     </div>
+  `,
+  styles: `
+    main.glass {
+      position: relative;
+    }
+    .code-input {
+      font-size: 1.6rem;
+      letter-spacing: 0.55em;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .link {
+      background: none;
+      border: 0;
+      padding: 0;
+      color: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+      font: inherit;
+    }
+    .welcome {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 0.35rem;
+      border-radius: inherit;
+      background: rgba(255, 255, 255, 0.94);
+      color: #1b5e3b;
+      animation: fade 0.25s ease-out both;
+      overflow: hidden;
+    }
+    .welcome svg {
+      overflow: visible;
+    }
+    .ring {
+      stroke: #2e9e63;
+      stroke-width: 3;
+      stroke-dasharray: 145;
+      stroke-dashoffset: 145;
+      transform-origin: center;
+      animation:
+        draw 0.55s ease-out 0.1s forwards,
+        pop 0.45s ease-out 0.6s;
+    }
+    .tick {
+      stroke: #2e9e63;
+      stroke-width: 4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 40;
+      stroke-dashoffset: 40;
+      animation: draw 0.35s ease-out 0.55s forwards;
+    }
+    .welcome strong {
+      font-size: 1.3rem;
+      opacity: 0;
+      animation: rise 0.35s ease-out 0.7s forwards;
+    }
+    .welcome span {
+      opacity: 0;
+      animation: rise 0.35s ease-out 0.85s forwards;
+    }
+    .spark {
+      position: absolute;
+      top: 38%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #e0b341;
+      opacity: 0;
+      animation: burst 0.8s ease-out 0.7s forwards;
+    }
+    .s1 {
+      --x: -70px;
+      --y: -50px;
+    }
+    .s2 {
+      --x: 70px;
+      --y: -55px;
+      background: #2e9e63;
+    }
+    .s3 {
+      --x: -90px;
+      --y: 10px;
+      background: #2e9e63;
+    }
+    .s4 {
+      --x: 90px;
+      --y: 5px;
+    }
+    .s5 {
+      --x: -40px;
+      --y: 70px;
+    }
+    .s6 {
+      --x: 45px;
+      --y: 72px;
+      background: #2e9e63;
+    }
+    @keyframes draw {
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    @keyframes pop {
+      50% {
+        transform: scale(1.12);
+      }
+    }
+    @keyframes fade {
+      from {
+        opacity: 0;
+      }
+    }
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+    @keyframes burst {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(1);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--x), var(--y)) scale(0.4);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .welcome,
+      .welcome * {
+        animation-duration: 0.01s !important;
+        animation-delay: 0s !important;
+      }
+    }
   `,
 })
 export class Login {
@@ -126,7 +309,7 @@ export class Login {
   error = signal('');
   needsCode = signal(false);
   code = '';
-  emailCode = signal(false);
+  done = signal(false);
   show = signal(false);
   images = signal<LoginImage[]>([]);
   background = computed(() => this.images().find((i) => i.slot === 'background')?.url ?? '');
@@ -146,7 +329,28 @@ export class Login {
     const timer = setInterval(() => this.offset.update((o) => o + 1), 6000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     this.api.loginImages().subscribe({ next: (i) => this.images.set(i), error: () => undefined });
-    this.api.authConfig().subscribe({ next: (c) => this.emailCode.set(c.email_login_code), error: () => undefined });
+  }
+
+  /** Types only digits and sends by itself as soon as the sixth one is in. */
+  onCode(value: string) {
+    this.code = (value ?? '').replace(/\D/g, '').slice(0, 6);
+    if (this.code.length === 6 && !this.busy()) this.submit();
+  }
+
+  resend() {
+    this.code = '';
+    this.busy.set(true);
+    this.auth.login(this.email, this.password).subscribe({
+      next: () => this.busy.set(false),
+      error: (e) => {
+        this.busy.set(false);
+        this.error.set(
+          e.status === 401 && e.error?.detail === 'two_factor_required'
+            ? 'Te enviamos un código nuevo. Si lo pediste hace un momento, usa el último que llegó.'
+            : 'No se pudo enviar el código. Intenta de nuevo.',
+        );
+      },
+    });
   }
 
   submit() {
@@ -159,24 +363,30 @@ export class Login {
     this.error.set('');
     this.auth.login(this.email, this.password, this.code).subscribe({
       next: (out) => {
-        this.auth.accept(out);
-        this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/');
+        const go = () => {
+          this.auth.accept(out);
+          this.router.navigateByUrl(out.user.role === 'admin' ? '/admin' : '/');
+        };
+        if (!this.needsCode()) return go();
+        this.done.set(true); // a short celebration before entering
+        setTimeout(go, 1500);
       },
       error: (e) => {
         this.busy.set(false);
         if (e.status === 401 && e.error?.detail === 'two_factor_required') {
           this.needsCode.set(true);
-          this.error.set(
-            this.emailCode()
-              ? 'Te enviamos un código de 6 dígitos a tu correo. Ingrésalo para continuar.'
-              : 'Ingresa el código de tu aplicación autenticadora.',
-          );
+          this.code = '';
+          this.error.set('Te enviamos un código de 6 dígitos a tu correo. Ingrésalo para continuar.');
+        } else if (e.status === 503 && e.error?.detail === 'code_not_sent') {
+          this.error.set('No pudimos enviar el código por correo. Intenta de nuevo en un momento.');
         } else if (e.status === 429) {
           this.error.set('Demasiados intentos fallidos. Espera unos minutos e intenta de nuevo.');
         } else {
           this.error.set(
             e.status === 401
-              ? 'Correo, contraseña o código incorrectos.'
+              ? this.needsCode()
+                ? 'El código es incorrecto o venció. Revisa tu correo o pide uno nuevo.'
+                : 'Correo o contraseña incorrectos.'
               : 'No se pudo iniciar sesión. Intenta de nuevo.',
           );
         }

@@ -78,3 +78,67 @@ def test_a_backup_can_be_restored_into_an_empty_database(client, db_session, dri
         return json.dumps(tables, default=backup._default, sort_keys=True).replace("+00:00", "")
 
     assert text(again) == text(payload["tables"])
+
+
+def test_only_the_newest_backups_are_kept_and_a_prune_failure_does_not_fail_the_backup(
+    db_session, drive
+):
+    calls = []
+    drive.prune = lambda path, keep: calls.append((path, keep)) or 4
+    assert backup.run_backup(db_session)["pruned"] == 4
+    assert calls == [(["Respaldos"], 30)]
+
+    def broken(path, keep):
+        raise RuntimeError("drive down")
+
+    drive.prune = broken
+    assert backup.run_backup(db_session)["status"] == "ok"
+
+
+def test_google_prune_deletes_everything_but_the_newest():
+    import httpx
+
+    from app.services.drive import GoogleDriveArchive
+
+    deleted = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/token" or request.url.host == "oauth2.googleapis.com":
+            return httpx.Response(200, json={"access_token": "t"})
+        if request.method == "DELETE":
+            deleted.append(request.url.path.rsplit("/", 1)[1])
+            return httpx.Response(204)
+        if "mimeType = " in request.url.params.get("q", "") and "!=" not in request.url.params["q"]:
+            return httpx.Response(200, json={"files": [{"id": "folder"}]})
+        return httpx.Response(200, json={"files": [{"id": f"f{i}"} for i in range(5)]})
+
+    archive = GoogleDriveArchive(
+        client=httpx.Client(transport=httpx.MockTransport(handler)),
+        refresh_token="r",
+        folder_id="root",
+    )
+    assert archive.prune(["Respaldos"], 3) == 2
+    assert deleted == ["f3", "f4"]
+
+
+def test_the_status_page_shows_when_the_last_backup_ran(client, db_session, drive):
+    from datetime import timedelta
+
+    from app.models import Role
+    from app.models.appsetting import AppSetting
+    from app.models.common import utcnow
+    from tests.factories import login
+
+    make_user(db_session, "admin@example.org", Role.ADMIN)
+    admin = login(client, "admin@example.org")
+
+    def check():
+        return client.get("/api/system/status", headers=admin).json()[-1]
+
+    assert check()["ok"] is False  # nothing yet
+    backup.run_backup(db_session)
+    assert check()["ok"] is True
+    row = db_session.get(AppSetting, "last_backup")
+    row.value = {**row.value, "at": (utcnow() - timedelta(days=3)).isoformat()}
+    db_session.commit()
+    assert check()["ok"] is False and "3 días" in check()["detail"]

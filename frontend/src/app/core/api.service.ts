@@ -18,6 +18,7 @@ import {
   ReportListItem,
   Account,
   ActivityEntry,
+  SecurityPolicy,
   SystemCheck,
   ZonePastor,
   LoginImage,
@@ -197,8 +198,11 @@ export class ApiService {
   inviteUser(body: Record<string, unknown>) {
     return this.http.post<User>(this.url('/users'), body);
   }
-  authConfig() {
-    return this.http.get<{ email_login_code: boolean }>(this.url('/auth/config'));
+  securityPolicy() {
+    return this.http.get<SecurityPolicy>(this.url('/system/security'));
+  }
+  setSecurityPolicy(policy: SecurityPolicy) {
+    return this.http.put<SecurityPolicy>(this.url('/system/security'), policy);
   }
   loginImages() {
     return this.http.get<LoginImage[]>(this.url('/public/login-images'));
@@ -217,9 +221,6 @@ export class ApiService {
   }
   unlockUser(id: string) {
     return this.http.post<Account>(this.url(`/users/${id}/unlock`), {});
-  }
-  resetTwoFactor(id: string) {
-    return this.http.post<Account>(this.url(`/users/${id}/reset-2fa`), {});
   }
   deactivateUser(id: string) {
     return this.http.post<User>(this.url(`/users/${id}/deactivate`), {});

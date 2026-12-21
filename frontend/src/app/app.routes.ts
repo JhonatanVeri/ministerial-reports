@@ -40,7 +40,7 @@ export const routes: Routes = [
   { path: 'directory', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Directory },
   { path: 'access', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: AccessRequests },
   { path: 'admin', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Administration },
-  { path: 'security', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Security },
+  { path: 'security', canActivate: [loggedIn, hasRole('admin')], component: Security },
   {
     path: 'profile',
     canActivate: [loggedIn],
