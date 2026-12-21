@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import Church, Parameter, ParamKey, Rubro, RubroChurch, RubroKind
 
 # Used until the zonal pastor sets explicit values. Derived from the client's October example
-# and still pending confirmation (see docs/client-questionnaire.md, questions 4 and 6).
+# and confirmed by the client (10 %, 1 %, day 5); the zonal pastor can change them per zone.
 DEFAULTS: dict[ParamKey, tuple[int, int]] = {
     ParamKey.DISTRICT_PCT: (1000, 1000),  # 10 %, rounded down to thousands
     ParamKey.FINCA_PCT: (100, 100),  # 1 %, rounded down to hundreds
