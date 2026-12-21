@@ -142,6 +142,12 @@ export class ApiService {
   createZone(name: string) {
     return this.http.post<Zone>(this.url('/zones'), { name });
   }
+  renameZone(id: string, name: string) {
+    return this.http.patch<Zone>(this.url(`/zones/${id}`), { name });
+  }
+  editChurch(id: string, name: string, place: string) {
+    return this.http.patch<Church>(this.url(`/churches/${id}`), { name, place });
+  }
   createChurch(zone_id: string, name: string, place: string) {
     return this.http.post<Church>(this.url('/churches'), { zone_id, name, place });
   }

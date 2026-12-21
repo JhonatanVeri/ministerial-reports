@@ -45,6 +45,7 @@ export interface TokenOut {
 export interface Church {
   id: string;
   name: string;
+  place?: string;
   zone_id: string;
 }
 export interface Zone {
