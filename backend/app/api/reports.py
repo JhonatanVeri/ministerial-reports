@@ -120,6 +120,14 @@ def get_report(report_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Report
     return _out(db, user, report, live)
 
 
+@router.delete(
+    "/reports/{report_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[FieldStaff]
+)
+def delete_report(report_id: uuid.UUID, db: DbSession, user: CurrentUser) -> None:
+    """Only the assigned pastor, and only while the report was never sent."""
+    service.delete_draft(db, user, service.require_editor(db, user, report_id))
+
+
 @router.put("/reports/{report_id}", response_model=ReportOut, dependencies=[FieldStaff])
 def update_report(
     report_id: uuid.UUID, payload: ReportUpdate, db: DbSession, user: CurrentUser

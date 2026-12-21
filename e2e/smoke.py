@@ -165,6 +165,25 @@ def main() -> None:
         expect(temp.locator("button:has-text('Cambiar pastor')")).to_be_visible()
         page.click("[role=tab]:has-text('Pastores')")
         page.screenshot(path=f"{SHOTS}/01d-pastors.png")
+
+        step("zonal creates, edits, ends and reopens a rubro")
+        page.goto(f"{BASE}/zone/parameters")
+        page.click("button:has-text('Nuevo rubro')")
+        page.fill("input[name=rname]", "Fondo social")
+        page.click("dialog button:has-text('Crear rubro')")
+        row = page.locator("tr", has_text="Fondo social")
+        expect(row).to_be_visible()
+        row.locator("button:has-text('Editar')").click()
+        page.fill("input[name=rname]", "Fondo solidario")
+        page.click("dialog button:has-text('Guardar cambios')")
+        row = page.locator("tr", has_text="Fondo solidario")
+        expect(row).to_be_visible()
+        row.locator("button:has-text('Terminar')").click()
+        confirm(page)
+        expect(row.locator("button:has-text('Reactivar')")).to_be_visible()
+        row.locator("button:has-text('Reactivar')").click()
+        expect(row.locator("button:has-text('Terminar')")).to_be_visible()
+        page.screenshot(path=f"{SHOTS}/01e-rubros.png")
         logout(page)
 
         step("pastor creates and fills the report")
@@ -194,6 +213,22 @@ def main() -> None:
         page.screenshot(path=f"{SHOTS}/02-report-saved.png", full_page=True)
         expect(page.locator("dl")).to_contain_text("800.000")  # total entradas
         expect(page.locator("dl")).to_contain_text("612.000")  # balance en caja
+
+        step("pastor deletes a report that was never sent")
+        editing_url = page.url
+        page.goto(f"{BASE}/")
+        page.fill("input[name=month]", "2026-08")
+        page.click("button:has-text('Nuevo reporte (2026-08)')")
+        page.wait_for_url(re.compile(r"/reports/"))
+        skip_tour(page)
+        page.goto(f"{BASE}/")
+        row = page.locator("tr", has_text="2026-08")
+        expect(row).to_be_visible()
+        row.locator("button:has-text('Eliminar')").click()
+        confirm(page)
+        expect(page.locator("tr", has_text="2026-08")).to_have_count(0)
+        page.goto(editing_url)
+        page.wait_for_load_state("networkidle")
 
         step("pastor adds, edits and deactivates a person of the directory")
         draft_url = page.url

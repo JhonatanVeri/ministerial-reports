@@ -385,3 +385,28 @@ def test_new_pastor_cannot_create_a_report_for_a_month_before_arrival(client, db
     )
     assert response.status_code == 403
     assert "before your arrival" in response.json()["detail"]
+
+
+def test_only_a_report_never_sent_can_be_deleted_by_its_pastor(client, db_session, world):
+    pastor = login(client, "pastor@example.org")
+    zonal = login(client, "zonal@example.org")
+    other = login(client, "pastor2@example.org")
+    draft = create(client, pastor, world["church"])
+    fill(client, pastor, draft)
+
+    assert client.delete(f"/api/reports/{draft['id']}", headers=other).status_code in (403, 404)
+    assert client.delete(f"/api/reports/{draft['id']}", headers=zonal).status_code in (403, 404)
+    gone = client.delete(f"/api/reports/{draft['id']}", headers=pastor)
+    assert gone.status_code == 204
+    assert client.get(f"/api/reports/{draft['id']}", headers=pastor).status_code == 404
+    assert client.get("/api/reports", headers=pastor).json() == []
+    # the month is free again, and the deletion is in the zone's activity
+    again = create(client, pastor, world["church"])
+    assert again["id"] != draft["id"]
+    log = client.get("/api/activity", headers=zonal).json()
+    assert any(entry["action"] == "report_deleted" for entry in log)
+
+    sent = fill(client, pastor, again)
+    assert client.post(f"/api/reports/{sent['id']}/submit", headers=pastor).status_code == 200
+    assert client.delete(f"/api/reports/{sent['id']}", headers=pastor).status_code in (403, 409)
+    assert client.get(f"/api/reports/{sent['id']}", headers=pastor).status_code == 200

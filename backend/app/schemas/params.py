@@ -53,6 +53,23 @@ class RubroIn(BaseModel):
         return self
 
 
+class RubroEdit(BaseModel):
+    """What can change in a rubro. Its kind and first month stay: they define what was reported."""
+
+    name: str = Field(min_length=2, max_length=160)
+    value_bp: int = Field(default=0, ge=0, le=10_000)
+    round_to: int = Field(default=0, ge=0)
+    is_sent: bool = True
+    applies_to_all: bool = True
+    church_ids: list[uuid.UUID] = []
+
+    @model_validator(mode="after")
+    def check_churches(self) -> "RubroEdit":
+        if not self.applies_to_all and not self.church_ids:
+            raise ValueError("Select the churches the rubro applies to")
+        return self
+
+
 class RubroOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
