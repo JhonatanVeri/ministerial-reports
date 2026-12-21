@@ -20,6 +20,7 @@ def send_invitation(user: User) -> None:
             ],
             button=("Activar mi cuenta", f"{settings.frontend_url}/activate?token={token}"),
             note=f"El enlace vence en {settings.invitation_hours} horas y solo sirve una vez.",
+            spam_hint=True,
         )
     )
 
@@ -41,5 +42,6 @@ def send_password_reset(user: User) -> None:
                 f"El enlace vence en {settings.password_reset_minutes} minutos. "
                 "Si no lo pediste, ignora este mensaje."
             ),
+            spam_hint=True,
         )
     )

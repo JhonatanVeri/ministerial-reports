@@ -52,3 +52,27 @@ def test_smtp_sends_text_and_html(monkeypatch):
         "text/html",
         "image/png",
     ]
+
+
+def test_the_not_spam_hint_is_in_invitations_reset_and_login_codes_only(db_session):
+    from app.models import Role
+    from app.services.email import LogEmailSender, set_email_sender
+    from app.services.email_templates import SPAM_HINT, compose
+    from app.services.invitations import send_invitation, send_password_reset
+    from app.services.login_code import issue
+    from tests.factories import make_user
+
+    sender = LogEmailSender()
+    set_email_sender(sender)
+    try:
+        user = make_user(db_session, "pastor@example.org", Role.PASTOR)
+        send_invitation(user)
+        send_password_reset(user)
+        issue(user)
+        assert len(sender.outbox) == 3
+        for message in sender.outbox:
+            assert "No es spam" in message.body and "No es spam" in message.html
+        assert "No es spam" not in compose("a@b.co", "Hola", "Hola", ["texto"]).html
+        assert SPAM_HINT.startswith("¿Este mensaje llegó a Spam?")
+    finally:
+        set_email_sender(None)
