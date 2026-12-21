@@ -94,8 +94,6 @@ export const TOURS: Record<Role, TourStep[]> = {
     inside('/zone', 'consolidated', 'Consolidado', 'La suma de los informes que ya recibiste.'),
     section('/zone/dashboard', 'Sección «Tablero»', 'Compara meses e iglesias.'),
     inside('/zone/dashboard', 'dash-export', 'Descargar', 'El consolidado en Excel o PDF.'),
-    section('/security', 'Sección «Seguridad»', 'Protege tu cuenta.'),
-    inside('/security', 'two-factor', 'Verificación en dos pasos', 'Actívala y guarda los códigos de recuperación.'),
     END,
   ],
   admin: [
@@ -109,8 +107,8 @@ export const TOURS: Record<Role, TourStep[]> = {
     inside('/admin', 'tabs', 'Pestañas', 'En «Cuentas» desbloqueas o reenvías invitaciones.'),
     section('/system', 'Sección «Estado del sistema»', 'Comprueba la base de datos, el correo y los archivos.'),
     inside('/system', 'send-test', 'Correo de prueba', 'Confirma que los correos están llegando.'),
-    section('/security', 'Sección «Seguridad»', 'Protege tu cuenta.'),
-    inside('/security', 'two-factor', 'Verificación en dos pasos', 'Actívala y guarda los códigos de recuperación.'),
+    section('/security', 'Sección «Seguridad»', 'Decide quién recibe un código por correo al ingresar.'),
+    inside('/security', 'two-factor', 'Código por correo', 'Actívalo para los roles que quieras proteger más.'),
     END,
   ],
 };

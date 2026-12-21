@@ -16,7 +16,6 @@ class UserOut(BaseModel):
     phone: str
     role: Role
     is_active: bool
-    totp_enabled: bool = False
     data_notice_accepted_at: datetime | None = None
     last_login_at: datetime | None = None
     last_login_device: str | None = None
@@ -75,21 +74,3 @@ class ResetPasswordIn(_NewPassword):
 
 class ChangePasswordIn(_NewPassword):
     current_password: str
-
-
-class TotpSetupOut(BaseModel):
-    secret: str
-    uri: str
-
-
-class TotpCodeIn(BaseModel):
-    code: str
-
-
-class TotpDisableIn(BaseModel):
-    password: str
-    code: str  # a current authenticator code or an unused recovery code
-
-
-class RecoveryCodesOut(BaseModel):
-    recovery_codes: list[str]

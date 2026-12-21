@@ -3,7 +3,6 @@ import { isPhone, only, showProblems, tooShort } from '../../shared/form-check';
 import { DatePipe } from '@angular/common';
 import { Component, ElementRef, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { Dialogs } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
@@ -11,7 +10,7 @@ import { PageHeader } from '../../shared/ui';
 
 @Component({
   selector: 'app-profile',
-  imports: [FormsModule, RouterLink, DatePipe, Icon, PageHeader, PasswordRules],
+  imports: [FormsModule, DatePipe, Icon, PageHeader, PasswordRules],
   template: `
     @if (auth.user(); as u) {
       <app-page-header icon="user" heading="Mi perfil" [subtitle]="u.email" />
@@ -70,9 +69,6 @@ import { PageHeader } from '../../shared/ui';
         <button type="button" class="secondary" (click)="auth.logout()">
           <app-icon name="logout" /> Cerrar sesión
         </button>
-        @if (u.role !== 'pastor') {
-          <a class="action" routerLink="/security"><app-icon name="shield" /> Verificación en dos pasos</a>
-        }
       </section>
     }
   `,

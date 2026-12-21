@@ -83,18 +83,9 @@ import { LoadState, Loading } from '../../shared/loading';
             drive()?.configured ? 'conectado (carpeta ' + drive()?.folder_id + ')' : 'sin configurar'
           }}</strong>
         </p>
-        <div class="row">
-          <input
-            name="dtoken"
-            type="password"
-            placeholder="Token de actualización de Google"
-            [(ngModel)]="driveForm.token"
-            autocomplete="off"
-          />
-          <input name="dfolder" placeholder="ID de la carpeta de Drive" [(ngModel)]="driveForm.folder" />
-          <button type="button" (click)="saveDrive()">Conectar Drive</button>
-        </div>
-        <p class="hint">Cómo obtener el token y la carpeta: guía de despliegue, sección «Google Drive archive».</p>
+        <p class="hint">
+          La conexión con Drive la hace el administrador del sistema; si dice «sin configurar», pídesela.
+        </p>
       </section>
 
       <section class="card">
@@ -197,7 +188,6 @@ export class Parameters {
   rubros = signal<Rubro[]>([]);
   churches = signal<Church[]>([]);
   drive = signal<{ configured: boolean; folder_id: string | null } | null>(null);
-  driveForm = { token: '', folder: '' };
   private dialogs = inject(Dialogs);
   addingRubro = signal(false);
   /** The rubro being edited; null while creating a new one. */
@@ -238,21 +228,6 @@ export class Parameters {
       .subscribe({ next: (p) => this.params.set(p), error: () => undefined });
     this.api.rubros(this.zone.id).subscribe((r) => this.rubros.set(r));
     this.api.zoneDrive(this.zone.id).subscribe((d) => this.drive.set(d));
-  }
-  saveDrive() {
-    const problems = only({
-      dtoken: tooShort(this.driveForm.token, 10) && 'Pega el token de Google.',
-      dfolder: tooShort(this.driveForm.folder, 5) && 'Pega el ID de la carpeta.',
-    });
-    if (!showProblems(this.host.nativeElement, problems)) return;
-    this.api.setZoneDrive(this.zone.id, this.driveForm.token, this.driveForm.folder).subscribe({
-      next: (d) => {
-        this.drive.set(d);
-        this.driveForm = { token: '', folder: '' };
-        this.say('Drive conectado.');
-      },
-      error: () => this.say('No se pudo guardar. Revisa el token y el ID de la carpeta.', true),
-    });
   }
   private say(text: string, error = false) {
     if (error) this.dialogs.error(text);

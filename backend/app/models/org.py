@@ -65,12 +65,7 @@ class User(Base, Timestamped):
     # Brute-force protection: consecutive failures lock the account for a while.
     failed_logins: Mapped[int] = mapped_column(default=0, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
-    # Optional TOTP two-factor authentication (zonal and admin).
-    totp_secret: Mapped[str | None] = mapped_column(sa.String(255))  # encrypted
     data_notice_accepted_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))
-    totp_enabled: Mapped[bool] = mapped_column(default=False, server_default=sa.false())
-    # SHA-256 hashes of the unused one-time recovery codes for two-factor
-    recovery_code_hashes: Mapped[list[str] | None] = mapped_column(sa.JSON)
     # E-mailed one-time login code (HMAC hash, expiry, wrong attempts so far)
     login_code_hash: Mapped[str | None] = mapped_column(sa.String(64))
     login_code_expires_at: Mapped[datetime | None] = mapped_column(sa.DateTime(timezone=True))

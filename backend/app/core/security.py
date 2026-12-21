@@ -1,10 +1,4 @@
-import base64
 import hashlib
-import hmac
-import os
-import secrets
-import struct
-import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -93,48 +87,3 @@ def create_reset_token(user_id: uuid.UUID, password_hash: str | None) -> str:
 
 def decode_reset_token(token: str) -> dict:
     return _decode(token, "reset")
-
-
-# ---------------------------------------------------------------- TOTP (RFC 6238)
-def new_totp_secret() -> str:
-    return base64.b32encode(os.urandom(20)).decode().rstrip("=")
-
-
-def _totp_at(secret: str, counter: int) -> str:
-    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
-    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
-    offset = digest[-1] & 0x0F
-    code = (struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF) % 1_000_000
-    return f"{code:06d}"
-
-
-def verify_totp(secret: str, code: str, now: float | None = None, window: int = 1) -> bool:
-    """Accept the current 30 s code and `window` steps either side (clock drift)."""
-    counter = int((time.time() if now is None else now) // 30)
-    code = code.strip().replace(" ", "")
-    return any(
-        hmac.compare_digest(_totp_at(secret, counter + step), code)
-        for step in range(-window, window + 1)
-    )
-
-
-def totp_uri(secret: str, email: str, issuer: str = "ICC Distrito Nororiente") -> str:
-    from urllib.parse import quote
-
-    return f"otpauth://totp/{quote(issuer)}:{quote(email)}?secret={secret}&issuer={quote(issuer)}"
-
-
-# ---------------------------------------------------------------- recovery codes
-def new_recovery_codes(count: int = 8) -> list[str]:
-    """One-time codes such as ``k3f9-x2m7q`` (about 40 bits each), shown to the user once."""
-    alphabet = "abcdefghjkmnpqrstuvwxyz23456789"
-    return [
-        "".join(secrets.choice(alphabet) for _ in range(4))
-        + "-"
-        + "".join(secrets.choice(alphabet) for _ in range(5))
-        for _ in range(count)
-    ]
-
-
-def hash_recovery_code(code: str) -> str:
-    return hashlib.sha256(code.strip().lower().encode()).hexdigest()

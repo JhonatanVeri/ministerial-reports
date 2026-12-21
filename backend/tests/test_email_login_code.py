@@ -1,4 +1,4 @@
-# ruff: noqa: F811, F401
+# ruff: noqa: F811, F401, E501
 import re
 
 import pytest
@@ -84,5 +84,63 @@ def test_a_wrong_password_never_triggers_a_mail(client, db_session, mail):
     assert mail.outbox == []
 
 
-def test_config_endpoint_reports_the_mode(client, mail):
-    assert client.get("/api/auth/config").json() == {"email_login_code": True}
+def _admin(client, db_session):
+    make_user(db_session, "admin@example.org", Role.ADMIN)
+    token = _login(client, "admin@example.org").json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_the_administrator_chooses_who_gets_a_code_and_it_applies_at_once(client, db_session):
+    sender = LogEmailSender()
+    set_email_sender(sender)
+    try:
+        make_user(db_session, "pastor@example.org", Role.PASTOR)
+        make_user(db_session, "zonal@example.org", Role.ZONAL)
+        headers = _admin(client, db_session)
+        assert client.get("/api/system/security", headers=headers).json() == {
+            "admin": False, "zonal": False, "pastor": False,
+        }  # fmt: skip
+        assert _login(client, "zonal@example.org").status_code == 200  # nobody is asked yet
+
+        saved = client.put("/api/system/security", json={"zonal": True}, headers=headers)
+        assert saved.status_code == 200 and saved.json()["zonal"] is True
+        asked = _login(client, "zonal@example.org")
+        assert asked.status_code == 401 and asked.json()["detail"] == "two_factor_required"
+        assert sender.outbox[-1].to == "zonal@example.org"
+        assert _login(client, "pastor@example.org").status_code == 200  # another role
+        code = re.search(r"\b(\d{6})\b", sender.outbox[-1].body).group(1)
+        assert _login(client, "zonal@example.org", code=code).status_code == 200
+
+        client.put("/api/system/security", json={}, headers=headers)
+        assert _login(client, "zonal@example.org").status_code == 200
+    finally:
+        set_email_sender(None)
+
+
+def test_only_the_administrator_reads_or_changes_the_policy(client, db_session):
+    make_user(db_session, "zonal@example.org", Role.ZONAL)
+    token = _login(client).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.get("/api/system/security", headers=headers).status_code == 403
+    assert (
+        client.put("/api/system/security", json={"admin": True}, headers=headers).status_code == 403
+    )
+
+
+def test_a_broken_mail_server_gives_a_clear_error_instead_of_a_crash(
+    client, db_session, monkeypatch
+):
+    class Broken:
+        def send(self, message):
+            raise OSError("smtp down")
+
+    set_email_sender(Broken())
+    try:
+        make_user(db_session, "pastor@example.org", Role.PASTOR)
+        monkeypatch.setenv("EMAIL_LOGIN_CODE", "true")
+        get_settings.cache_clear()
+        response = _login(client, "pastor@example.org")
+        assert response.status_code == 503 and response.json()["detail"] == "code_not_sent"
+    finally:
+        set_email_sender(None)
+        get_settings.cache_clear()

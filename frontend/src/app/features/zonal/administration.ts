@@ -64,6 +64,9 @@ import { LoadState, Loading } from '../../shared/loading';
                 @if (z.is_active === false) {
                   <button type="button" class="secondary" (click)="setZoneActive(z, true)">Reactivar</button>
                 } @else {
+                  <button type="button" class="secondary" (click)="openDrive(z)">
+                    <app-icon name="file" /> Google Drive
+                  </button>
                   <button type="button" class="secondary" (click)="openZonal(z)">
                     <app-icon name="users" /> Cambiar pastor zonal
                   </button>
@@ -249,9 +252,6 @@ import { LoadState, Loading } from '../../shared/loading';
                 @if (a.is_locked) {
                   <button type="button" (click)="unlock(a.id)">Desbloquear</button>
                 }
-                @if (a.totp_enabled) {
-                  <button type="button" class="secondary" (click)="resetTwoFactor(a)">Restablecer 2FA</button>
-                }
                 @if (a.is_active && a.pending_invitation) {
                   <button type="button" class="secondary" (click)="resend(a.id)">
                     <app-icon name="send" /> Reenviar invitación
@@ -387,6 +387,37 @@ import { LoadState, Loading } from '../../shared/loading';
             /></label>
           </div>
           <div class="modal-actions"><button type="button" (click)="inviteZonal()">Invitar</button></div>
+        </app-modal>
+      }
+      @if (dialog() === 'drive') {
+        <app-modal [heading]="'Google Drive de ' + driveZone.name" (closed)="dialog.set(null)">
+          <p>
+            Estado:
+            <strong>{{
+              drive()?.configured ? 'conectado (carpeta ' + drive()?.folder_id + ')' : 'sin conectar'
+            }}</strong>
+          </p>
+          <p class="hint">
+            Aquí se guardan los comprobantes de más de 90 días y las copias de seguridad. Usa una cuenta del distrito,
+            no una personal: quien sea dueño de esa cuenta podrá abrir esos archivos.
+          </p>
+          <details>
+            <summary>Cómo obtener el token y la carpeta</summary>
+            <ol class="hint">
+              <li>Abre la guía de despliegue del proyecto, sección «Google Drive archive».</li>
+              <li>Con el cliente OAuth del proyecto, crea la carpeta y genera el token en el OAuth Playground.</li>
+              <li>Copia el token y el ID de la carpeta y pégalos aquí. No los compartas por chat.</li>
+            </ol>
+          </details>
+          <label
+            >Token de actualización de Google <b class="req" aria-hidden="true">*</b>
+            <input required name="dtoken" type="password" autocomplete="off" [(ngModel)]="driveForm.token"
+          /></label>
+          <label
+            >ID de la carpeta de Drive <b class="req" aria-hidden="true">*</b>
+            <input required name="dfolder" [(ngModel)]="driveForm.folder"
+          /></label>
+          <div class="modal-actions"><button type="button" (click)="saveDrive()">Conectar Drive</button></div>
         </app-modal>
       }
       @if (dialog() === 'zonalPick') {
@@ -526,7 +557,7 @@ export class Administration {
   gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
   private dialogs = inject(Dialogs);
   private pending = inject(PendingService);
-  dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | 'person' | 'assign' | 'zonalPick' | null>(null);
+  dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | 'person' | 'assign' | 'zonalPick' | 'drive' | null>(null);
   tabs = computed(() => [
     ...(this.isAdmin()
       ? [
@@ -699,6 +730,32 @@ export class Administration {
       error: (e) => this.fail(e, 'No se pudo terminar el periodo.'),
     });
   }
+  driveZone: Zone = { id: '', name: '' } as Zone;
+  drive = signal<{ configured: boolean; folder_id: string | null } | null>(null);
+  driveForm = { token: '', folder: '' };
+  openDrive(zone: Zone) {
+    this.driveZone = zone;
+    this.driveForm = { token: '', folder: '' };
+    this.drive.set(null);
+    this.api.zoneDrive(zone.id).subscribe((d) => this.drive.set(d));
+    this.dialog.set('drive');
+  }
+  saveDrive() {
+    const problems = only({
+      dtoken: tooShort(this.driveForm.token, 10) && 'Pega el token de Google.',
+      dfolder: tooShort(this.driveForm.folder, 5) && 'Pega el ID de la carpeta.',
+    });
+    if (!this.ready(problems)) return;
+    this.api.setZoneDrive(this.driveZone.id, this.driveForm.token, this.driveForm.folder).subscribe({
+      next: (d) => {
+        this.drive.set(d);
+        this.driveForm = { token: '', folder: '' };
+        this.dialog.set(null);
+        this.done('Drive conectado.');
+      },
+      error: (e) => this.fail(e, 'No se pudo guardar. Revisa el token y el ID de la carpeta.'),
+    });
+  }
   openZonal(zone: Zone) {
     this.zoneAssign = { zone_id: zone.id, zone_name: zone.name, user_id: '', current: zone.zonal_id ?? '' };
     this.zoneAssign.user_id = this.zonalCandidates()[0]?.id ?? '';
@@ -861,23 +918,6 @@ export class Administration {
         this.load();
       },
       error: (e) => this.fail(e, 'No se pudo desbloquear la cuenta.'),
-    });
-  }
-
-  async resetTwoFactor(account: Account) {
-    const yes = await this.dialogs.confirm({
-      title: 'Restablecer doble autenticación',
-      message: `${account.full_name} tendrá que configurarla de nuevo.`,
-      confirmLabel: 'Restablecer',
-      danger: true,
-    });
-    if (!yes) return;
-    this.api.resetTwoFactor(account.id).subscribe({
-      next: () => {
-        this.done('Doble autenticación restablecida: deberá activarla de nuevo.');
-        this.load();
-      },
-      error: (e) => this.fail(e, 'No se pudo restablecer la doble autenticación.'),
     });
   }
 

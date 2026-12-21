@@ -9,6 +9,7 @@ from sqlalchemy import text
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.core.config import get_settings
 from app.models import Role
+from app.services import activity, app_settings
 from app.services.email import get_email_sender
 from app.services.email_templates import compose
 from app.services.storage import get_storage
@@ -84,3 +85,39 @@ def test_email(user: CurrentUser) -> dict[str, str]:
         logger.exception("test e-mail failed")
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, "The e-mail could not be sent") from None
     return {"detail": f"Sent to {user.email}"}
+
+
+class SecurityPolicy(BaseModel):
+    """Who has to type the code e-mailed to them after the password, by role."""
+
+    admin: bool = False
+    zonal: bool = False
+    pastor: bool = False
+
+
+@router.get("/security", response_model=SecurityPolicy)
+def get_security_policy(db: DbSession) -> SecurityPolicy:
+    roles = app_settings.two_factor_roles(db)
+    return SecurityPolicy(
+        admin=Role.ADMIN in roles, zonal=Role.ZONAL in roles, pastor=Role.PASTOR in roles
+    )
+
+
+@router.put("/security", response_model=SecurityPolicy)
+def set_security_policy(
+    payload: SecurityPolicy, db: DbSession, user: CurrentUser
+) -> SecurityPolicy:
+    chosen = {
+        role
+        for role, on in zip(
+            (Role.ADMIN, Role.ZONAL, Role.PASTOR),
+            (payload.admin, payload.zonal, payload.pastor),
+            strict=True,
+        )
+        if on
+    }
+    app_settings.set_two_factor_roles(db, chosen)
+    names = ", ".join(sorted(role.value for role in chosen)) or "nadie"
+    activity.record(db, user, "security_policy", names)
+    db.commit()
+    return payload

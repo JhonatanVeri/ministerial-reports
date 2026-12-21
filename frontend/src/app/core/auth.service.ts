@@ -37,21 +37,6 @@ export class AuthService {
   login(email: string, password: string, code?: string) {
     return this.http.post<TokenOut>(`${environment.apiUrl}/auth/login`, { email, password, code: code || null });
   }
-  twoFactorSetup() {
-    return this.http.post<{ secret: string; uri: string }>(`${environment.apiUrl}/auth/2fa/setup`, {});
-  }
-  twoFactorEnable(code: string) {
-    return this.http.post<{ recovery_codes: string[] }>(`${environment.apiUrl}/auth/2fa/enable`, { code });
-  }
-  newRecoveryCodes(password: string, code: string) {
-    return this.http.post<{ recovery_codes: string[] }>(`${environment.apiUrl}/auth/2fa/recovery-codes`, {
-      password,
-      code,
-    });
-  }
-  twoFactorDisable(password: string, code: string) {
-    return this.http.post<void>(`${environment.apiUrl}/auth/2fa/disable`, { password, code });
-  }
   accept(out: TokenOut) {
     this.store(out);
   }

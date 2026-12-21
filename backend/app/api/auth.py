@@ -7,22 +7,16 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
-from app.core.crypto import decrypt, encrypt
 from app.core.security import (
     TokenError,
     create_access_token,
     decode_invitation_token,
     decode_reset_token,
     hash_password,
-    hash_recovery_code,
-    new_recovery_codes,
-    new_totp_secret,
     password_fingerprint,
-    totp_uri,
     verify_password,
-    verify_totp,
 )
-from app.models import Role, User
+from app.models import User
 from app.models.common import utcnow
 from app.schemas.auth import (
     AcceptInvitationIn,
@@ -30,15 +24,11 @@ from app.schemas.auth import (
     ForgotPasswordIn,
     LoginIn,
     ProfileIn,
-    RecoveryCodesOut,
     ResetPasswordIn,
     TokenOut,
-    TotpCodeIn,
-    TotpDisableIn,
-    TotpSetupOut,
     UserOut,
 )
-from app.services import activity, login_code, once, throttle
+from app.services import activity, app_settings, login_code, throttle
 from app.services.invitations import send_password_reset
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -54,23 +44,6 @@ def _open_session(user: User, db, request: Request) -> TokenOut:
         access_token=create_access_token(user.id, user.session_id),
         user=UserOut.model_validate(user),
     )
-
-
-def _second_factor_ok(db, user: User, code: str) -> bool:
-    """A current authenticator code, or an unused recovery code (which is then consumed)."""
-    if verify_totp(decrypt(user.totp_secret or ""), code):
-        used = f"totp:{user.id}:{code.strip().replace(' ', '')}"
-        if once.seen(db, used):
-            return False  # somebody already signed in with it
-        once.mark(db, used, timedelta(seconds=120))
-        return True
-    digest = hash_recovery_code(code)
-    remaining = list(user.recovery_code_hashes or [])
-    if digest in remaining:
-        remaining.remove(digest)
-        user.recovery_code_hashes = remaining
-        return True
-    return False
 
 
 def _aware(moment):
@@ -101,16 +74,16 @@ def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
             "Too many failed attempts. Try again in a few minutes.",
         )
     valid = verify_password(payload.password, user.password_hash)
-    if valid and settings.email_login_code:
+    if valid and (settings.email_login_code or user.role in app_settings.two_factor_roles(db)):
         if not payload.code:
-            login_code.issue(user)
+            try:
+                login_code.issue(user)
+            except Exception:  # noqa: BLE001 - the mail server is the likely cause
+                logger.exception("could not send the login code to user %s", user.id)
+                raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "code_not_sent") from None
             db.commit()
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "two_factor_required")
         valid = login_code.verify(user, payload.code)
-    elif valid and user.totp_enabled:
-        if not payload.code:
-            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "two_factor_required")
-        valid = _second_factor_ok(db, user, payload.code)
     if not valid:
         user.failed_logins += 1
         if user.failed_logins >= settings.max_failed_logins:
@@ -124,12 +97,6 @@ def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
     return _open_session(user, db, request)
 
 
-@router.get("/config")
-def auth_config() -> dict[str, bool]:
-    """Lets the sign-in and security screens know which second factor is in use."""
-    return {"email_login_code": get_settings().email_login_code}
-
-
 @router.post("/accept-data-notice", response_model=UserOut)
 def accept_data_notice(user: CurrentUser, db: DbSession) -> User:
     """Record that the user read the personal-data processing notice (Ley 1581 de 2012)."""
@@ -137,68 +104,6 @@ def accept_data_notice(user: CurrentUser, db: DbSession) -> User:
         user.data_notice_accepted_at = utcnow()
         db.commit()
     return user
-
-
-@router.post("/2fa/setup", response_model=TotpSetupOut)
-def totp_setup(user: CurrentUser, db: DbSession) -> TotpSetupOut:
-    """Start (or restart) enrolment. Two-factor stays off until a valid code is confirmed."""
-    if user.role not in (Role.ZONAL, Role.ADMIN):
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Two-factor is for zonal pastors and admins")
-    if user.totp_enabled:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Two-factor is already enabled")
-    secret = new_totp_secret()
-    user.totp_secret = encrypt(secret)
-    db.commit()
-    return TotpSetupOut(secret=secret, uri=totp_uri(secret, user.email))
-
-
-def _store_new_recovery_codes(user: User) -> list[str]:
-    codes = new_recovery_codes()
-    user.recovery_code_hashes = [hash_recovery_code(code) for code in codes]
-    return codes
-
-
-@router.post("/2fa/enable", response_model=RecoveryCodesOut)
-def totp_enable(payload: TotpCodeIn, user: CurrentUser, db: DbSession) -> RecoveryCodesOut:
-    """Confirm enrolment. The one-time recovery codes are returned only here."""
-    if not user.totp_secret or not verify_totp(decrypt(user.totp_secret), payload.code):
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid code")
-    user.totp_enabled = True
-    codes = _store_new_recovery_codes(user)
-    db.commit()
-    return RecoveryCodesOut(recovery_codes=codes)
-
-
-@router.post("/2fa/recovery-codes", response_model=RecoveryCodesOut)
-def totp_new_recovery_codes(
-    payload: TotpDisableIn, user: CurrentUser, db: DbSession
-) -> RecoveryCodesOut:
-    """Replace the recovery codes (the old ones stop working). Needs password and a code."""
-    ok = (
-        user.totp_enabled
-        and verify_password(payload.password, user.password_hash)
-        and _second_factor_ok(db, user, payload.code)
-    )
-    if not ok:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid password or code")
-    codes = _store_new_recovery_codes(user)
-    db.commit()
-    return RecoveryCodesOut(recovery_codes=codes)
-
-
-@router.post("/2fa/disable", status_code=status.HTTP_204_NO_CONTENT)
-def totp_disable(payload: TotpDisableIn, user: CurrentUser, db: DbSession) -> None:
-    ok = (
-        user.totp_enabled
-        and verify_password(payload.password, user.password_hash)
-        and _second_factor_ok(db, user, payload.code)
-    )
-    if not ok:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid password or code")
-    user.totp_enabled = False
-    user.totp_secret = None
-    user.recovery_code_hashes = None
-    db.commit()
 
 
 @router.get("/me", response_model=UserOut)
