@@ -28,11 +28,19 @@ def _close(assignment, start: date) -> None:
         assignment.end_date = assignment.start_date
 
 
+def _end_now(db: Session, item) -> None:
+    """Ends an assignment from this moment: one that started today never took a full day, so go."""
+    today = today_local()
+    if item.start_date >= today:
+        db.delete(item)
+    else:
+        item.end_date = today - timedelta(days=1)
+
+
 def end_church_assignments(db: Session, church: Church) -> None:
     """Closes every open assignment of a church (it is being deactivated). The caller commits."""
-    today = today_local()
     for item in _open_assignments(db, PastorAssignment, church_id=church.id):
-        _close(item, today)  # ended yesterday: the pastor loses the church right away
+        _end_now(db, item)  # the pastor loses the church right away
 
 
 def assign_pastor(
@@ -84,12 +92,20 @@ def assign_zonal(
     return assignment
 
 
+def end_zonal(db: Session, zone_id) -> list[ZoneAssignment]:
+    """Closes the open zonal assignment of a zone (the zone is left without a zonal pastor)."""
+    items = _open_assignments(db, ZoneAssignment, zone_id=zone_id)
+    for item in items:
+        _end_now(db, item)
+    db.commit()
+    return items
+
+
 def deactivate_user(db: Session, user: User) -> None:
     """Disable the account and end its assignments; history is kept, nothing is deleted."""
-    today = today_local()
     user.is_active = False
     user.session_id = None
     for model in (PastorAssignment, ZoneAssignment):
         for item in _open_assignments(db, model, user_id=user.id):
-            _close(item, today)  # ended yesterday, so it is closed from this moment
+            _end_now(db, item)
     db.commit()

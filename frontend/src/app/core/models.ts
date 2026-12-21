@@ -53,6 +53,10 @@ export interface Church {
 export interface Zone {
   id: string;
   name: string;
+  is_active?: boolean;
+  zonal_id?: string | null;
+  zonal_name?: string | null;
+  zonal_until?: string | null;
 }
 
 export interface Service {

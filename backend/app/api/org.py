@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 
@@ -15,6 +15,7 @@ from app.models import (
     Role,
     User,
     Zone,
+    ZoneAssignment,
 )
 from app.models.common import today_local, utcnow
 from app.schemas.auth import AccountOut, UserOut
@@ -35,7 +36,7 @@ from app.schemas.org import (
     ZoneOut,
     ZonePastorOut,
 )
-from app.services import access, activity, assignments
+from app.services import access, activity, assignments, exports
 from app.services.invitations import send_invitation
 
 router = APIRouter(tags=["organization"])
@@ -65,11 +66,30 @@ def create_zone(payload: ZoneIn, db: DbSession, user: CurrentUser) -> Zone:
 
 
 @router.get("/zones", response_model=list[ZoneOut], dependencies=[AdminOrZonal])
-def list_zones(db: DbSession, user: CurrentUser) -> list[Zone]:
+def list_zones(db: DbSession, user: CurrentUser) -> list[ZoneOut]:
     stmt = select(Zone).order_by(Zone.name)
     if user.role == Role.ZONAL:
         stmt = stmt.where(Zone.id.in_(access.zonal_zone_ids(db, user)))
-    return list(db.scalars(stmt))
+    today = today_local()
+    leaders = {
+        zone_id: (person, until)
+        for zone_id, person, until in db.execute(
+            select(ZoneAssignment.zone_id, User, ZoneAssignment.expected_end_date)
+            .join(User, User.id == ZoneAssignment.user_id)
+            .where(
+                ZoneAssignment.start_date <= today,
+                or_(ZoneAssignment.end_date.is_(None), ZoneAssignment.end_date >= today),
+            )
+        )
+    }
+    result = []
+    for zone in db.scalars(stmt):
+        out = ZoneOut.model_validate(zone)
+        if zone.id in leaders:
+            person, until = leaders[zone.id]
+            out.zonal_id, out.zonal_name, out.zonal_until = person.id, person.full_name, until
+        result.append(out)
+    return result
 
 
 @router.patch("/zones/{zone_id}", response_model=ZoneOut, dependencies=[AdminOrZonal])
@@ -89,15 +109,66 @@ def rename_zone(zone_id: uuid.UUID, payload: ZoneIn, db: DbSession, user: Curren
     return zone
 
 
+def _zone_or_404(db, zone_id: uuid.UUID) -> Zone:
+    zone = db.get(Zone, zone_id)
+    if zone is None:
+        raise HTTPException(404, "Zone not found")
+    return zone
+
+
+@router.post("/zones/{zone_id}/deactivate", response_model=ZoneOut, dependencies=[AdminOnly])
+def deactivate_zone(zone_id: uuid.UUID, db: DbSession, actor: CurrentUser) -> Zone:
+    """Only a zone with no active church; its history stays. Zones are never deleted."""
+    zone = _zone_or_404(db, zone_id)
+    if db.scalar(
+        select(Church.id).where(Church.zone_id == zone.id, Church.is_active.is_(True)).limit(1)
+    ):
+        raise _conflict("Deactivate the churches of the zone first")
+    zone.is_active = False
+    activity.record(db, actor, "zone_deactivated", zone.name, zone.id)
+    db.commit()
+    return zone
+
+
+@router.post("/zones/{zone_id}/reactivate", response_model=ZoneOut, dependencies=[AdminOnly])
+def reactivate_zone(zone_id: uuid.UUID, db: DbSession, actor: CurrentUser) -> Zone:
+    zone = _zone_or_404(db, zone_id)
+    zone.is_active = True
+    activity.record(db, actor, "zone_reactivated", zone.name, zone.id)
+    db.commit()
+    return zone
+
+
+@router.post("/zones/{zone_id}/zonal/end", response_model=ZoneOut, dependencies=[AdminOnly])
+def end_zonal_pastor(zone_id: uuid.UUID, db: DbSession, actor: CurrentUser) -> Zone:
+    """The zonal pastor's term ends now; the zone waits for the next one."""
+    zone = _zone_or_404(db, zone_id)
+    leader = db.scalar(
+        select(User.full_name)
+        .join(ZoneAssignment, ZoneAssignment.user_id == User.id)
+        .where(
+            ZoneAssignment.zone_id == zone_id,
+            or_(ZoneAssignment.end_date.is_(None), ZoneAssignment.end_date >= today_local()),
+        )
+    )
+    if leader is None:
+        raise _conflict("The zone has no zonal pastor right now")
+    activity.record(db, actor, "zonal_ended", f"{leader} · {zone.name}", zone.id)
+    assignments.end_zonal(db, zone_id)
+    return zone
+
+
 @router.post("/zones/{zone_id}/zonal", response_model=UserOut, dependencies=[AdminOnly])
 def set_zonal_pastor(
     zone_id: uuid.UUID, payload: ZonalAssignmentIn, db: DbSession, actor: CurrentUser
 ) -> User:
-    if db.get(Zone, zone_id) is None:
-        raise HTTPException(404, "Zone not found")
+    if not _zone_or_404(db, zone_id).is_active:
+        raise _conflict("The zone is inactive; reactivate it first")
     user = db.get(User, payload.user_id)
     if user is None:
         raise HTTPException(404, "User not found")
+    if not user.is_active:
+        raise _conflict("That account is deactivated; reactivate it first")
     activity.record(db, actor, "zonal_assigned", user.full_name, zone_id)
     assignments.assign_zonal(db, zone_id, user, payload.start_date, payload.expected_end_date)
     return user
@@ -135,6 +206,8 @@ def get_zone_drive(zone_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Zone
 @router.post("/churches", response_model=ChurchOut, status_code=201, dependencies=[AdminOrZonal])
 def create_church(payload: ChurchIn, db: DbSession, user: CurrentUser) -> Church:
     access.ensure_can_manage_zone(db, user, payload.zone_id)
+    if not _zone_or_404(db, payload.zone_id).is_active:
+        raise _conflict("The zone is inactive; reactivate it first")
     church = Church(zone_id=payload.zone_id, name=payload.name, place=payload.place)
     db.add(church)
     try:
@@ -228,6 +301,8 @@ def create_user(payload: UserCreate, db: DbSession, user: CurrentUser) -> User:
             raise HTTPException(400, "zone_id is required for zonal pastors")
         zone_id = payload.zone_id
         access.ensure_can_manage_zone(db, user, zone_id)
+        if not _zone_or_404(db, zone_id).is_active:
+            raise _conflict("The zone is inactive; reactivate it first")
 
     new_user = User(
         email=payload.email.lower(),
@@ -504,6 +579,22 @@ def list_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser):
     access.ensure_can_edit_church(db, user, church_id)
     stmt = select(DirectoryEntry).where(DirectoryEntry.church_id == church_id)
     return list(db.scalars(stmt.order_by(DirectoryEntry.full_name)))
+
+
+@router.get("/churches/{church_id}/directory/export", dependencies=[PastorOrZonal])
+def export_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Response:
+    church = access.ensure_can_edit_church(db, user, church_id)
+    people = db.scalars(
+        select(DirectoryEntry)
+        .where(DirectoryEntry.church_id == church_id)
+        .order_by(DirectoryEntry.full_name)
+    ).all()
+    slug = "".join(c if c.isalnum() else "-" for c in church.name.lower()).strip("-")
+    return Response(
+        exports.build_directory_xlsx(church.name, list(people)),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="directorio-{slug}.xlsx"'},
+    )
 
 
 @router.post(

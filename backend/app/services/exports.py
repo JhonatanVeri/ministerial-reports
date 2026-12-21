@@ -62,6 +62,35 @@ def _no_formulas(wb: Workbook) -> None:
                     cell.data_type = "s"
 
 
+def build_directory_xlsx(church: str, people: list) -> bytes:
+    """The people of one church's directory, ready to open in Excel."""
+    wb = Workbook()
+    sheet = wb.active
+    sheet.title = "Directorio"
+    sheet.append([f"Directorio de {church}"])
+    sheet["A1"].font = Font(bold=True, size=13)
+    sheet.append([])
+    sheet.append(["Nombre", "Cédula", "Dirección", "Activo"])
+    for cell in sheet[3]:
+        cell.font = Font(bold=True)
+    for person in people:
+        sheet.append(
+            [
+                person.full_name,
+                str(person.document_id),
+                person.address or "",
+                "Sí" if person.is_active else "No",
+            ]
+        )
+    for column, width in zip("ABCD", (34, 16, 40, 9), strict=True):
+        sheet.column_dimensions[column].width = width
+    sheet.freeze_panes = "A4"
+    _no_formulas(wb)
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()
+
+
 # ------------------------------------------------------------------ zone consolidated
 CONSOLIDATED_COLUMNS = [
     ("church_name", "Iglesia", False),

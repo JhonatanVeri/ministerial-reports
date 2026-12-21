@@ -47,10 +47,31 @@ import { LoadState, Loading } from '../../shared/loading';
           <ul class="items">
             @for (z of zones(); track z.id) {
               <li>
-                <app-icon name="home" /> <span class="grow">{{ z.name }}</span>
+                <app-icon name="home" />
+                <span class="grow">
+                  {{ z.name }}
+                  @if (z.is_active === false) {
+                    <span class="pill" data-s="draft">Inactiva</span>
+                  }
+                  <small class="hint"
+                    >Pastor zonal: {{ z.zonal_name ?? 'sin asignar'
+                    }}{{ z.zonal_until ? ' · hasta ' + z.zonal_until : '' }}</small
+                  >
+                </span>
                 <button type="button" class="secondary" (click)="openEdit('zone', z.id, z.name)">
                   <app-icon name="edit" /> Cambiar nombre
                 </button>
+                @if (z.is_active === false) {
+                  <button type="button" class="secondary" (click)="setZoneActive(z, true)">Reactivar</button>
+                } @else {
+                  <button type="button" class="secondary" (click)="openZonal(z)">
+                    <app-icon name="users" /> Cambiar pastor zonal
+                  </button>
+                  @if (z.zonal_name) {
+                    <button type="button" class="secondary" (click)="endZonal(z)">Terminar periodo</button>
+                  }
+                  <button type="button" class="danger" (click)="setZoneActive(z, false)">Desactivar</button>
+                }
               </li>
             } @empty {
               <li>Aún no hay zonas.</li>
@@ -187,6 +208,29 @@ import { LoadState, Loading } from '../../shared/loading';
               [ngModel]="query()"
               (ngModelChange)="query.set($event); page.set(1)"
             />
+            <select
+              name="role-filter"
+              aria-label="Filtrar por rol"
+              [ngModel]="roleFilter()"
+              (ngModelChange)="roleFilter.set($event); page.set(1)"
+            >
+              <option value="">Todos los roles</option>
+              <option value="zonal">Pastores zonales</option>
+              <option value="pastor">Pastores</option>
+              <option value="admin">Administradores</option>
+            </select>
+            <select
+              name="state-filter"
+              aria-label="Filtrar por estado"
+              [ngModel]="stateFilter()"
+              (ngModelChange)="stateFilter.set($event); page.set(1)"
+            >
+              <option value="">Todos los estados</option>
+              <option value="active">Activas</option>
+              <option value="pending">Invitación pendiente</option>
+              <option value="locked">Bloqueadas</option>
+              <option value="inactive">Desactivadas</option>
+            </select>
           </div>
           <ul class="items">
             @for (a of shownAccounts(); track a.id) {
@@ -259,7 +303,35 @@ import { LoadState, Loading } from '../../shared/loading';
             @for (g of gallery(); track g.id) {
               <div class="thumb">
                 <img [src]="g.url" alt="Imagen de la galería" />
-                <button type="button" class="danger" (click)="removeImage(g.id)">Quitar</button>
+                <div class="thumb-actions">
+                  <button
+                    type="button"
+                    class="secondary"
+                    aria-label="Mover a la izquierda"
+                    [disabled]="$first"
+                    (click)="moveImage(g, -1)"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    class="secondary"
+                    aria-label="Mover a la derecha"
+                    [disabled]="$last"
+                    (click)="moveImage(g, 1)"
+                  >
+                    →
+                  </button>
+                  <label class="file"
+                    >Reemplazar
+                    <input
+                      type="file"
+                      name="replace"
+                      accept="image/jpeg,image/png,image/webp"
+                      (change)="replaceImage($event, g.id)"
+                  /></label>
+                  <button type="button" class="danger" (click)="removeImage(g.id)">Quitar</button>
+                </div>
               </div>
             }
           </div>
@@ -296,7 +368,7 @@ import { LoadState, Loading } from '../../shared/loading';
             <label
               >Zona <b class="req" aria-hidden="true">*</b>
               <select required name="zid" [(ngModel)]="zonal.zone_id">
-                @for (z of zones(); track z.id) {
+                @for (z of activeZones(); track z.id) {
                   <option [value]="z.id">{{ z.name }}</option>
                 }
               </select>
@@ -315,6 +387,25 @@ import { LoadState, Loading } from '../../shared/loading';
             /></label>
           </div>
           <div class="modal-actions"><button type="button" (click)="inviteZonal()">Invitar</button></div>
+        </app-modal>
+      }
+      @if (dialog() === 'zonalPick') {
+        <app-modal [heading]="'Pastor zonal de ' + zoneAssign.zone_name" (closed)="dialog.set(null)">
+          <p class="hint">
+            El pastor zonal actual deja la zona desde hoy. ¿Es una persona nueva? Primero invítala con «Invitar pastor
+            zonal».
+          </p>
+          <label
+            >Pastor zonal <b class="req" aria-hidden="true">*</b>
+            <select required name="zuser" [(ngModel)]="zoneAssign.user_id">
+              @for (a of zonalCandidates(); track a.id) {
+                <option [value]="a.id">{{ a.full_name }} · {{ a.email }}</option>
+              } @empty {
+                <option value="">No hay otras cuentas de pastor zonal</option>
+              }
+            </select>
+          </label>
+          <div class="modal-actions"><button type="button" (click)="saveZonal()">Asignar</button></div>
         </app-modal>
       }
       @if (dialog() === 'person') {
@@ -435,7 +526,7 @@ export class Administration {
   gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
   private dialogs = inject(Dialogs);
   private pending = inject(PendingService);
-  dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | 'person' | 'assign' | null>(null);
+  dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | 'person' | 'assign' | 'zonalPick' | null>(null);
   tabs = computed(() => [
     ...(this.isAdmin()
       ? [
@@ -452,7 +543,28 @@ export class Administration {
   summary = computed(() => (this.isAdmin() ? 'Zonas, pastores zonales y cuentas' : 'Iglesias y pastores de tu zona'));
   query = signal('');
   page = signal(1);
-  foundAccounts = computed(() => this.accounts().filter((a) => matches(this.query(), a.full_name, a.email)));
+  roleFilter = signal('');
+  stateFilter = signal('');
+  foundAccounts = computed(() =>
+    this.accounts().filter((a) => {
+      const state = this.stateFilter();
+      const stateOk =
+        !state ||
+        (state === 'inactive' && !a.is_active) ||
+        (state === 'active' && a.is_active) ||
+        (state === 'pending' && a.is_active && a.pending_invitation) ||
+        (state === 'locked' && a.is_locked);
+      return (
+        (!this.roleFilter() || a.role === this.roleFilter()) && stateOk && matches(this.query(), a.full_name, a.email)
+      );
+    }),
+  );
+  activeZones = computed(() => this.zones().filter((z) => z.is_active !== false));
+  /** Active zonal accounts that can take a zone (the current one is left out). */
+  zonalCandidates = computed(() =>
+    this.accounts().filter((a) => a.role === 'zonal' && a.is_active && a.id !== this.zoneAssign.current),
+  );
+  zoneAssign = { zone_id: '', zone_name: '', user_id: '', current: '' };
   shownAccounts = computed(() => pageOf(this.foundAccounts(), this.page()));
   roleLabel = (r: string) => ({ admin: 'Administrador', zonal: 'Pastor zonal', pastor: 'Pastor' })[r] ?? r;
   zoneName = '';
@@ -550,6 +662,80 @@ export class Administration {
         this.load();
       },
       error: (e) => this.fail(e, 'No se pudo cambiar el estado de la iglesia.'),
+    });
+  }
+  async setZoneActive(zone: Zone, active: boolean) {
+    if (!active) {
+      const yes = await this.dialogs.confirm({
+        title: 'Desactivar zona',
+        message: `${zone.name} dejará de aceptar iglesias y pastores nuevos. Solo se puede si no tiene iglesias activas. Sus datos se conservan y se puede reactivar.`,
+        confirmLabel: 'Desactivar',
+        danger: true,
+      });
+      if (!yes) return;
+    }
+    const request = active ? this.api.reactivateZone(zone.id) : this.api.deactivateZone(zone.id);
+    request.subscribe({
+      next: () => {
+        this.done(active ? 'Zona reactivada.' : 'Zona desactivada.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo cambiar el estado de la zona. Desactiva primero sus iglesias.'),
+    });
+  }
+  async endZonal(zone: Zone) {
+    const yes = await this.dialogs.confirm({
+      title: 'Terminar periodo',
+      message: `${zone.zonal_name} dejará de ser pastor zonal de ${zone.name} desde hoy. La zona queda sin pastor zonal hasta que asignes otro.`,
+      confirmLabel: 'Terminar periodo',
+      danger: true,
+    });
+    if (!yes) return;
+    this.api.endZonal(zone.id).subscribe({
+      next: () => {
+        this.done('Periodo terminado.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo terminar el periodo.'),
+    });
+  }
+  openZonal(zone: Zone) {
+    this.zoneAssign = { zone_id: zone.id, zone_name: zone.name, user_id: '', current: zone.zonal_id ?? '' };
+    this.zoneAssign.user_id = this.zonalCandidates()[0]?.id ?? '';
+    this.dialog.set('zonalPick');
+  }
+  saveZonal() {
+    if (!this.ready(only({ zuser: !this.zoneAssign.user_id && 'Elige el pastor zonal.' }))) return;
+    this.api.assignZonal(this.zoneAssign.zone_id, this.zoneAssign.user_id).subscribe({
+      next: () => {
+        this.done('Pastor zonal asignado.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo asignar el pastor zonal.'),
+    });
+  }
+  moveImage(image: LoginImage, step: number) {
+    const ids = this.gallery().map((g) => g.id);
+    const from = ids.indexOf(image.id);
+    const to = from + step;
+    if (to < 0 || to >= ids.length) return;
+    [ids[from], ids[to]] = [ids[to], ids[from]];
+    this.api.reorderGallery(ids).subscribe({
+      next: () => this.load(),
+      error: (e) => this.fail(e, 'No se pudo cambiar el orden.'),
+    });
+  }
+  replaceImage(event: Event, id: string) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    this.api.replaceLoginImage(id, file).subscribe({
+      next: () => {
+        this.done('Imagen reemplazada.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo reemplazar la imagen (JPG, PNG o WebP de hasta 4 MB).'),
     });
   }
   openAssign(church: Church) {

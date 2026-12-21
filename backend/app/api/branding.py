@@ -120,6 +120,54 @@ async def add_login_image(
     return _out(image)
 
 
+class OrderIn(BaseModel):
+    ids: list[uuid.UUID]
+
+
+@router.put("/login-images/order", response_model=list[LoginImageOut], dependencies=[Managers])
+def reorder_gallery(payload: OrderIn, db: DbSession) -> list[LoginImageOut]:
+    """Sets the order of the gallery: `ids` must be every gallery picture, once each."""
+    gallery = {
+        row.id: row for row in db.scalars(select(LoginImage).where(LoginImage.slot == GALLERY))
+    }
+    if len(set(payload.ids)) != len(payload.ids) or set(payload.ids) != set(gallery):
+        raise HTTPException(400, "The list must contain every gallery picture exactly once")
+    for position, image_id in enumerate(payload.ids):
+        gallery[image_id].position = position
+    db.commit()
+    return [_out(gallery[image_id]) for image_id in payload.ids]
+
+
+@router.put("/login-images/{image_id}/file", response_model=LoginImageOut, dependencies=[Managers])
+async def replace_login_image(
+    image_id: uuid.UUID, db: DbSession, user: CurrentUser, file: Annotated[UploadFile, File()]
+) -> LoginImageOut:
+    """Swaps the picture and keeps its place. It gets a new id: the old one is cached for a day."""
+    old = db.get(LoginImage, image_id)
+    if old is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
+    settings = get_settings()
+    raw = await file.read(settings.max_upload_bytes + 1)
+    if len(raw) > settings.max_upload_bytes:
+        raise HTTPException(413, f"The picture is larger than {settings.max_upload_mb} MB")
+    data = _prepare(raw, old.slot)
+    stored = get_storage().upload(data, "ministerial-reports/login", "jpg")
+    new = LoginImage(
+        slot=old.slot,
+        position=old.position,
+        storage_key=stored.key,
+        resource_type=stored.resource_type,
+        file_format=stored.file_format,
+        size_bytes=stored.size,
+        created_by=user.id,
+    )
+    db.add(new)
+    get_storage().delete(old.storage_key, old.resource_type)
+    db.delete(old)
+    db.commit()
+    return _out(new)
+
+
 @router.delete("/login-images/{image_id}", status_code=204, dependencies=[Managers])
 def delete_login_image(image_id: uuid.UUID, db: DbSession) -> Response:
     image = db.get(LoginImage, image_id)

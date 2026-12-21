@@ -153,6 +153,29 @@ export class ApiService {
   createZone(name: string) {
     return this.http.post<Zone>(this.url('/zones'), { name });
   }
+  deactivateZone(id: string) {
+    return this.http.post<Zone>(this.url(`/zones/${id}/deactivate`), {});
+  }
+  reactivateZone(id: string) {
+    return this.http.post<Zone>(this.url(`/zones/${id}/reactivate`), {});
+  }
+  endZonal(id: string) {
+    return this.http.post<Zone>(this.url(`/zones/${id}/zonal/end`), {});
+  }
+  assignZonal(zoneId: string, user_id: string) {
+    return this.http.post(this.url(`/zones/${zoneId}/zonal`), { user_id });
+  }
+  reorderGallery(ids: string[]) {
+    return this.http.put<LoginImage[]>(this.url('/login-images/order'), { ids });
+  }
+  replaceLoginImage(id: string, file: File) {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.put<LoginImage>(this.url(`/login-images/${id}/file`), body);
+  }
+  exportDirectory(churchId: string) {
+    return this.http.get(this.url(`/churches/${churchId}/directory/export`), { responseType: 'blob' });
+  }
   renameZone(id: string, name: string) {
     return this.http.patch<Zone>(this.url(`/zones/${id}`), { name });
   }

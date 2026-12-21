@@ -13,6 +13,11 @@ class ZoneIn(BaseModel):
 class ZoneOut(ZoneIn):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
+    is_active: bool = True
+    # Who leads the zone now (filled in the zone list only)
+    zonal_id: uuid.UUID | None = None
+    zonal_name: str | None = None
+    zonal_until: date | None = None
 
 
 class ChurchIn(BaseModel):

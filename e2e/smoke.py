@@ -93,7 +93,7 @@ def step(name: str) -> None:
 def make_picture() -> str:
     from PIL import Image
 
-    path = "/tmp/e2e-picture.png"
+    path = os.path.join(SHOTS, "e2e-picture.png")
     Image.new("RGB", (900, 600), (180, 60, 60)).save(path)
     return path
 
@@ -120,11 +120,29 @@ def main() -> None:
         page.click("button:has-text('Guardar nombre')")
         expect(page.locator("li", has_text="Zona Sur Oriente")).to_be_visible()
         page.screenshot(path=f"{SHOTS}/01b-zone-renamed.png")
+        page.click("button:has-text('Nueva zona')")
+        page.fill("input[name=zname]", "Zona Zeta")
+        page.click("button:has-text('Crear zona')")
+        zeta = page.locator("li", has_text="Zona Zeta")
+        zeta.locator("button:has-text('Desactivar')").click()
+        confirm(page)
+        expect(zeta.locator(".pill")).to_have_text("Inactiva")
+        zeta.locator("button:has-text('Reactivar')").click()
+        expect(zeta.locator("button:has-text('Cambiar pastor zonal')")).to_be_visible()
         page.click("button:has-text('Invitar pastor zonal')")
         page.fill("input[name=zn]", "Pastor Zonal")
         page.fill("input[name=ze]", "zonal@e2e.org")
         page.click("dialog button:has-text('Invitar')")
         expect(page.locator("[role=status]")).to_contain_text("Invitación enviada")
+        page.click("[role=tab]:has-text('Cuentas')")
+        page.select_option("select[name=role-filter]", "pastor")
+        expect(page.locator("li", has_text="Sin resultados")).to_be_visible()
+        page.select_option("select[name=role-filter]", "zonal")
+        page.select_option("select[name=state-filter]", "pending")
+        expect(page.locator("li", has_text="Pastor Zonal")).to_be_visible()
+        page.select_option("select[name=state-filter]", "inactive")
+        expect(page.locator("li", has_text="Sin resultados")).to_be_visible()
+        page.screenshot(path=f"{SHOTS}/01a-accounts-filters.png")
         logout(page)
 
         step("zonal activates, creates a church and invites its pastor")
@@ -246,6 +264,9 @@ def main() -> None:
         row = page.locator("tr", has_text="Maria Lopez Perez")
         expect(row.locator("input.switch")).to_be_checked()
         page.screenshot(path=f"{SHOTS}/02b-directory.png")
+        with page.expect_download() as info:
+            page.click("button:has-text('Descargar Excel')")
+        assert info.value.suggested_filename.startswith("directorio-")
         row.locator("input.switch").click()
         expect(row).to_contain_text("Inactivo")
         expect(row.locator("input.switch")).not_to_be_checked()
@@ -338,6 +359,19 @@ def main() -> None:
         expect(page.locator("img[alt='Fondo actual']")).to_be_visible()
         page.set_input_files("input[name=gallery]", picture)
         expect(page.locator("img[alt='Imagen de la galería']")).to_have_count(1)
+        page.set_input_files("input[name=gallery]", picture)
+        gallery = page.locator("img[alt='Imagen de la galería']")
+        expect(gallery).to_have_count(2)
+        first = gallery.first.get_attribute("src")
+        page.click("button[aria-label='Mover a la derecha'] >> nth=0")
+        expect(gallery.last).to_have_attribute("src", first)  # it moved to the end
+        page.set_input_files("input[name=replace] >> nth=-1", picture)
+        expect(gallery).to_have_count(2)
+        expect(gallery.last).not_to_have_attribute("src", first)  # replaced: a new picture
+        page.screenshot(path=f"{SHOTS}/07a-gallery.png")
+        page.click("button:has-text('Quitar') >> nth=-1")
+        confirm(page)
+        expect(gallery).to_have_count(1)
         logout(page)
         page.goto(f"{BASE}/login")
         expect(page.locator(".strip img")).to_have_count(4)  # 1 uploaded + 3 built-in

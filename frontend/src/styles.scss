@@ -742,6 +742,41 @@ dl {
 label.file input {
   margin-top: 0.3rem;
 }
+.thumb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+  button {
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+  }
+  // "Reemplazar" looks like the other buttons; the real file input stays reachable by keyboard
+  label.file {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--silver);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--c);
+    cursor: pointer;
+    input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      margin: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    &:focus-within {
+      outline: 3px solid var(--c);
+      outline-offset: 2px;
+    }
+  }
+}
 
 @keyframes soft-in {
   from {
