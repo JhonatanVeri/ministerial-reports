@@ -2,6 +2,7 @@ import { only, showProblems, tooShort } from '../../shared/form-check';
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { Church, DirectoryEntry } from '../../core/models';
 import { Dialogs, Modal } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
@@ -19,9 +20,11 @@ import { LoadState, Loading } from '../../shared/loading';
     >
       @if (load$.ready()) {
         <button type="button" class="secondary" (click)="exportList()"><app-icon name="file" /> Descargar Excel</button>
-        <button data-tour="add-person" type="button" (click)="close(); adding.set(true)">
-          <app-icon name="plus" /> Agregar persona
-        </button>
+        @if (canEdit()) {
+          <button data-tour="add-person" type="button" (click)="close(); adding.set(true)">
+            <app-icon name="plus" /> Agregar persona
+          </button>
+        }
       }
     </app-page-header>
     @if (load$.ready()) {
@@ -33,7 +36,13 @@ import { LoadState, Loading } from '../../shared/loading';
           }
         </select>
       </label>
-      <p class="hint">Las personas de este directorio solo son visibles para esta iglesia (Ley 1581 de 2012).</p>
+      <p class="hint">
+        {{
+          canEdit()
+            ? 'Las personas de este directorio solo son visibles para esta iglesia (Ley 1581 de 2012).'
+            : 'Consulta de solo lectura: lo administra el pastor de cada iglesia. Los datos personales se tratan según la Ley 1581 de 2012.'
+        }}
+      </p>
       <div class="toolbar">
         <input
           type="search"
@@ -60,7 +69,9 @@ import { LoadState, Loading } from '../../shared/loading';
             <th>Cédula</th>
             <th>Dirección</th>
             <th>Activo</th>
-            <th><span class="sr-only">Acciones</span></th>
+            @if (canEdit()) {
+              <th><span class="sr-only">Acciones</span></th>
+            }
           </tr>
         </thead>
         <tbody>
@@ -71,23 +82,27 @@ import { LoadState, Loading } from '../../shared/loading';
               <td data-label="Dirección">{{ p.address }}</td>
               <td data-label="Activo">
                 <span class="switch-cell">
-                  <input
-                    type="checkbox"
-                    class="switch"
-                    [attr.aria-label]="(p.is_active ? 'Desactivar a ' : 'Activar a ') + p.full_name"
-                    [checked]="p.is_active"
-                    (change)="toggle(p)"
-                  />
+                  @if (canEdit()) {
+                    <input
+                      type="checkbox"
+                      class="switch"
+                      [attr.aria-label]="(p.is_active ? 'Desactivar a ' : 'Activar a ') + p.full_name"
+                      [checked]="p.is_active"
+                      (change)="toggle(p)"
+                    />
+                  }
                   {{ p.is_active ? 'Activo' : 'Inactivo' }}
                 </span>
               </td>
-              <td data-label="">
-                <button type="button" class="secondary" (click)="edit(p)"><app-icon name="edit" /> Editar</button>
-              </td>
+              @if (canEdit()) {
+                <td data-label="">
+                  <button type="button" class="secondary" (click)="edit(p)"><app-icon name="edit" /> Editar</button>
+                </td>
+              }
             </tr>
           } @empty {
             <tr>
-              <td colspan="5">No hay personas para mostrar.</td>
+              <td [attr.colspan]="canEdit() ? 5 : 4">No hay personas para mostrar.</td>
             </tr>
           }
         </tbody>
@@ -120,6 +135,8 @@ export class Directory {
   private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
+  private auth = inject(AuthService);
+  canEdit = computed(() => this.auth.user()?.role === 'pastor');
   churches = signal<Church[]>([]);
   church = signal<Church | null>(null);
   people = signal<DirectoryEntry[]>([]);

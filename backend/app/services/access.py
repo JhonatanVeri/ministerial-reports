@@ -76,6 +76,16 @@ def ensure_can_edit_church(db: Session, user: User, church_id: uuid.UUID) -> Chu
     return church
 
 
+def ensure_can_read_directory(db: Session, user: User, church_id: uuid.UUID) -> Church:
+    """The church's pastor, or the zonal pastor of its zone, may read the people directory."""
+    church = get_church(db, church_id)
+    if church.id in assigned_church_ids(db, user):
+        return church
+    if user.role == Role.ZONAL and church.id in zone_church_ids(db, user):
+        return church
+    raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot read this church's directory")
+
+
 def ensure_can_manage_zone(db: Session, user: User, zone_id: uuid.UUID) -> None:
     if user.role == Role.ADMIN:
         return
