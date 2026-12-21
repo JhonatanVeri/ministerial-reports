@@ -6,6 +6,22 @@ on:
   workflow_dispatch:
 
 jobs:
+  schema-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: The database is on the migration the code expects
+        env:
+          API_URL: ${{ secrets.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then
+            echo "::warning::API_URL is not configured; skipping."
+            exit 0
+          fi
+          code=$(curl --silent --show-error --max-time 60 --retry 3 --output response.txt \
+            --write-out '%{http_code}' "${API_URL%/}/api/health/schema")
+          cat response.txt; echo
+          [ "$code" = "200" ] || { echo "::error::Schema check failed (HTTP $code): run 'alembic upgrade head' on Neon."; exit 1; }
+
   reminders:
     runs-on: ubuntu-latest
     steps:
