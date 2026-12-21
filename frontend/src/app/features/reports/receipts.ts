@@ -2,10 +2,12 @@ import { Component, inject, input, output, signal } from '@angular/core';
 import { ApiService } from '../../core/api.service';
 import { UploadQueue } from '../../core/upload-queue';
 import { Attachment } from '../../core/models';
+import { ImageViewer } from '../../shared/image-viewer';
 
 /** Receipts (photo or PDF, max 4 MB) linked to one service row or one expense line. */
 @Component({
   selector: 'app-receipts',
+  imports: [ImageViewer],
   template: `
     @for (a of items(); track a.id) {
       <span class="chip">
@@ -28,6 +30,9 @@ import { Attachment } from '../../core/models';
     }
     @if (error()) {
       <small class="error">{{ error() }}</small>
+    }
+    @if (viewing(); as v) {
+      <app-image-viewer [src]="v.url" [name]="v.name" (closed)="viewing.set(null)" />
     }
   `,
   styles: `
@@ -59,6 +64,7 @@ export class Receipts {
   changed = output<void>();
   queued = signal(0);
   error = signal('');
+  viewing = signal<{ url: string; name: string } | null>(null);
 
   items() {
     return this.all().filter((a) => a.line_id === this.lineId());
@@ -93,6 +99,10 @@ export class Receipts {
   }
   open(event: Event, a: Attachment) {
     event.preventDefault();
-    this.api.downloadUrl(a.id).subscribe((r) => window.open(r.url, '_blank', 'noopener'));
+    this.api.downloadUrl(a.id).subscribe((r) => {
+      // photos open in the viewer (with zoom); PDFs keep opening in their own tab
+      if (a.content_type.startsWith('image/')) this.viewing.set({ url: r.url, name: a.original_name });
+      else window.open(r.url, '_blank', 'noopener');
+    });
   }
 }
