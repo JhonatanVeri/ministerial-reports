@@ -43,5 +43,12 @@ def test_smtp_sends_text_and_html(monkeypatch):
     SmtpEmailSender("host", 587, "u", "p", "from@example.org").send(
         compose("a@example.org", "Asunto", "Título", ["Hola"])
     )
-    types = [part.get_content_type() for part in sent[0].iter_parts()]
-    assert types == ["text/plain", "text/html"]
+    types = [part.get_content_type() for part in sent[0].walk()]
+    # text for plain readers; the HTML travels with its logo (multipart/related)
+    assert types == [
+        "multipart/alternative",
+        "text/plain",
+        "multipart/related",
+        "text/html",
+        "image/png",
+    ]
