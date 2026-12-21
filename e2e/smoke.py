@@ -434,6 +434,9 @@ def main() -> None:
         page.fill("input[name=password]", PASSWORD)
         page.click("button:has-text('Ingresar')")
         expect(page.locator("input[name=code]")).to_be_visible()  # code step
+        expect(page.locator("input[name=email]")).to_have_count(0)  # the code has its own card
+        expect(page.locator(".code-card")).to_contain_text("@e2e.org")
+        page.screenshot(path=f"{SHOTS}/06-code-card.png")
         plant_login_code("zonal@e2e.org", "123456")
         page.fill("input[name=code]", "000000")  # wrong first: stays on the form
         expect(page.locator(".error")).to_contain_text("incorrecto")

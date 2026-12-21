@@ -1,5 +1,5 @@
 import { isEmail, only, showProblems } from '../../shared/form-check';
-import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -21,83 +21,98 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
     >
       <div class="center">
         <main class="glass">
-          <img class="logo-row" src="logo-row.png" alt="Logo de la Iglesia Cuadrangular" width="540" height="120" />
-          <h1>ICC Distrito Nororiente</h1>
-          <div class="divider"><span></span></div>
-          <p class="tagline">
-            «Jesucristo es el mismo ayer, hoy y por los siglos»
-            <cite>Hebreos 13:8</cite>
-          </p>
-          <form (ngSubmit)="submit()">
-            <div class="field">
-              <span class="badge"><app-icon name="user" /></span>
-              <label
-                >Correo <b class="req" aria-hidden="true">*</b>
-                <input
-                  required
-                  type="email"
-                  name="email"
-                  [(ngModel)]="email"
-                  required
-                  autocomplete="username"
-                  placeholder="Ingrese su correo electrónico"
-              /></label>
-            </div>
-            <div class="field">
-              <span class="badge"><app-icon name="lock" /></span>
-              <label
-                >Contraseña <b class="req" aria-hidden="true">*</b>
-                <span class="pw">
-                  <input
-                    required
-                    [type]="show() ? 'text' : 'password'"
-                    name="password"
-                    [(ngModel)]="password"
-                    required
-                    autocomplete="current-password"
-                    placeholder="Ingrese su contraseña"
-                  />
-                  <button
-                    type="button"
-                    class="eye"
-                    (click)="show.set(!show())"
-                    [attr.aria-label]="show() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-                  >
-                    <app-icon [name]="show() ? 'eyeoff' : 'eye'" />
-                  </button>
-                </span>
-              </label>
-            </div>
-            @if (needsCode()) {
-              <div class="field code-field">
-                <span class="badge"><app-icon name="shield" /></span>
+          @if (!needsCode()) {
+            <img class="logo-row" src="logo-row.png" alt="Logo de la Iglesia Cuadrangular" width="540" height="120" />
+            <h1>ICC Distrito Nororiente</h1>
+            <div class="divider"><span></span></div>
+            <p class="tagline">
+              «Jesucristo es el mismo ayer, hoy y por los siglos»
+              <cite>Hebreos 13:8</cite>
+            </p>
+            <form (ngSubmit)="submit()">
+              <div class="field">
+                <span class="badge"><app-icon name="user" /></span>
                 <label
-                  >Código enviado a tu correo
+                  >Correo <b class="req" aria-hidden="true">*</b>
                   <input
-                    name="code"
-                    class="code-input"
-                    inputmode="numeric"
-                    autocomplete="one-time-code"
-                    maxlength="6"
-                    placeholder="······"
-                    [ngModel]="code"
-                    (ngModelChange)="onCode($event)"
-                  />
+                    required
+                    type="email"
+                    name="email"
+                    [(ngModel)]="email"
+                    required
+                    autocomplete="username"
+                    placeholder="Ingrese su correo electrónico"
+                /></label>
+              </div>
+              <div class="field">
+                <span class="badge"><app-icon name="lock" /></span>
+                <label
+                  >Contraseña <b class="req" aria-hidden="true">*</b>
+                  <span class="pw">
+                    <input
+                      required
+                      [type]="show() ? 'text' : 'password'"
+                      name="password"
+                      [(ngModel)]="password"
+                      required
+                      autocomplete="current-password"
+                      placeholder="Ingrese su contraseña"
+                    />
+                    <button
+                      type="button"
+                      class="eye"
+                      (click)="show.set(!show())"
+                      [attr.aria-label]="show() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    >
+                      <app-icon [name]="show() ? 'eyeoff' : 'eye'" />
+                    </button>
+                  </span>
                 </label>
               </div>
-              <p class="hint" style="text-align: center">
+              @if (error()) {
+                <p class="error" role="alert">{{ error() }}</p>
+              }
+              <button type="submit" class="cta" [disabled]="busy() || done()">
+                <app-icon name="login" /> Ingresar
+              </button>
+              <p style="text-align: center"><a routerLink="/forgot-password">¿Olvidaste tu contraseña?</a></p>
+            </form>
+          } @else {
+            <section class="code-card">
+              <span class="code-badge"><app-icon name="shield" /></span>
+              <h2>Revisa tu correo</h2>
+              <p class="hint">
+                Enviamos un código de 6 dígitos a <strong>{{ maskedEmail() }}</strong>. Escríbelo para entrar.
+              </p>
+              <form (ngSubmit)="submit()">
+                <input
+                  #codeBox
+                  name="code"
+                  class="code-input"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  maxlength="6"
+                  placeholder="······"
+                  aria-label="Código de 6 dígitos"
+                  [ngModel]="code"
+                  (ngModelChange)="onCode($event)"
+                />
+                @if (error()) {
+                  <p class="error" role="alert">{{ error() }}</p>
+                }
+                <button type="submit" class="cta" [disabled]="busy() || done() || code.length < 6">
+                  <app-icon name="check" /> Verificar código
+                </button>
+              </form>
+              <p class="hint">
                 ¿No llegó? Revisa spam o
                 <button type="button" class="link" [disabled]="busy()" (click)="resend()">envía un código nuevo</button>
               </p>
-            }
-            @if (error()) {
-              <p class="error" role="alert">{{ error() }}</p>
-            }
-            <button type="submit" class="cta" [disabled]="busy() || done()">
-              <app-icon name="login" /> {{ needsCode() ? 'Verificar código' : 'Ingresar' }}
-            </button>
-            <p style="text-align: center"><a routerLink="/forgot-password">¿Olvidaste tu contraseña?</a></p>
-          </form>
+              <p class="hint">
+                <button type="button" class="link" (click)="back()">Usar otra cuenta</button>
+              </p>
+            </section>
+          }
           @if (done()) {
             <div class="welcome" role="status" aria-live="polite">
               <svg viewBox="0 0 52 52" width="96" height="96" aria-hidden="true">
@@ -157,7 +172,44 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
     main.glass {
       position: relative;
     }
+    .code-card {
+      display: grid;
+      justify-items: center;
+      gap: 0.7rem;
+      padding: 0.6rem 0.4rem 0.4rem;
+      animation: soft-in 0.3s ease-out both;
+      h2 {
+        margin: 0;
+      }
+      p {
+        margin: 0;
+        max-width: 30ch;
+      }
+      form {
+        display: grid;
+        gap: 0.8rem;
+        width: min(320px, 100%);
+      }
+    }
+    .code-badge {
+      display: grid;
+      place-items: center;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #ffffffd9;
+      box-shadow: 0 6px 18px #1b2a4a24;
+      color: var(--c);
+      scale: 1.3;
+      margin: 0.5rem 0 0.7rem;
+    }
     .code-input {
+      width: 100%;
+      padding: 0.7rem 0.4rem;
+      border-radius: 999px;
+      border: 1px solid #ffffffe6;
+      background: #ffffffd9;
+      box-sizing: border-box;
       font-size: 1.6rem;
       letter-spacing: 0.55em;
       text-align: center;
@@ -311,6 +363,7 @@ export class Login {
   code = '';
   done = signal(false);
   show = signal(false);
+  private codeBox = viewChild<ElementRef<HTMLInputElement>>('codeBox');
   images = signal<LoginImage[]>([]);
   background = computed(() => this.images().find((i) => i.slot === 'background')?.url ?? '');
   gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
@@ -325,7 +378,21 @@ export class Login {
     return [...all, ...DEFAULT_GALLERY.slice(all.length)];
   });
 
+  /** a***@gmail.com: enough to recognise the address without exposing it to somebody looking over a shoulder. */
+  maskedEmail() {
+    const [name, domain] = this.email.trim().split('@');
+    return name && domain ? `${name[0]}${'•'.repeat(Math.max(2, name.length - 1))}@${domain}` : this.email;
+  }
+
+  back() {
+    this.needsCode.set(false);
+    this.code = '';
+    this.password = '';
+    this.error.set('');
+  }
+
   constructor() {
+    effect(() => this.codeBox()?.nativeElement.focus()); // the cursor is already in the code box
     const timer = setInterval(() => this.offset.update((o) => o + 1), 6000);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     this.api.loginImages().subscribe({ next: (i) => this.images.set(i), error: () => undefined });
@@ -376,7 +443,7 @@ export class Login {
         if (e.status === 401 && e.error?.detail === 'two_factor_required') {
           this.needsCode.set(true);
           this.code = '';
-          this.error.set('Te enviamos un código de 6 dígitos a tu correo. Ingrésalo para continuar.');
+          this.error.set('');
         } else if (e.status === 503 && e.error?.detail === 'code_not_sent') {
           this.error.set('No pudimos enviar el código por correo. Intenta de nuevo en un momento.');
         } else if (e.status === 429) {
