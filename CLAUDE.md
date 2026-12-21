@@ -15,6 +15,8 @@ More detail in `docs/` (architecture, deployment, analytics, ADRs).
 - `backend/`: `ruff check . && ruff format --check . && pytest`
 - `frontend/`: `npm run lint && npm run format:check && npx ng test --watch=false && npm run build`
 - Any model change needs an Alembic migration; verify `alembic check` is clean.
+- Every new migration also bumps `SCHEMA_VERSION` in `backend/app/schema_version.py` (a test enforces it), and a
+  migration must not drop something the previous release still reads: drop it one release later.
 
 ## Domain rules
 - Roles: `admin` (support, never sees reports), `zonal` (only their zone), `pastor` (only their church).
