@@ -1,9 +1,9 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
-import { Church, ReportListItem, STATUS_LABEL } from '../../core/models';
+import { Church, Report, ReportListItem, STATUS_LABEL } from '../../core/models';
 import { Dialogs } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
 import { PageHeader, Pager, StatusPill, pageOf } from '../../shared/ui';
@@ -30,6 +30,21 @@ import { LoadState, Loading } from '../../shared/loading';
       @for (church of churches(); track church.id) {
         <section class="card">
           <h2>{{ church.name }}</h2>
+          @if (todo(church); as t) {
+            <div class="todo" [class.todo-ok]="t.ok" role="status">
+              <strong>{{ t.title }}</strong>
+              @if (t.items.length) {
+                <ul>
+                  @for (i of t.items; track i) {
+                    <li>{{ i }}</li>
+                  }
+                </ul>
+              }
+              @if (t.link) {
+                <a class="action" [routerLink]="['/reports', t.link]"><app-icon name="eye" /> Abrir el informe</a>
+              }
+            </div>
+          }
           <button data-tour="new-report" (click)="create(church, false)">
             <app-icon name="plus" /> Nuevo reporte ({{ month }})
           </button>
@@ -64,7 +79,9 @@ import { LoadState, Loading } from '../../shared/loading';
         <tbody>
           @for (r of shown(); track r.id) {
             <tr>
-              <td data-label="Iglesia">{{ r.church_name }}</td>
+              <td data-label="Iglesia" [style.view-transition-name]="opened() === r.id ? 'report-title' : null">
+                {{ r.church_name }}
+              </td>
               <td data-label="Mes">{{ r.period.slice(0, 7) }}</td>
               <td data-label="Estado">
                 <app-status [status]="r.status" />
@@ -74,7 +91,9 @@ import { LoadState, Loading } from '../../shared/loading';
               </td>
               <td data-label="Vence">{{ r.due_date }}</td>
               <td>
-                <a class="action" [routerLink]="['/reports', r.id]"><app-icon name="eye" /> Abrir</a>
+                <a class="action" [routerLink]="['/reports', r.id]" (click)="opened.set(r.id)"
+                  ><app-icon name="eye" /> Abrir</a
+                >
                 @if (r.id && r.status === 'draft' && !r.submitted_at && !isZonal()) {
                   <button type="button" class="danger" (click)="remove(r)">Eliminar</button>
                 }
@@ -105,6 +124,8 @@ export class ReportList {
   churches = signal<Church[]>([]);
   reports = signal<ReportListItem[]>([]);
   private dialogs = inject(Dialogs);
+  /** The row being opened shares its name with the report heading, so the title glides between pages. */
+  opened = signal<string | null>(null);
   status = signal('');
   statusOptions = Object.entries(STATUS_LABEL).filter(([key]) => key !== 'missing');
   page = signal(1);
@@ -117,6 +138,57 @@ export class ReportList {
       .reports()
       .pipe(this.load$.track())
       .subscribe({ next: (r) => this.reports.set(r), error: () => undefined });
+  }
+
+  /** Full detail of the drafts being worked on, to tell the pastor what is still missing. */
+  private details = signal<Record<string, Report>>({});
+  private asked = new Set<string>();
+  private watcher = effect(() => {
+    if (this.user()?.role !== 'pastor') return;
+    for (const r of this.reports()) {
+      if (!r.id || (r.status !== 'draft' && r.status !== 'returned') || this.asked.has(r.id)) continue;
+      const id = r.id;
+      this.asked.add(id);
+      this.api.report(id).subscribe({
+        next: (full) => untracked(() => this.details.update((d) => ({ ...d, [id]: full }))),
+        error: () => undefined,
+      });
+    }
+  });
+
+  /** What the pastor still has to do for the chosen month (null when not a pastor or still loading). */
+  todo(church: Church): { title: string; items: string[]; ok: boolean; link: string | null } | null {
+    if (this.user()?.role !== 'pastor') return null;
+    const period = this.period;
+    const r = this.reports().find((x) => x.church_id === church.id && x.period === period && x.id);
+    const due = r?.due_date ?? null;
+    const dueText = due ? ` Vence el ${due}.` : '';
+    if (!r) {
+      return {
+        title: `Falta crear el informe de ${this.month}.${dueText}`,
+        items: ['Pulsa «Nuevo reporte» (o «Nuevo copiando el anterior» para ahorrar digitación).'],
+        ok: false,
+        link: null,
+      };
+    }
+    if (r.status === 'submitted') {
+      return { title: `Enviado: ${this.month} espera la revisión del pastor zonal.`, items: [], ok: true, link: r.id };
+    }
+    if (r.status === 'received') {
+      return { title: `Recibido: ${this.month} está completo. ¡Gracias!`, items: [], ok: true, link: r.id };
+    }
+    const items: string[] = [];
+    if (r.status === 'returned') items.push('El pastor zonal dejó observaciones: corrígelas y vuelve a enviar.');
+    const full = r.id ? this.details()[r.id] : undefined;
+    if (full) {
+      if (!full.document.services.length) items.push('Registra al menos un culto.');
+      if (full.document.services.length && !full.summary.tithes_match)
+        items.push('Los diezmos de los cultos no coinciden con la suma de los donantes.');
+      if (full.document.services.length && !full.summary.offerings_match)
+        items.push('Las ofrendas de los cultos no coinciden con «Ofrendas varias».');
+    }
+    items.push('Cuando todo esté listo, pulsa «Enviar al pastor zonal».');
+    return { title: `Falta entregar el informe de ${this.month}.${dueText}`, items, ok: false, link: r.id };
   }
 
   isZonal = computed(() => this.user()?.role !== 'pastor');
