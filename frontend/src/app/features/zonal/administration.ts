@@ -73,10 +73,25 @@ import { LoadState, Loading } from '../../shared/loading';
             @for (c of churches(); track c.id) {
               <li>
                 <app-icon name="home" />
-                <span class="grow">{{ c.name }}{{ c.place ? ' · ' + c.place : '' }}</span>
+                <span class="grow">
+                  {{ c.name }}{{ c.place ? ' · ' + c.place : '' }}
+                  @if (c.is_active === false) {
+                    <span class="pill" data-s="draft">Inactiva</span>
+                  } @else {
+                    <small class="hint">Pastor: {{ pastorOf(c.name) }}</small>
+                  }
+                </span>
                 <button type="button" class="secondary" (click)="openEdit('church', c.id, c.name, c.place)">
                   <app-icon name="edit" /> Editar
                 </button>
+                @if (c.is_active === false) {
+                  <button type="button" class="secondary" (click)="setChurchActive(c, true)">Reactivar</button>
+                } @else {
+                  <button type="button" class="secondary" (click)="openAssign(c)">
+                    <app-icon name="users" /> Cambiar pastor
+                  </button>
+                  <button type="button" class="danger" (click)="setChurchActive(c, false)">Desactivar</button>
+                }
               </li>
             } @empty {
               <li>Aún no hay iglesias.</li>
@@ -94,6 +109,16 @@ import { LoadState, Loading } from '../../shared/loading';
             [ngModel]="query()"
             (ngModelChange)="query.set($event); page.set(1)"
           />
+          <label class="switch-cell">
+            <input
+              type="checkbox"
+              class="switch"
+              name="inactive"
+              [ngModel]="showInactive()"
+              (ngModelChange)="toggleInactive($event)"
+            />
+            Ver desactivados
+          </label>
         </div>
         <table class="cards">
           <thead>
@@ -109,16 +134,31 @@ import { LoadState, Loading } from '../../shared/loading';
             @for (p of shownPastors(); track $index) {
               <tr>
                 <td data-label="Pastor">{{ p.full_name }}</td>
-                <td data-label="Iglesia">{{ p.church_name }}{{ p.kind === 'caretaker' ? ' (encargado)' : '' }}</td>
+                <td data-label="Iglesia">
+                  {{ p.church_name || 'Sin iglesia' }}{{ p.kind === 'caretaker' ? ' (encargado)' : '' }}
+                </td>
                 <td data-label="Correo">{{ p.email }}</td>
                 <td data-label="Teléfono">{{ p.phone }}</td>
                 <td>
-                  @if (p.pending_invitation) {
-                    <button type="button" class="secondary" (click)="resend(p.user_id)">
-                      <app-icon name="send" /> Reenviar invitación
+                  @if (!p.is_active) {
+                    <span class="pill" data-s="draft">Desactivado</span>
+                    <button type="button" class="secondary" (click)="reactivate(p.user_id, p.full_name)">
+                      Reactivar
                     </button>
                   } @else {
-                    <span class="pill" data-s="received">Activo</span>
+                    @if (p.pending_invitation) {
+                      <button type="button" class="secondary" (click)="resend(p.user_id)">
+                        <app-icon name="send" /> Reenviar invitación
+                      </button>
+                    } @else {
+                      <span class="pill" data-s="received">Activo</span>
+                    }
+                    <button type="button" class="secondary" (click)="openPerson(p.user_id, p, !p.pending_invitation)">
+                      <app-icon name="edit" /> Editar
+                    </button>
+                    <button type="button" class="danger" (click)="deactivate(p.user_id, p.full_name)">
+                      Desactivar
+                    </button>
                   }
                 </td>
               </tr>
@@ -135,8 +175,8 @@ import { LoadState, Loading } from '../../shared/loading';
         <section class="card">
           <h2>Soporte de cuentas</h2>
           <p class="hint">
-            Desbloquea, restablece la doble autenticación, reenvía invitaciones o desactiva cuentas. No da acceso a
-            ningún reporte.
+            Desbloquea, restablece la doble autenticación, reenvía invitaciones, edita datos o desactiva y reactiva
+            cuentas. No da acceso a ningún reporte.
           </p>
           <div class="toolbar">
             <input
@@ -173,8 +213,15 @@ import { LoadState, Loading } from '../../shared/loading';
                     <app-icon name="send" /> Reenviar invitación
                   </button>
                 }
-                @if (a.is_active) {
-                  <button type="button" class="danger" (click)="deactivate(a)">Desactivar</button>
+                @if (a.role !== 'admin') {
+                  <button type="button" class="secondary" (click)="openPerson(a.id, a, !a.pending_invitation)">
+                    <app-icon name="edit" /> Editar
+                  </button>
+                  @if (a.is_active) {
+                    <button type="button" class="danger" (click)="deactivate(a.id, a.full_name)">Desactivar</button>
+                  } @else {
+                    <button type="button" class="secondary" (click)="reactivate(a.id, a.full_name)">Reactivar</button>
+                  }
                 }
               </li>
             } @empty {
@@ -270,6 +317,53 @@ import { LoadState, Loading } from '../../shared/loading';
           <div class="modal-actions"><button type="button" (click)="inviteZonal()">Invitar</button></div>
         </app-modal>
       }
+      @if (dialog() === 'person') {
+        <app-modal heading="Editar datos" (closed)="dialog.set(null)">
+          <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
+          <div class="form">
+            <label
+              >Nombre completo <b class="req" aria-hidden="true">*</b>
+              <input required name="un" [(ngModel)]="person.full_name"
+            /></label>
+            <label
+              >Correo <b class="req" aria-hidden="true">*</b>
+              <input required name="ue" type="email" [disabled]="!person.emailOpen" [(ngModel)]="person.email"
+            /></label>
+            @if (!person.emailOpen) {
+              <p class="hint">El correo de una cuenta que ya se usa solo lo cambia el administrador.</p>
+            }
+            <label>Teléfono <input name="up" [(ngModel)]="person.phone" /></label>
+          </div>
+          <div class="modal-actions"><button type="button" (click)="savePerson()">Guardar cambios</button></div>
+        </app-modal>
+      }
+      @if (dialog() === 'assign') {
+        <app-modal [heading]="'Cambiar pastor de ' + assign.church_name" (closed)="dialog.set(null)">
+          <p class="hint">
+            Quien sirve hoy en esta iglesia dejará el cargo. ¿Es un pastor nuevo? Invítalo con «Invitar pastor».
+          </p>
+          <div class="form">
+            <label
+              >Pastor <b class="req" aria-hidden="true">*</b>
+              <select required name="auser" [(ngModel)]="assign.user_id">
+                @for (c of candidates(); track c.user_id) {
+                  <option [value]="c.user_id">{{ c.full_name }} · {{ c.church_name || 'sin iglesia' }}</option>
+                } @empty {
+                  <option value="">No hay otros pastores en tu zona</option>
+                }
+              </select>
+            </label>
+            <label
+              >Cargo
+              <select name="akind" [(ngModel)]="assign.kind">
+                <option value="titular">Titular</option>
+                <option value="caretaker">Encargado (mientras llega un titular)</option>
+              </select>
+            </label>
+          </div>
+          <div class="modal-actions"><button type="button" (click)="saveAssign()">Asignar pastor</button></div>
+        </app-modal>
+      }
       @if (dialog() === 'church') {
         <app-modal [heading]="editId ? 'Editar iglesia' : 'Nueva iglesia'" (closed)="dialog.set(null)">
           <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
@@ -296,7 +390,7 @@ import { LoadState, Loading } from '../../shared/loading';
             <label
               >Iglesia <b class="req" aria-hidden="true">*</b>
               <select required name="pchurch" [(ngModel)]="pastor.church_id">
-                @for (c of churches(); track c.id) {
+                @for (c of activeChurches(); track c.id) {
                   <option [value]="c.id">{{ c.name }}</option>
                 }
               </select>
@@ -341,7 +435,7 @@ export class Administration {
   gallery = computed(() => this.images().filter((i) => i.slot === 'gallery'));
   private dialogs = inject(Dialogs);
   private pending = inject(PendingService);
-  dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | null>(null);
+  dialog = signal<'zone' | 'zonal' | 'church' | 'pastor' | 'person' | 'assign' | null>(null);
   tabs = computed(() => [
     ...(this.isAdmin()
       ? [
@@ -367,6 +461,23 @@ export class Administration {
   pastor = { church_id: '', kind: 'titular', full_name: '', email: '', phone: '', start_date: '' };
 
   pastors = signal<ZonePastor[]>([]);
+  showInactive = signal(false);
+  activeChurches = computed(() => this.churches().filter((c) => c.is_active !== false));
+  person = { id: '', full_name: '', email: '', phone: '', emailOpen: false };
+  assign = { church_id: '', church_name: '', user_id: '', kind: 'titular' };
+  /** Active pastors of the zone that can take a church (each person once). */
+  candidates = computed(() => {
+    const seen = new Set<string>();
+    return this.pastors().filter((p) => {
+      const free = p.is_active && p.church_name !== this.assign.church_name && !seen.has(p.user_id);
+      if (free) seen.add(p.user_id);
+      return free;
+    });
+  });
+  pastorOf(church: string): string {
+    const here = this.pastors().filter((p) => p.church_name === church);
+    return (here.find((p) => p.kind === 'titular') ?? here[0])?.full_name ?? 'sin asignar';
+  }
   foundPastors = computed(() =>
     this.pastors().filter((p) => matches(this.query(), p.full_name, p.email, p.church_name)),
   );
@@ -392,15 +503,15 @@ export class Administration {
     });
   }
 
-  async deactivate(account: Account) {
+  async deactivate(id: string, name: string) {
     const yes = await this.dialogs.confirm({
       title: 'Desactivar cuenta',
-      message: `${account.full_name} no podrá volver a entrar y dejará su iglesia o zona. Los informes se conservan. Desde la aplicación no se puede volver a activar.`,
+      message: `${name} no podrá entrar y dejará su iglesia o zona. Los informes se conservan. Se puede reactivar después, pero habrá que asignarlo de nuevo a una iglesia.`,
       confirmLabel: 'Desactivar',
       danger: true,
     });
     if (!yes) return;
-    this.api.deactivateUser(account.id).subscribe({
+    this.api.deactivateUser(id).subscribe({
       next: () => {
         this.done('Cuenta desactivada.');
         this.load();
@@ -409,11 +520,81 @@ export class Administration {
     });
   }
 
+  reactivate(id: string, name: string) {
+    this.api.reactivateUser(id).subscribe({
+      next: () => {
+        this.done(`${name} está activo de nuevo. Asígnalo a una iglesia si hace falta.`);
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo reactivar la cuenta.'),
+    });
+  }
+  toggleInactive(on: boolean) {
+    this.showInactive.set(on);
+    this.page.set(1);
+    this.load();
+  }
+  async setChurchActive(church: Church, active: boolean) {
+    if (!active) {
+      const yes = await this.dialogs.confirm({
+        title: 'Desactivar iglesia',
+        message: `${church.name} dejará de aparecer en las listas y su pastor quedará sin iglesia. Los informes y datos se conservan, y se puede reactivar.`,
+        confirmLabel: 'Desactivar',
+        danger: true,
+      });
+      if (!yes) return;
+    }
+    this.api.editChurch(church.id, church.name, church.place ?? '', active).subscribe({
+      next: () => {
+        this.done(active ? 'Iglesia reactivada.' : 'Iglesia desactivada.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo cambiar el estado de la iglesia.'),
+    });
+  }
+  openAssign(church: Church) {
+    this.assign = { church_id: church.id, church_name: church.name, user_id: '', kind: 'titular' };
+    this.assign.user_id = this.candidates()[0]?.user_id ?? '';
+    this.dialog.set('assign');
+  }
+  saveAssign() {
+    if (!this.ready(only({ auser: !this.assign.user_id && 'Elige el pastor.' }))) return;
+    this.api.assignPastor(this.assign.church_id, { user_id: this.assign.user_id, kind: this.assign.kind }).subscribe({
+      next: () => {
+        this.done('Pastor asignado.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudo asignar el pastor.'),
+    });
+  }
+  openPerson(id: string, who: { full_name: string; email: string; phone: string }, inUse: boolean) {
+    // an account already in use keeps its e-mail unless the administrator changes it
+    const emailOpen = this.isAdmin() || !inUse;
+    this.person = { id, full_name: who.full_name, email: who.email, phone: who.phone ?? '', emailOpen };
+    this.dialog.set('person');
+  }
+  savePerson() {
+    const p = this.person;
+    const problems = only({
+      un: tooShort(p.full_name, 2) && 'Escribe el nombre completo.',
+      ue: !isEmail(p.email) && 'Escribe un correo válido, como nombre@gmail.com.',
+      up: !!p.phone.trim() && !isPhone(p.phone) && 'El teléfono solo lleva números (mínimo 7).',
+    });
+    if (!this.ready(problems)) return;
+    this.api.editUser(p.id, { full_name: p.full_name, phone: p.phone, email: p.email }).subscribe({
+      next: () => {
+        this.done('Datos guardados.');
+        this.load();
+      },
+      error: (e) => this.fail(e, 'No se pudieron guardar los datos.'),
+    });
+  }
+
   private load() {
     this.api.loginImages().subscribe((i) => this.images.set(i));
     if (!this.isAdmin()) {
       this.api.zones().subscribe((z) => {
-        if (z[0]) this.api.zonePastors(z[0].id).subscribe((p) => this.pastors.set(p));
+        if (z[0]) this.api.zonePastors(z[0].id, this.showInactive()).subscribe((p) => this.pastors.set(p));
       });
     }
     this.api
@@ -428,9 +609,9 @@ export class Administration {
       });
     if (this.isAdmin()) this.api.accounts().subscribe((a) => this.accounts.set(a));
     else
-      this.api.churches().subscribe((c) => {
+      this.api.churches(true).subscribe((c) => {
         this.churches.set(c);
-        this.pastor.church_id ||= c[0]?.id ?? '';
+        this.pastor.church_id ||= c.find((x) => x.is_active !== false)?.id ?? '';
       });
   }
   /** Id of the zone or church being edited; empty while creating a new one. */
@@ -543,6 +724,7 @@ export class Administration {
       next: () => {
         this.done('Invitación enviada al pastor zonal.');
         this.zonal = { ...z, full_name: '', email: '', phone: '' };
+        this.load();
       },
       error: (e) => this.fail(e, 'No se pudo invitar. Revisa los datos.'),
     });
@@ -580,6 +762,7 @@ export class Administration {
       next: () => {
         this.done('Invitación enviada al pastor.');
         this.pastor = { ...p, full_name: '', email: '', phone: '' };
+        this.load();
       },
       error: (e) => this.fail(e, 'No se pudo invitar. Revisa los datos.'),
     });

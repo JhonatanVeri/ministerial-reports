@@ -29,8 +29,12 @@ def assigned_church_ids(db: Session, user: User, on: date | None = None) -> set[
     """Churches where the user is currently titular or caretaker pastor."""
     on = on or today_local()
     rows = db.scalars(
-        select(PastorAssignment.church_id).where(
-            PastorAssignment.user_id == user.id, _active(PastorAssignment, on)
+        select(PastorAssignment.church_id)
+        .join(Church, Church.id == PastorAssignment.church_id)
+        .where(
+            PastorAssignment.user_id == user.id,
+            _active(PastorAssignment, on),
+            Church.is_active.is_(True),
         )
     )
     return set(rows)

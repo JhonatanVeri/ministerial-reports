@@ -1,7 +1,7 @@
 import uuid
 from datetime import date
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models import AssignmentKind, Role
 
@@ -24,6 +24,8 @@ class ChurchIn(BaseModel):
 class ChurchEdit(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     place: str = ""
+    # Left out: the state does not change. False closes the pastors' assignments of the church.
+    is_active: bool | None = None
 
 
 class ChurchOut(ChurchIn):
@@ -44,6 +46,17 @@ class UserCreate(BaseModel):
     zone_id: uuid.UUID | None = None
     expected_end_date: date | None = None
     start_date: date | None = None
+
+
+class UserEdit(BaseModel):
+    full_name: str = Field(min_length=2, max_length=160)
+    phone: str = Field(default="", max_length=40)
+    email: EmailStr
+
+    @field_validator("full_name", "phone")
+    @classmethod
+    def trimmed(cls, value: str) -> str:
+        return value.strip()
 
 
 class AssignmentIn(BaseModel):
@@ -95,6 +108,7 @@ class ZonePastorOut(BaseModel):
     full_name: str
     email: str
     phone: str
-    church_name: str
-    kind: AssignmentKind
+    church_name: str  # empty: not serving any church now
+    kind: AssignmentKind | None = None
     pending_invitation: bool
+    is_active: bool = True

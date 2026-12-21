@@ -28,6 +28,13 @@ def _close(assignment, start: date) -> None:
         assignment.end_date = assignment.start_date
 
 
+def end_church_assignments(db: Session, church: Church) -> None:
+    """Closes every open assignment of a church (it is being deactivated). The caller commits."""
+    today = today_local()
+    for item in _open_assignments(db, PastorAssignment, church_id=church.id):
+        _close(item, today)  # ended yesterday: the pastor loses the church right away
+
+
 def assign_pastor(
     db: Session, church: Church, user: User, kind: AssignmentKind, start: date | None
 ) -> PastorAssignment:
@@ -84,5 +91,5 @@ def deactivate_user(db: Session, user: User) -> None:
     user.session_id = None
     for model in (PastorAssignment, ZoneAssignment):
         for item in _open_assignments(db, model, user_id=user.id):
-            item.end_date = max(today, item.start_date)
+            _close(item, today)  # ended yesterday, so it is closed from this moment
     db.commit()

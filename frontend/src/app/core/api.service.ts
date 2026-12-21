@@ -30,8 +30,10 @@ export class ApiService {
   private http = inject(HttpClient);
   private url = (p: string) => `${environment.apiUrl}${p}`;
 
-  churches() {
-    return this.http.get<Church[]>(this.url('/churches'));
+  churches(includeInactive = false) {
+    return this.http.get<Church[]>(this.url('/churches'), {
+      params: includeInactive ? { include_inactive: true } : {},
+    });
   }
   /** Churches where the signed-in user is currently the assigned pastor. */
   myChurches() {
@@ -145,8 +147,17 @@ export class ApiService {
   renameZone(id: string, name: string) {
     return this.http.patch<Zone>(this.url(`/zones/${id}`), { name });
   }
-  editChurch(id: string, name: string, place: string) {
-    return this.http.patch<Church>(this.url(`/churches/${id}`), { name, place });
+  editChurch(id: string, name: string, place: string, is_active?: boolean) {
+    return this.http.patch<Church>(this.url(`/churches/${id}`), { name, place, is_active });
+  }
+  assignPastor(churchId: string, body: { user_id: string; kind: string }) {
+    return this.http.post(this.url(`/churches/${churchId}/assignments`), body);
+  }
+  editUser(id: string, body: { full_name: string; phone: string; email: string }) {
+    return this.http.patch<User>(this.url(`/users/${id}`), body);
+  }
+  reactivateUser(id: string) {
+    return this.http.post<User>(this.url(`/users/${id}/reactivate`), {});
   }
   createChurch(zone_id: string, name: string, place: string) {
     return this.http.post<Church>(this.url('/churches'), { zone_id, name, place });
@@ -181,8 +192,10 @@ export class ApiService {
   deactivateUser(id: string) {
     return this.http.post<User>(this.url(`/users/${id}/deactivate`), {});
   }
-  zonePastors(zoneId: string) {
-    return this.http.get<ZonePastor[]>(this.url(`/zones/${zoneId}/pastors`));
+  zonePastors(zoneId: string, inactive = false) {
+    return this.http.get<ZonePastor[]>(this.url(`/zones/${zoneId}/pastors`), {
+      params: inactive ? { inactive: true } : {},
+    });
   }
   activity() {
     return this.http.get<ActivityEntry[]>(this.url('/activity'));
