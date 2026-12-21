@@ -20,6 +20,7 @@ from app.schemas.auth import AccountOut, UserOut
 from app.schemas.org import (
     AssignmentIn,
     AssignmentOut,
+    ChurchEdit,
     ChurchIn,
     ChurchOut,
     DirectoryIn,
@@ -67,6 +68,23 @@ def list_zones(db: DbSession, user: CurrentUser) -> list[Zone]:
     if user.role == Role.ZONAL:
         stmt = stmt.where(Zone.id.in_(access.zonal_zone_ids(db, user)))
     return list(db.scalars(stmt))
+
+
+@router.patch("/zones/{zone_id}", response_model=ZoneOut, dependencies=[AdminOrZonal])
+def rename_zone(zone_id: uuid.UUID, payload: ZoneIn, db: DbSession, user: CurrentUser) -> Zone:
+    access.ensure_can_manage_zone(db, user, zone_id)
+    zone = db.get(Zone, zone_id)
+    if zone is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Zone not found")
+    old = zone.name
+    zone.name = payload.name
+    try:
+        activity.record(db, user, "zone_renamed", f"{old} → {zone.name}", zone.id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("A zone with that name already exists") from None
+    return zone
 
 
 @router.post("/zones/{zone_id}/zonal", response_model=UserOut, dependencies=[AdminOnly])
@@ -120,6 +138,23 @@ def create_church(payload: ChurchIn, db: DbSession, user: CurrentUser) -> Church
     try:
         db.flush()
         activity.record(db, user, "church_created", church.name, church.zone_id)
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("A church with that name already exists in the zone") from None
+    return church
+
+
+@router.patch("/churches/{church_id}", response_model=ChurchOut, dependencies=[AdminOrZonal])
+def edit_church(
+    church_id: uuid.UUID, payload: ChurchEdit, db: DbSession, user: CurrentUser
+) -> Church:
+    church = access.get_church(db, church_id)
+    access.ensure_can_manage_zone(db, user, church.zone_id)
+    old = church.name
+    church.name, church.place = payload.name, payload.place
+    try:
+        activity.record(db, user, "church_edited", f"{old} → {church.name}", church.zone_id)
         db.commit()
     except IntegrityError:
         db.rollback()

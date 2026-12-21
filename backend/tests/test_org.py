@@ -174,3 +174,25 @@ def test_deactivating_a_user_closes_access(client, db_session, world):
     done = client.post(f"/api/users/{pastor.id}/deactivate", headers=admin_headers)
     assert done.status_code == 200
     assert client.get("/api/auth/me", headers=pastor_headers).status_code == 401
+
+
+def test_zone_and_church_can_be_renamed_within_permissions(client, world):
+    admin = login(client, "admin@example.org")
+    zonal = login(client, "zonal@example.org")
+
+    def patch(path, body, headers):
+        return client.patch(f"/api/{path}", json=body, headers=headers).status_code
+
+    zone, other = world["zone"], world["other_zone"]
+    ok = client.patch(f"/api/zones/{zone.id}", json={"name": "Zona Sur Nueva"}, headers=zonal)
+    assert ok.status_code == 200 and ok.json()["name"] == "Zona Sur Nueva"
+    assert patch(f"zones/{other.id}", {"name": "Zona Otra"}, zonal) == 403
+    assert patch(f"zones/{other.id}", {"name": "Zona Sur Nueva"}, admin) == 409
+    assert patch(f"zones/{other.id}", {"name": "Zona Norte 2"}, admin) == 200
+
+    church, foreign = world["church"], world["foreign"]
+    body = {"name": "Central Renovada", "place": "Centro"}
+    edited = client.patch(f"/api/churches/{church.id}", json=body, headers=zonal)
+    assert edited.status_code == 200 and edited.json()["place"] == "Centro"
+    assert patch(f"churches/{foreign.id}", {"name": "Otra"}, zonal) == 403
+    assert patch(f"churches/{church.id}", {"name": "x"}, zonal) == 422

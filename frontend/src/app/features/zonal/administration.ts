@@ -46,7 +46,12 @@ import { LoadState, Loading } from '../../shared/loading';
           <h2>Zonas</h2>
           <ul class="items">
             @for (z of zones(); track z.id) {
-              <li><app-icon name="home" /> {{ z.name }}</li>
+              <li>
+                <app-icon name="home" /> <span class="grow">{{ z.name }}</span>
+                <button type="button" class="secondary" (click)="openEdit('zone', z.id, z.name)">
+                  <app-icon name="edit" /> Cambiar nombre
+                </button>
+              </li>
             } @empty {
               <li>Aún no hay zonas.</li>
             }
@@ -56,9 +61,23 @@ import { LoadState, Loading } from '../../shared/loading';
       @if (tab() === 'churches') {
         <section class="card">
           <h2>Iglesias</h2>
+          @if (!isAdmin() && zones()[0]; as z) {
+            <p class="hint">
+              Zona: <b>{{ z.name }}</b>
+              <button type="button" class="secondary" (click)="openEdit('zone', z.id, z.name)">
+                <app-icon name="edit" /> Cambiar nombre
+              </button>
+            </p>
+          }
           <ul class="items">
             @for (c of churches(); track c.id) {
-              <li><app-icon name="home" /> {{ c.name }}</li>
+              <li>
+                <app-icon name="home" />
+                <span class="grow">{{ c.name }}{{ c.place ? ' · ' + c.place : '' }}</span>
+                <button type="button" class="secondary" (click)="openEdit('church', c.id, c.name, c.place)">
+                  <app-icon name="edit" /> Editar
+                </button>
+              </li>
             } @empty {
               <li>Aún no hay iglesias.</li>
             }
@@ -211,13 +230,15 @@ import { LoadState, Loading } from '../../shared/loading';
       }
 
       @if (dialog() === 'zone') {
-        <app-modal heading="Nueva zona" (closed)="dialog.set(null)">
+        <app-modal [heading]="editId ? 'Cambiar nombre de la zona' : 'Nueva zona'" (closed)="dialog.set(null)">
           <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <label
             >Nombre <b class="req" aria-hidden="true">*</b>
             <input required name="zname" placeholder="Nombre de la zona" [(ngModel)]="zoneName"
           /></label>
-          <div class="modal-actions"><button type="button" (click)="createZone()">Crear zona</button></div>
+          <div class="modal-actions">
+            <button type="button" (click)="createZone()">{{ editId ? 'Guardar nombre' : 'Crear zona' }}</button>
+          </div>
         </app-modal>
       }
       @if (dialog() === 'zonal') {
@@ -250,7 +271,7 @@ import { LoadState, Loading } from '../../shared/loading';
         </app-modal>
       }
       @if (dialog() === 'church') {
-        <app-modal heading="Nueva iglesia" (closed)="dialog.set(null)">
+        <app-modal [heading]="editId ? 'Editar iglesia' : 'Nueva iglesia'" (closed)="dialog.set(null)">
           <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <div class="form">
             <label
@@ -259,7 +280,9 @@ import { LoadState, Loading } from '../../shared/loading';
             /></label>
             <label>Lugar <input name="cplace" [(ngModel)]="church.place" /></label>
           </div>
-          <div class="modal-actions"><button type="button" (click)="createChurch()">Crear iglesia</button></div>
+          <div class="modal-actions">
+            <button type="button" (click)="createChurch()">{{ editId ? 'Guardar cambios' : 'Crear iglesia' }}</button>
+          </div>
         </app-modal>
       }
       @if (dialog() === 'pastor') {
@@ -410,7 +433,18 @@ export class Administration {
         this.pastor.church_id ||= c[0]?.id ?? '';
       });
   }
+  /** Id of the zone or church being edited; empty while creating a new one. */
+  editId = '';
   open(which: 'zone' | 'zonal' | 'church' | 'pastor') {
+    this.editId = '';
+    this.zoneName = '';
+    this.church = { name: '', place: '' };
+    this.dialog.set(which);
+  }
+  openEdit(which: 'zone' | 'church', id: string, name: string, place = '') {
+    this.editId = id;
+    if (which === 'zone') this.zoneName = name;
+    else this.church = { name, place: place ?? '' };
     this.dialog.set(which);
   }
   private done(text: string) {
@@ -485,13 +519,15 @@ export class Administration {
   }
   createZone() {
     if (!this.ready(only({ zname: tooShort(this.zoneName, 2) && 'Escribe el nombre de la zona.' }))) return;
-    this.api.createZone(this.zoneName).subscribe({
+    const editing = this.editId;
+    const request = editing ? this.api.renameZone(editing, this.zoneName) : this.api.createZone(this.zoneName);
+    request.subscribe({
       next: () => {
         this.zoneName = '';
-        this.done('Zona creada.');
+        this.done(editing ? 'Nombre de la zona actualizado.' : 'Zona creada.');
         this.load();
       },
-      error: (e) => this.fail(e, 'No se pudo crear la zona.'),
+      error: (e) => this.fail(e, editing ? 'No se pudo cambiar el nombre.' : 'No se pudo crear la zona.'),
     });
   }
   inviteZonal() {
@@ -514,17 +550,21 @@ export class Administration {
   createChurch() {
     if (!this.ready(only({ cname: tooShort(this.church.name, 2) && 'Escribe el nombre de la iglesia.' }))) return;
     const zone = this.zones()[0];
-    if (!zone) {
+    const editing = this.editId;
+    if (!zone && !editing) {
       this.fail({ status: 0 }, 'No tienes una zona asignada.');
       return;
     }
-    this.api.createChurch(zone.id, this.church.name, this.church.place).subscribe({
+    const request = editing
+      ? this.api.editChurch(editing, this.church.name, this.church.place)
+      : this.api.createChurch(zone.id, this.church.name, this.church.place);
+    request.subscribe({
       next: () => {
         this.church = { name: '', place: '' };
-        this.done('Iglesia creada.');
+        this.done(editing ? 'Iglesia actualizada.' : 'Iglesia creada.');
         this.load();
       },
-      error: (e) => this.fail(e, 'No se pudo crear la iglesia.'),
+      error: (e) => this.fail(e, editing ? 'No se pudo guardar la iglesia.' : 'No se pudo crear la iglesia.'),
     });
   }
   invitePastor() {

@@ -21,6 +21,8 @@ REPORT_EVENTS = ("submitted", "update_sent", "received", "returned")
 LABELS = {
     "zone_created": "Creó la zona",
     "church_created": "Creó la iglesia",
+    "zone_renamed": "Cambió el nombre de la zona",
+    "church_edited": "Editó la iglesia",
     "zonal_assigned": "Asignó pastor zonal",
     "pastor_assigned": "Asignó pastor",
     "user_invited": "Invitó",

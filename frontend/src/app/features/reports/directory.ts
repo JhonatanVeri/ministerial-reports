@@ -17,7 +17,7 @@ import { LoadState, Loading } from '../../shared/loading';
       heading="Directorio de la iglesia"
       [subtitle]="load$.ready() ? (people().length === 1 ? '1 persona' : people().length + ' personas') : ''"
     >
-      <button data-tour="add-person" type="button" (click)="adding.set(true)">
+      <button data-tour="add-person" type="button" (click)="close(); adding.set(true)">
         <app-icon name="plus" /> Agregar persona
       </button>
     </app-page-header>
@@ -57,6 +57,7 @@ import { LoadState, Loading } from '../../shared/loading';
             <th>Cédula</th>
             <th>Dirección</th>
             <th>Activo</th>
+            <th><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
@@ -65,18 +66,32 @@ import { LoadState, Loading } from '../../shared/loading';
               <td data-label="Nombre">{{ p.full_name }}</td>
               <td data-label="Cédula">{{ p.document_id }}</td>
               <td data-label="Dirección">{{ p.address }}</td>
-              <td data-label="Activo"><input type="checkbox" [checked]="p.is_active" (change)="toggle(p)" /></td>
+              <td data-label="Activo">
+                <span class="switch-cell">
+                  <input
+                    type="checkbox"
+                    class="switch"
+                    [attr.aria-label]="(p.is_active ? 'Desactivar a ' : 'Activar a ') + p.full_name"
+                    [checked]="p.is_active"
+                    (change)="toggle(p)"
+                  />
+                  {{ p.is_active ? 'Activo' : 'Inactivo' }}
+                </span>
+              </td>
+              <td data-label="">
+                <button type="button" class="secondary" (click)="edit(p)"><app-icon name="edit" /> Editar</button>
+              </td>
             </tr>
           } @empty {
             <tr>
-              <td colspan="4">No hay personas para mostrar.</td>
+              <td colspan="5">No hay personas para mostrar.</td>
             </tr>
           }
         </tbody>
       </table>
       <app-pager [total]="found().length" [(page)]="page" />
       @if (adding()) {
-        <app-modal heading="Agregar persona" (closed)="adding.set(false)">
+        <app-modal [heading]="editing() ? 'Editar persona' : 'Agregar persona'" (closed)="close()">
           <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <div class="form">
             <label
@@ -88,7 +103,9 @@ import { LoadState, Loading } from '../../shared/loading';
             /></label>
             <label>Dirección (opcional) <input name="a" [(ngModel)]="draft.address" /></label>
           </div>
-          <div class="modal-actions"><button type="button" (click)="add()">Agregar</button></div>
+          <div class="modal-actions">
+            <button type="button" (click)="add()">{{ editing() ? 'Guardar cambios' : 'Agregar' }}</button>
+          </div>
         </app-modal>
       }
     } @else {
@@ -105,6 +122,7 @@ export class Directory {
   people = signal<DirectoryEntry[]>([]);
   private dialogs = inject(Dialogs);
   adding = signal(false);
+  editing = signal<DirectoryEntry | null>(null);
   query = signal('');
   onlyActive = signal(false);
   page = signal(1);
@@ -138,18 +156,32 @@ export class Directory {
       d: tooShort(this.draft.document_id, 3) && 'Escribe la cédula.',
     });
     if (!showProblems(this.host.nativeElement, problems)) return;
-    this.api.addPerson(church.id, { ...this.draft, address: this.draft.address || null }).subscribe({
+    const current = this.editing();
+    const body = { ...this.draft, address: this.draft.address || null };
+    const request = current
+      ? this.api.updatePerson(church.id, current.id, { ...body, is_active: current.is_active })
+      : this.api.addPerson(church.id, body);
+    request.subscribe({
       next: () => {
-        this.draft = { full_name: '', document_id: '', address: '' };
-        this.adding.set(false);
-        this.dialogs.success('Persona agregada.');
+        this.close();
+        this.dialogs.success(current ? 'Cambios guardados.' : 'Persona agregada.');
         this.select(church.id);
       },
       error: (e) =>
         this.dialogs.error(
-          e.status === 409 ? 'Esa cédula ya está en el directorio.' : 'No se pudo agregar. Revisa nombre y cédula.',
+          e.status === 409 ? 'Esa cédula ya está en el directorio.' : 'No se pudo guardar. Revisa nombre y cédula.',
         ),
     });
+  }
+  edit(p: DirectoryEntry) {
+    this.draft = { full_name: p.full_name, document_id: p.document_id, address: p.address ?? '' };
+    this.editing.set(p);
+    this.adding.set(true);
+  }
+  close() {
+    this.draft = { full_name: '', document_id: '', address: '' };
+    this.editing.set(null);
+    this.adding.set(false);
   }
   toggle(p: DirectoryEntry) {
     const church = this.church();
