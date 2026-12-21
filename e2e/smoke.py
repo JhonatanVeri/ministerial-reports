@@ -213,6 +213,7 @@ def main() -> None:
 
         step("pastor creates and fills the report")
         activate(page, cli("invitation-link", "--email", "pastor@e2e.org"))
+        expect(page.locator(".todo")).to_contain_text("Falta crear el informe")
         page.click("button:has-text('Nuevo reporte')")
         page.wait_for_url(re.compile(r"/reports/"))
         skip_tour(page)  # the report explains itself the first time
@@ -299,6 +300,8 @@ def main() -> None:
         confirm(page)
         expect(page.locator("[role=status]")).to_contain_text("enviado")
         report_url = page.url
+        page.goto(BASE + "/")
+        expect(page.locator(".todo.todo-ok")).to_contain_text("espera la revisión")
         logout(page)
 
         step("zonal sees it in the overview, receives it and sees the consolidated totals")
