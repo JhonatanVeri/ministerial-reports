@@ -1,3 +1,4 @@
+import base64
 import logging
 import smtplib
 import ssl
@@ -18,6 +19,9 @@ class EmailMessage:
     subject: str
     body: str
     html: str | None = None
+    # Pictures sent inside the message and referenced from the HTML as src="cid:<name>" (PNG bytes).
+    # They show even where mail clients block remote images, e.g. in the spam folder.
+    inline_images: dict[str, bytes] | None = None
 
 
 class EmailSender(Protocol):
@@ -50,6 +54,20 @@ class ResendEmailSender:
                 "subject": message.subject,
                 "text": message.body,
                 **({"html": message.html} if message.html else {}),
+                **(
+                    {
+                        "attachments": [
+                            {
+                                "filename": f"{name}.png",
+                                "content": base64.b64encode(data).decode(),
+                                "content_id": name,
+                            }
+                            for name, data in message.inline_images.items()
+                        ]
+                    }
+                    if message.inline_images
+                    else {}
+                ),
             },
             timeout=10,
         )
@@ -71,6 +89,8 @@ class SmtpEmailSender:
         mime.set_content(message.body)
         if message.html:
             mime.add_alternative(message.html, subtype="html")
+            for name, data in (message.inline_images or {}).items():
+                mime.get_payload()[1].add_related(data, "image", "png", cid=f"<{name}>")
         with smtplib.SMTP(self._host, self._port, timeout=15) as server:
             server.starttls(context=ssl.create_default_context())
             server.login(self._user, self._password)
