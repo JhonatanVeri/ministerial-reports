@@ -64,9 +64,11 @@ import { capitalize, dayName, monthName } from '../../shared/dates';
               <button (click)="create(church, false)">
                 <app-icon name="plus" /> Nuevo informe ({{ monthName(month) }})
               </button>
-              <button class="secondary" (click)="create(church, true)">
-                <app-icon name="file" /> Nuevo copiando el anterior
-              </button>
+              @if (hasPrevious(church)) {
+                <button class="secondary" (click)="create(church, true)">
+                  <app-icon name="file" /> Nuevo copiando el anterior
+                </button>
+              }
             }
           </div>
         </section>
@@ -205,7 +207,11 @@ export class ReportList {
     if (!r) {
       return {
         title: `Falta crear el informe de ${monthName(period)}.${dueText}`,
-        items: ['Pulsa «Nuevo informe» (o «Nuevo copiando el anterior» para ahorrar digitación).'],
+        items: [
+          this.hasPrevious(church)
+            ? 'Pulsa «Nuevo informe» (o «Nuevo copiando el anterior» para ahorrar digitación).'
+            : 'Pulsa «Nuevo informe».',
+        ],
         ok: false,
         link: null,
       };
@@ -236,6 +242,12 @@ export class ReportList {
   }
 
   isZonal = computed(() => this.user()?.role !== 'pastor');
+  /** Copying only takes data from the month right before, so it is offered only when that report exists. */
+  hasPrevious(church: Church): boolean {
+    const [year, month] = this.month.split('-').map(Number);
+    const before = `${month === 1 ? year - 1 : year}-${String(month === 1 ? 12 : month - 1).padStart(2, '0')}-01`;
+    return this.reports().some((x) => x.church_id === church.id && x.period === before && x.status !== 'missing');
+  }
   /** The report of the chosen month, if the church already has one. */
   existing(church: Church): ReportListItem | undefined {
     return this.reports().find((x) => x.church_id === church.id && x.period === this.period && x.status !== 'missing');

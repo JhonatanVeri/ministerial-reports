@@ -58,6 +58,16 @@ describe('ReportList: what is missing to deliver', () => {
     expect(list.existing(church)).toBeUndefined();
   });
 
+  it('offers to copy only when the month right before has a report', () => {
+    const { list } = open('pastor', []);
+    expect(list.hasPrevious(church)).toBe(false); // first month: nothing to copy
+    list.reports.set([item({ period: '2026-10-01' })]);
+    expect(list.hasPrevious(church)).toBe(true);
+    list.month = '2027-01';
+    list.reports.set([item({ period: '2026-12-01' })]);
+    expect(list.hasPrevious(church)).toBe(true);
+  });
+
   it('says nothing to the zonal pastor', () => {
     const { list } = open('zonal', [item({})]);
     expect(list.todo(church)).toBeNull();

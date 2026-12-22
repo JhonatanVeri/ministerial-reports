@@ -186,7 +186,7 @@ PASTOR = [
     (
         "Crear el informe del mes",
         [
-            "Elige el mes y pulsa <b>«Nuevo informe»</b> para empezar en blanco, o <b>«Nuevo copiando el anterior»</b> para ahorrar digitación: copia los donantes y los gastos del mes anterior (los cultos se escriben cada mes).",
+            "Elige el mes y pulsa <b>«Nuevo informe»</b> para empezar en blanco, o <b>«Nuevo copiando el anterior»</b> (aparece si ya existe el informe del mes anterior) para ahorrar digitación: copia los donantes y los gastos del mes anterior (los cultos se escriben cada mes).",
         ],
         "pastor-todo",
         "Los dos botones para crear el informe.",

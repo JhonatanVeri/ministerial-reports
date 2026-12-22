@@ -48,7 +48,7 @@ export const TOURS: Record<Role, TourStep[]> = {
       '/',
       'new-report',
       'Crea el informe',
-      'Pulsa aquí para empezar. El botón de al lado copia el informe anterior para no escribir todo otra vez. Dentro del informe te seguiré guiando.',
+      'Pulsa aquí para empezar. Si ya tienes el informe del mes anterior, aparece un botón para copiarlo y no escribir todo otra vez. Dentro del informe te seguiré guiando.',
     ),
     inside('/', 'report-list', 'Tus informes', 'Aquí ves el estado de cada uno y lo abres con «Abrir».'),
     {
