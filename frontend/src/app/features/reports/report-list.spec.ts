@@ -35,7 +35,7 @@ describe('ReportList: what is missing to deliver', () => {
 
   it('says the report still has to be created', () => {
     const { list } = open('pastor', []);
-    expect(list.todo(church)?.title).toContain('Falta crear el informe de 2026-11');
+    expect(list.todo(church)?.title).toContain('Falta crear el informe de noviembre de 2026');
     expect(list.todo(church)?.ok).toBe(false);
   });
 
@@ -49,6 +49,13 @@ describe('ReportList: what is missing to deliver', () => {
   it('asks to fix the observations of a returned report', () => {
     const { list } = open('pastor', [item({ status: 'returned' })]);
     expect(list.todo(church)?.items.join(' ')).toContain('observaciones');
+  });
+
+  it('knows when the month already has a report, so no second one is offered', () => {
+    const { list } = open('pastor', [item({ status: 'submitted' })]);
+    expect(list.existing(church)?.id).toBe('r1');
+    list.month = '2026-10';
+    expect(list.existing(church)).toBeUndefined();
   });
 
   it('says nothing to the zonal pastor', () => {

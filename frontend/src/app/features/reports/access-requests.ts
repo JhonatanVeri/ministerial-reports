@@ -9,6 +9,7 @@ import { Dialogs } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
 import { PageHeader, Pager, pageOf } from '../../shared/ui';
 import { LoadState, Loading } from '../../shared/loading';
+import { capitalize, dayName, monthName } from '../../shared/dates';
 
 @Component({
   selector: 'app-access-requests',
@@ -61,11 +62,11 @@ import { LoadState, Loading } from '../../shared/loading';
           @for (r of shown(); track r.id) {
             <tr>
               <td data-label="Iglesia">{{ churchName(r.church_id) }}</td>
-              <td data-label="Mes">{{ r.period.slice(0, 7) }}</td>
+              <td data-label="Mes">{{ capitalize(monthName(r.period)) }}</td>
               <td data-label="Estado">
                 <span class="pill" [attr.data-s]="tone(r.status)">{{ label(r.status) }}</span>
               </td>
-              <td data-label="Solicitada">{{ r.created_at.slice(0, 10) }}</td>
+              <td data-label="Solicitada">{{ dayName(r.created_at) }}</td>
               <td>
                 @if (isZonal() && r.status === 'pending') {
                   <button type="button" (click)="decide(r, true)"><app-icon name="check" /> Aprobar</button>
@@ -89,6 +90,9 @@ import { LoadState, Loading } from '../../shared/loading';
   `,
 })
 export class AccessRequests {
+  monthName = monthName;
+  dayName = dayName;
+  capitalize = capitalize;
   private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);

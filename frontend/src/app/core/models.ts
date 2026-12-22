@@ -169,7 +169,7 @@ export const STATUS_LABEL: Record<string, string> = {
   submitted: 'Enviado',
   received: 'Recibido',
   returned: 'Con observaciones',
-  missing: 'Sin reporte',
+  missing: 'Sin informe',
 };
 export const money = (v: number) => '$ ' + v.toLocaleString('es-CO');
 
@@ -239,7 +239,7 @@ export interface AccessRequest {
   created_at: string;
 }
 export const EVENT_LABEL: Record<string, string> = {
-  created: 'Reporte creado',
+  created: 'Informe creado',
   copy_from_previous: 'Copiado del mes anterior',
   updated: 'Cambios guardados',
   submitted: 'Enviado al pastor zonal',

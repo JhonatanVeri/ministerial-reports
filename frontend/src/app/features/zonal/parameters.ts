@@ -10,6 +10,7 @@ import { Dialogs, Modal } from '../../shared/dialogs';
 import { Icon } from '../../shared/icon';
 import { PageHeader } from '../../shared/ui';
 import { LoadState, Loading } from '../../shared/loading';
+import { capitalize, dayName, monthName } from '../../shared/dates';
 
 const DEFAULT_PARAMS = [
   { key: 'district_pct', value: 1000, round_to: 1000 },
@@ -57,8 +58,8 @@ const DEFAULT_PARAMS = [
                 <td>{{ label(p.key) }}</td>
                 <td>{{ shown(p) }}</td>
                 <td>{{ p.round_to || '' }}</td>
-                <td>{{ p.valid_from }}</td>
-                <td>{{ p.valid_to ?? 'vigente' }}</td>
+                <td>{{ dayName(p.valid_from) }}</td>
+                <td>{{ p.valid_to ? dayName(p.valid_to) : 'vigente' }}</td>
                 <td>{{ churchName(p.church_id) }}</td>
                 <td>
                   @if (!p.valid_to) {
@@ -147,8 +148,8 @@ const DEFAULT_PARAMS = [
                   }}{{ r.is_sent ? ' · se envía' : '' }}
                 </td>
                 <td>{{ r.applies_to_all ? 'Todas' : r.church_ids.length + ' iglesias' }}</td>
-                <td>{{ r.first_period.slice(0, 7) }}</td>
-                <td>{{ r.last_period?.slice(0, 7) ?? 'permanente' }}</td>
+                <td>{{ capitalize(monthName(r.first_period)) }}</td>
+                <td>{{ r.last_period ? capitalize(monthName(r.last_period)) : 'permanente' }}</td>
                 <td>
                   <button type="button" class="secondary" (click)="editRubro(r)">Editar</button>
                   @if (!r.last_period) {
@@ -221,6 +222,9 @@ const DEFAULT_PARAMS = [
   `,
 })
 export class Parameters {
+  monthName = monthName;
+  dayName = dayName;
+  capitalize = capitalize;
   private host: ElementRef<HTMLElement> = inject(ElementRef);
   load$ = new LoadState();
   private api = inject(ApiService);
