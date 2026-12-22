@@ -32,6 +32,157 @@ What changed lately: [CHANGELOG](CHANGELOG.md).
 Angular PWA · FastAPI · SQLAlchemy 2 + Alembic · PostgreSQL (Neon) · Vercel · Cloudinary (receipts) ·
 GitHub Actions. Everything runs on free tiers.
 
+## High-level architecture
+
+```mermaid
+flowchart LR
+    U["Pastors and admin"] --> W["Angular PWA<br/>Vercel"]
+    W -->|"offline drafts"| L[("IndexedDB")]
+    W -->|"/api"| API["FastAPI<br/>Vercel serverless"]
+    API --> DB[("PostgreSQL<br/>Neon")]
+    API -->|"receipts"| C["Cloudinary"]
+    API -->|"e-mail"| M["SMTP or Resend"]
+    API -->|"receipt archive"| G["Google Drive"]
+    A["GitHub Actions"] -->|"scheduled /api/jobs"| API
+```
+
+## Entity-relationship model
+
+Only primary and foreign keys are shown.
+
+```mermaid
+erDiagram
+    access_requests {
+        char id PK
+        char requester_id FK
+        char church_id FK
+        char decided_by FK
+    }
+    activity_logs {
+        char id PK
+        char actor_id FK
+        char zone_id FK
+    }
+    app_settings {
+        varchar key PK
+    }
+    attachments {
+        char id PK
+        char report_id FK
+        char uploaded_by FK
+    }
+    churches {
+        char id PK
+        char zone_id FK
+    }
+    directory_entries {
+        char id PK
+        char church_id FK
+    }
+    historical_totals {
+        char id PK
+        char church_id FK
+    }
+    login_images {
+        char id PK
+    }
+    login_throttles {
+        varchar key PK
+    }
+    observations {
+        char id PK
+        char report_id FK
+        char author_id FK
+        char attachment_id FK
+    }
+    parameters {
+        char id PK
+        char zone_id FK
+        char church_id FK
+    }
+    pastor_assignments {
+        char id PK
+        char user_id FK
+        char church_id FK
+    }
+    report_donors {
+        char id PK
+        char report_id FK
+        char directory_id FK
+    }
+    report_events {
+        char id PK
+        char report_id FK
+        char actor_id FK
+    }
+    report_expenses {
+        char id PK
+        char report_id FK
+        char rubro_id FK
+    }
+    report_services {
+        char id PK
+        char report_id FK
+    }
+    reports {
+        char id PK
+        char church_id FK
+        char created_by FK
+        char received_by FK
+    }
+    rubro_churches {
+        char rubro_id PK, FK
+        char church_id PK, FK
+    }
+    rubros {
+        char id PK
+        char zone_id FK
+    }
+    users {
+        char id PK
+    }
+    zone_assignments {
+        char id PK
+        char user_id FK
+        char zone_id FK
+    }
+    zones {
+        char id PK
+    }
+    attachments |o--o{ observations : "attachment_id"
+    churches |o--o{ parameters : "church_id"
+    churches ||--o{ access_requests : "church_id"
+    churches ||--o{ directory_entries : "church_id"
+    churches ||--o{ historical_totals : "church_id"
+    churches ||--o{ pastor_assignments : "church_id"
+    churches ||--o{ reports : "church_id"
+    churches ||--o{ rubro_churches : "church_id"
+    directory_entries |o--o{ report_donors : "directory_id"
+    reports ||--o{ attachments : "report_id"
+    reports ||--o{ observations : "report_id"
+    reports ||--o{ report_donors : "report_id"
+    reports ||--o{ report_events : "report_id"
+    reports ||--o{ report_expenses : "report_id"
+    reports ||--o{ report_services : "report_id"
+    rubros |o--o{ report_expenses : "rubro_id"
+    rubros ||--o{ rubro_churches : "rubro_id"
+    users |o--o{ access_requests : "decided_by"
+    users |o--o{ reports : "received_by"
+    users ||--o{ access_requests : "requester_id"
+    users ||--o{ activity_logs : "actor_id"
+    users ||--o{ attachments : "uploaded_by"
+    users ||--o{ observations : "author_id"
+    users ||--o{ pastor_assignments : "user_id"
+    users ||--o{ report_events : "actor_id"
+    users ||--o{ reports : "created_by"
+    users ||--o{ zone_assignments : "user_id"
+    zones |o--o{ activity_logs : "zone_id"
+    zones ||--o{ churches : "zone_id"
+    zones ||--o{ parameters : "zone_id"
+    zones ||--o{ rubros : "zone_id"
+    zones ||--o{ zone_assignments : "zone_id"
+```
+
 ## Quick start (backend)
 
 ```bash
