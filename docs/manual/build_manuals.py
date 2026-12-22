@@ -445,7 +445,7 @@ ADMIN = [
         "Estado del sistema",
         [
             "Muestra si funcionan la <b>base de datos</b>, el <b>correo</b>, los <b>archivos</b> (comprobantes y fotos), la <b>clave de seguridad</b> y la <b>copia de seguridad</b>. «Bien» es verde; «Revisar» es rojo y dice qué falta.",
-            "Con «Enviarme un correo de prueba» confirmas que los correos están saliendo. La copia de seguridad se hace sola cada día a las 8:00 (hora de Bogotá); si pasan 2 días sin copia, se pone en rojo.",
+            "Con «Enviarme un correo de prueba» confirmas que los correos están saliendo. La copia de seguridad se hace sola una vez al día; si pasan 2 días sin copia, se pone en rojo.",
         ],
         "admin-system",
         "Ejemplo: aquí el correo y los archivos aparecían sin configurar.",
