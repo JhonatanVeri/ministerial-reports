@@ -7,6 +7,7 @@ Dates are those of the release to production.
 ### Changed
 - Screens say "informe" everywhere and write months and dates in words.
 - No second "Nuevo informe" button for a month that already has a report.
+- "Nuevo copiando el anterior" only shows when the month before has a report.
 - Dashboard: no "-100 %" for a month without received reports; neutral colour for the delivery counts.
 
 ## 2026-12
