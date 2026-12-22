@@ -299,14 +299,14 @@ def report_page(book, church: str, period: date, document: dict, summary: dict) 
     s.picture("flag.png", "H1", 437, 25, 70, 78)
     s.text("C1:G1", "Iglesia Cristiana Cuadrangular", 25, BOLD)
     s.text("E2:G2", "Distrito Nororiente", 18, ITALIC)
-    s.text("C3:G3", "Personería Jurídia Especial N° 2002 Diciembre 19 de 1996", 14, align="center")
+    s.text("C3:G3", "Personería Jurídica Especial N° 2002 Diciembre 19 de 1996", 14, align="center")
     s.text("E4:G4", "Nit. 890.200.937-3", 14)
     s.text("A6:H6", "REPORTE MENSUAL", 20, BOLD, "center")
 
     for cell, label in (
         ("A8", "Nombre:"), ("F8", "Lugar:"), ("A9", "Mes y Año:"), ("F9", "Bautizados en Agua:"),
         ("A10", "Convertidos:"), ("F10", "Bautizados con el Espíritu Santo:"),
-        ("A11", "Reintregrados:"), ("D11", "Trasladados:"), ("F11", "Sanidad Divina:"),
+        ("A11", "Reintegrados:"), ("D11", "Trasladados:"), ("F11", "Sanidad Divina:"),
         ("A12", "Integrados:"), ("D12", "Retirados:"), ("F12", "Miembros Laicos:"),
         ("F13", "Miembros Defunciones:"), ("B14", "Miembros Activos:"), ("F14", "Adherentes:"),
         ("B15", "Miembros Inactivos:"), ("B16", "Total:"),
@@ -388,7 +388,7 @@ def report_page(book, church: str, period: date, document: dict, summary: dict) 
     s.box(f"D{head}")
     s.box(f"E{head}")
     labels = {1: "Adultos", 2: "Niños", 3: "Adultos", 4: "Niños", 7: "Adultos", 8: "Niños",
-              9: "Adultos", 10: "Niños", 12: "Damas", 13: "Caballeros", 14: "Jovenes",
+              9: "Adultos", 10: "Niños", 12: "Damas", 13: "Caballeros", 14: "Jóvenes",
               15: "Niños"}  # fmt: skip
     keys = {1: "sunday_school_adults", 2: "sunday_school_children", 3: "sunday_night_adults",
             4: "sunday_night_children", 5: "family_groups", 7: "family_group_adults",
@@ -397,7 +397,7 @@ def report_page(book, church: str, period: date, document: dict, summary: dict) 
             15: "groups_children"}  # fmt: skip
     for offset, label in ((1, "Escuela Dominical"), (3, "Domingos Noches"),
                           (5, "No. Grupos Familiares"), (7, "Grupos Familiares"),
-                          (9, "Reunion Semanal")):  # fmt: skip
+                          (9, "Reunión Semanal")):  # fmt: skip
         cells = f"A{head + offset}:A{head + offset + 1}"
         s.box(cells)
         s.text(cells, label, 11, align="center", middle=True)
