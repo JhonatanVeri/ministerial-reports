@@ -1,8 +1,9 @@
 # End-to-end smoke test
 
 Real API + PostgreSQL + Angular dev server + headless Chrome (Playwright). It walks through the whole
-flow: administrator → zone → zonal pastor → church → pastor → report with receipt → zonal receives →
-consolidated totals → Excel/PDF export.
+flow: administrator → zone → zonal pastor → church → pastor → report (including work without a connection) with
+receipt → zonal receives → consolidated totals → read-only directory → Excel/PDF export, plus parameters and the
+e-mailed sign-in code.
 
 ```bash
 ./e2e/reset-db.sh                         # fresh database app_e2e (PostgreSQL user app/app)

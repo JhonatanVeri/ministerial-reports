@@ -9,12 +9,23 @@ are in English.
 
 ## Status
 
+In production: web <https://reportes-icc-nororiente.vercel.app>, API <https://ministerial-reports-api.vercel.app>.
+What changed lately: [CHANGELOG](CHANGELOG.md).
+
 | Area | State |
 | --- | --- |
-| Backend API (FastAPI) | Auth with e-mailed code, organization, parameters, reports, receipts, exports, activity log, jobs |
-| Frontend (Angular PWA) | Sign-in and password recovery, report form with offline drafts, zonal views |
-| CI/CD (GitHub Actions) | Tests (backend on PostgreSQL), end-to-end run, scheduled reminders. Deploys need the `production` environment secrets, see [deployment](docs/deployment.md) |
-| Google Drive archive and backups | Implemented; needs Drive credentials, see [deployment](docs/deployment.md) |
+| Backend API (FastAPI) | Sign-in with optional e-mailed code, organization, parameters, reports, receipts, exports, activity log, system status, jobs |
+| Frontend (Angular PWA) | Report form that keeps working without a connection, zonal views and dashboard, administration, help and tutorial |
+| CI/CD (GitHub Actions) | Tests (backend on PostgreSQL), end-to-end run, database migrations, daily jobs. Vercel publishes the code from `main` |
+| Google Drive archive and backups | Receipts archive and daily encrypted backup, connected per zone by the administrator |
+
+## Roles
+
+| Role | In short |
+| --- | --- |
+| Administrator | Zones, zonal pastors, accounts, security and system status. Never sees reports or directories |
+| Zonal pastor | Churches and pastors of the zone, parameters, receives or returns reports, consolidated figures, reads directories |
+| Church pastor | Writes and sends the monthly report of the church, keeps its directory |
 
 ## Stack
 
@@ -50,6 +61,7 @@ End-to-end browser test of the whole flow: [e2e/README.md](e2e/README.md).
 
 - [Architecture](docs/architecture.md) · [Decision records](docs/adr/README.md) · [Analytics and consolidated export](docs/analytics.md)
 - [Deployment](docs/deployment.md)
+- [User manuals (PDF generator)](docs/manual/README.md) · [Changelog](CHANGELOG.md)
 - [Roadmap](docs/roadmap.md)
 - [Business rules (ES)](docs/business-rules.md) · [Client questionnaire (ES)](docs/client-questionnaire.md)
 - [Contributing](CONTRIBUTING.md)

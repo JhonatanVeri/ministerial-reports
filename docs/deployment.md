@@ -5,7 +5,7 @@
 | Service | Use |
 | --- | --- |
 | Neon | PostgreSQL. Use the **pooled** URL for the app and the **direct** URL for migrations |
-| Vercel | API (`backend/`, entrypoint `api/index.py`) and, later, the Angular app |
+| Vercel | Two projects: the API (`backend/`, entrypoint `api/index.py`) and the Angular app (`frontend/`) |
 | Cloudinary | Receipt storage (`STORAGE_BACKEND=cloudinary`, `CLOUDINARY_URL`) |
 | Resend or Gmail | Transactional e-mail (`EMAIL_BACKEND=resend` or `smtp`) |
 
@@ -32,10 +32,10 @@ backend workflow does not deploy.
 
 ## Frontend
 
-A second Vercel project with root `frontend/`. The app calls `/api`, so add a rewrite from
-`/api/:path*` to the API deployment URL (in the Vercel project settings) or, alternatively,
-serve both from one domain. Add the secret `VERCEL_FRONTEND_PROJECT_ID` and set the API
-`FRONTEND_URL`/`CORS_ORIGINS` to the frontend domain.
+A second Vercel project with root `frontend/`, published by Vercel's Git integration. The app calls `/api`;
+`frontend/vercel.json` rewrites it to the API and sets the security headers. Set the API
+`FRONTEND_URL`/`CORS_ORIGINS` to the frontend domain (change both, the rewrite and the `API_URL` secret if a
+custom domain is ever used).
 
 ## Google Drive archive (optional)
 
@@ -62,8 +62,7 @@ zone's Google Drive and removed from Cloudinary, which keeps the free storage sm
 Each zone has its **own** Drive account, connected by the administrator from *Administración → Zonas*
 (refresh token + folder ID, stored encrypted; the zonal pastor only sees whether it is connected); zones without one fall back to the deployment-wide `GOOGLE_*` variables, and
 zones with neither keep their receipts in Cloudinary. The archive is organised as
-`<church>/<yyyy-mm>/<file>`. The client has not been run against the real Google API yet, only
-against a mocked one.
+`<church>/<yyyy-mm>/<file>`.
 
 ## Pipelines
 
@@ -72,13 +71,12 @@ against a mocked one.
   It fails (red) if `DATABASE_URL_DIRECT` is missing, and then polls `GET /api/health/schema` for up to four
   minutes until the database and the code agree; the daily *Scheduled jobs* run checks it too. If it
   reports `outdated`, run `alembic upgrade head` against Neon's direct URL.
-- `frontend-ci.yml` / `frontend-cd.yml`: tests and build; deploy to Vercel on `main`.
-- `scheduled-jobs.yml`: daily reminders at 08:00 Bogotá.
+- `frontend-ci.yml`: tests and build. `frontend-cd.yml` only deploys if the `VERCEL_*` secrets exist; without
+  them it warns and skips, and Vercel's Git integration publishes the app.
+- `e2e.yml`: the browser test on pull requests to `main`.
+- `scheduled-jobs.yml`: every day at 08:00 Bogotá: reminders, receipts archive, backup and schema check.
 
 Recommended: protect `main` and `develop`, require the CI check, and merge through pull requests.
-
-> The Vercel deployment and the workflows have not been run yet; expect small adjustments on the
-> first execution.
 
 
 ## Sending e-mail with Gmail (app password)
@@ -101,14 +99,14 @@ run `python -m app.cli two-factor-off`; invitation links still work with `python
 
 ## Support (administrator)
 
-The administrator never sees reports. From *Administración → Soporte de cuentas* they can unlock an account
-locked by failed logins.
+The administrator never sees reports. In *Administración → Cuentas* they can unlock an account locked by failed logins, resend invitations,
+edit, deactivate and reactivate accounts.
 
 
 ## Sign-in page pictures
 
-The administrator and zonal pastors upload a background and up to four gallery pictures from
-*Administración → Imágenes del inicio de sesión*. Pictures are validated, shrunk and stored through the same
+The administrator and zonal pastors upload a background and up to twelve gallery pictures (four are shown at
+a time) from *Administración → Imágenes del ingreso*. Pictures are validated, shrunk and stored through the same
 storage backend as the receipts, so production needs `STORAGE_BACKEND=cloudinary` (with the in-memory
 backend they disappear when the server restarts). They are served publicly by the API at
 `/api/public/login-images/<id>/file`; the Cloudinary assets themselves stay private. Without pictures the
@@ -132,7 +130,8 @@ file, compresses it, encrypts it (AES-256-GCM) and uploads it to the zone's Goog
 - Set `BACKUP_PASSPHRASE` in Vercel **and keep a copy somewhere else** (password manager). Without it a
   backup cannot be opened. If it is empty, `SECRET_KEY` is used.
 - Receipts are not included: they are in Cloudinary or in the Drive archive.
-- Old backups are not deleted automatically; remove the old ones from Drive from time to time.
+- The newest 30 are kept (`BACKUP_KEEP`); older ones are deleted. *Estado del sistema* turns red after two
+  days without a backup.
 - `API_URL` (GitHub secret) must be the bare address, e.g. `https://ministerial-reports-api.vercel.app`.
   The workflow fails (red) on any non-2xx answer and when no backup was made.
 - To restore into a **new, empty** database (same schema, run `alembic upgrade head` first), point

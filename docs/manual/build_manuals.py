@@ -278,7 +278,7 @@ PASTOR = [
         [
             "• <b>Meses anteriores:</b> para meses previos al sistema. Escribes solo los totales (diezmos, ofrendas y gastos) de cada mes y los guardas.",
             "• <b>Accesos:</b> si llegaste hace poco a la iglesia y no ves informes anteriores, aquí eliges el mes y pides autorización al pastor zonal.",
-            "• <b>Directorio:</b> las personas que diezman en tu iglesia (nombre, cédula, dirección). Solo tu iglesia puede verlas. Puedes agregar, editar, activar o desactivar personas y descargar la lista en Excel.",
+            "• <b>Directorio:</b> las personas que diezman en tu iglesia (nombre, cédula, dirección). Las ve tu iglesia y, solo para consulta, el pastor zonal. Puedes agregar, editar, activar o desactivar personas y descargar la lista en Excel.",
         ],
         "pastor-directory",
         "Directorio de la iglesia.",

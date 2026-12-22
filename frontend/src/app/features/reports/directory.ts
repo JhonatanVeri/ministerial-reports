@@ -39,7 +39,7 @@ import { LoadState, Loading } from '../../shared/loading';
       <p class="hint">
         {{
           canEdit()
-            ? 'Las personas de este directorio solo son visibles para esta iglesia (Ley 1581 de 2012).'
+            ? 'Las personas de este directorio las ven el pastor de la iglesia y, en modo lectura, el pastor zonal (Ley 1581 de 2012).'
             : 'Consulta de solo lectura: lo administra el pastor de cada iglesia. Los datos personales se tratan según la Ley 1581 de 2012.'
         }}
       </p>
