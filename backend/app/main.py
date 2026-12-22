@@ -41,6 +41,16 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
+    @app.middleware("http")
+    async def security_headers(request, call_next):
+        response = await call_next(request)
+        # The API only serves data: never sniffed as another type, never kept by shared caches
+        # (endpoints that choose their own caching, like the public login images, keep it).
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
     @app.get("/api/health", tags=["system"])
     def health() -> dict[str, str]:
         # Lightweight on purpose: the PWA calls it to wake the backend up.
