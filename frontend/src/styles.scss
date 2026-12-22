@@ -343,7 +343,7 @@ table {
   }
 }
 tr.missing td {
-  color: #777;
+  color: #5f6470;
 }
 dl {
   display: grid;
@@ -426,7 +426,7 @@ dl {
   }
   &[data-s='missing'] {
     background: #f1f2f4;
-    color: #747a88;
+    color: #5b6171;
   }
 }
 .error {

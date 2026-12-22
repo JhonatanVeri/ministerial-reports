@@ -67,7 +67,7 @@ import { Icon } from '../../shared/icon';
           </form>
           <p><a routerLink="/login">Ir al inicio de sesión</a></p>
         </main>
-        <div class="divider cross"><span>✝</span></div>
+        <div class="divider cross" aria-hidden="true"><span>✝</span></div>
       </div>
     </div>
   `,

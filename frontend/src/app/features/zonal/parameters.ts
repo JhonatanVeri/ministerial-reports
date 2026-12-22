@@ -135,7 +135,7 @@ const DEFAULT_PARAMS = [
               <th>Aplica a</th>
               <th>Desde</th>
               <th>Hasta</th>
-              <th></th>
+              <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody>

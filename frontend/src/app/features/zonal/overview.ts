@@ -37,7 +37,7 @@ import { LoadState, Loading } from '../../shared/loading';
             <th>Pastor</th>
             <th>Estado</th>
             <th>Retraso</th>
-            <th></th>
+            <th><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>

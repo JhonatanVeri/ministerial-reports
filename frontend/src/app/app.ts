@@ -158,7 +158,7 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
               }
             </div>
           </header>
-          <div class="content"><router-outlet /></div>
+          <main class="content" id="contenido"><router-outlet /></main>
         </div>
       </div>
     } @else {
@@ -196,6 +196,12 @@ export class App {
         this.open.set(false);
         this.panel.set(null);
         this.pending.refresh();
+        // a table wider than the screen scrolls sideways: keyboard users must be able to reach it
+        setTimeout(() => {
+          document.querySelectorAll<HTMLElement>('main table').forEach((t) => {
+            if (t.scrollWidth > t.clientWidth + 1) t.setAttribute('tabindex', '0');
+          });
+        }, 600);
       });
     effect(() => {
       this.auth.user();

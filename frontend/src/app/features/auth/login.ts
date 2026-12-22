@@ -126,7 +126,7 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
             </div>
           }
         </main>
-        <div class="divider cross"><span>✝</span></div>
+        <div class="divider cross" aria-hidden="true"><span>✝</span></div>
       </div>
       <aside class="strip" aria-hidden="true">
         <svg width="0" height="0" focusable="false">
