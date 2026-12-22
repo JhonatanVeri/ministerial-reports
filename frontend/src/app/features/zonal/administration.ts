@@ -159,7 +159,7 @@ import { LoadState, Loading } from '../../shared/loading';
               <th>Iglesia</th>
               <th>Correo</th>
               <th>Teléfono</th>
-              <th></th>
+              <th><span class="sr-only">Acciones</span></th>
             </tr>
           </thead>
           <tbody>

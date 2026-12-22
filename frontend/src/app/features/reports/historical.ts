@@ -69,7 +69,7 @@ import { LoadState, Loading } from '../../shared/loading';
             <th>Ofrendas</th>
             <th>Gastos</th>
             <th>Total entradas</th>
-            <th></th>
+            <th><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
@@ -83,6 +83,7 @@ import { LoadState, Loading } from '../../shared/loading';
                   step="1"
                   [name]="'t' + r.period"
                   [attr.name]="'t' + r.period"
+                  [attr.aria-label]="'Diezmos de ' + r.label"
                   [(ngModel)]="r.tithes"
                   [disabled]="!canEdit()"
                 />
@@ -94,6 +95,7 @@ import { LoadState, Loading } from '../../shared/loading';
                   step="1"
                   [name]="'o' + r.period"
                   [attr.name]="'o' + r.period"
+                  [attr.aria-label]="'Ofrendas de ' + r.label"
                   [(ngModel)]="r.offerings"
                   [disabled]="!canEdit()"
                 />
@@ -105,6 +107,7 @@ import { LoadState, Loading } from '../../shared/loading';
                   step="1"
                   [name]="'e' + r.period"
                   [attr.name]="'e' + r.period"
+                  [attr.aria-label]="'Gastos de ' + r.label"
                   [(ngModel)]="r.total_expenses"
                   [disabled]="!canEdit()"
                 />

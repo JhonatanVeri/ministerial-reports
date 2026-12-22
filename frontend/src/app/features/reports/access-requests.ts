@@ -54,7 +54,7 @@ import { LoadState, Loading } from '../../shared/loading';
             <th>Mes</th>
             <th>Estado</th>
             <th>Solicitada</th>
-            <th></th>
+            <th><span class="sr-only">Acciones</span></th>
           </tr>
         </thead>
         <tbody>
