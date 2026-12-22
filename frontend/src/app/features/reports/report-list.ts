@@ -1,4 +1,6 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import { catchError, from, map, tap, throwError } from 'rxjs';
+import { OfflineCache } from '../../core/offline-cache';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -24,6 +26,12 @@ import { LoadState, Loading } from '../../shared/loading';
       [subtitle]="load$.ready() ? (reports().length === 1 ? '1 informe' : reports().length + ' informes') : ''"
     />
     @if (load$.ready()) {
+      @if (offlineSince(); as when) {
+        <p class="obs" role="note">
+          Sin conexión: ves la lista guardada en este dispositivo ({{ when }}). Puedes abrir tus informes y seguir
+          escribiendo.
+        </p>
+      }
       <label class="inline-field"
         >Mes del reporte <input data-tour="month" type="month" name="month" [(ngModel)]="month"
       /></label>
@@ -116,6 +124,9 @@ export class ReportList {
   load$ = new LoadState();
   private api = inject(ApiService);
   private router = inject(Router);
+  private cache = inject(OfflineCache);
+  /** Set when the list on screen is the copy kept on this device. */
+  offlineSince = signal<string | null>(null);
   user = inject(AuthService).user;
   month = previousMonth().slice(0, 7);
   get period() {
@@ -136,7 +147,22 @@ export class ReportList {
     this.api.churches().subscribe((c) => this.churches.set(c));
     this.api
       .reports()
-      .pipe(this.load$.track())
+      .pipe(
+        tap((list) => this.cache.put('report-list:' + this.user()?.id, list)),
+        // no connection: the list last seen on this device, so a draft can still be opened
+        catchError((e) =>
+          e.status === 0
+            ? from(this.cache.get<ReportListItem[]>('report-list:' + this.user()?.id)).pipe(
+                map((kept) => {
+                  if (!kept) throw e;
+                  this.offlineSince.set(new Date(kept.savedAt).toLocaleString('es-CO'));
+                  return kept.value;
+                }),
+              )
+            : throwError(() => e),
+        ),
+        this.load$.track(),
+      )
       .subscribe({ next: (r) => this.reports.set(r), error: () => undefined });
   }
 

@@ -287,6 +287,31 @@ def main() -> None:
         page.goto(draft_url)
         page.wait_for_load_state("networkidle")
 
+        step("pastor keeps working without a connection and it syncs when it returns")
+        page.click("a[title=Reportes]")  # the list is seen online once, so it is kept on the device
+        expect(page.locator("a:has-text('Abrir')").first).to_be_visible()
+        page.click("a:has-text('Abrir')")
+        expect(page.locator("h1")).to_contain_text("La Laguna")  # the report is kept as well
+        page.click("a[title=Reportes]")
+        expect(page.locator("a:has-text('Abrir')").first).to_be_visible()
+        page.context.set_offline(True)
+        expect(page.locator(".offline-bar")).to_be_visible()
+        page.click("a:has-text('Abrir')")
+        expect(page.locator("text=Sin conexión: ves la última copia")).to_be_visible()
+        page.fill("input[name=place]", "La Laguna Alta")
+        expect(page.locator(".state")).to_contain_text("Cambios sin guardar")
+        page.click("a[title=Reportes]")
+        expect(page.locator("text=Sin conexión: ves la lista guardada")).to_be_visible()
+        page.click("a:has-text('Abrir')")
+        expect(page.locator("input[name=place]")).to_have_value("La Laguna Alta")  # the typed text is still there
+        page.screenshot(path=f"{SHOTS}/02c-offline.png")
+        page.context.set_offline(False)
+        expect(page.locator(".state")).to_contain_text("Todo guardado")  # sent by itself on reconnect
+        expect(page.locator(".offline-bar")).to_have_count(0)
+        page.reload()
+        page.wait_for_load_state("networkidle")
+        expect(page.locator("input[name=place]")).to_have_value("La Laguna Alta")
+
         step("pastor attaches a receipt and sends the report")
         with open(f"{SHOTS}/receipt.jpg", "wb") as f:
             f.write(b"\xff\xd8\xff\xe0" + b"0" * 300)
