@@ -95,7 +95,7 @@ describe('ReportForm', () => {
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Iglesia La Laguna');
-    expect(text).toContain('2026-11');
+    expect(text).toContain('Noviembre de 2026');
     expect(text).toContain('800.000'); // total entradas
     expect(text).toContain('612.000'); // balance en caja
   });

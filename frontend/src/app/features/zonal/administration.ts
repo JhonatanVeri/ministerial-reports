@@ -208,7 +208,7 @@ import { LoadState, Loading } from '../../shared/loading';
           <h2>Soporte de cuentas</h2>
           <p class="hint">
             Desbloquea cuentas, reenvía invitaciones, edita datos o desactiva y reactiva cuentas. No da acceso a ningún
-            reporte.
+            informe.
           </p>
           <div class="toolbar">
             <input
@@ -516,7 +516,7 @@ import { LoadState, Loading } from '../../shared/loading';
           <p class="hint">Los campos con <b class="req">*</b> son obligatorios.</p>
           <p class="hint">
             Cada pastor usa su propio correo. El titular es uno por iglesia; el encargado es temporal. "Desde" es el día
-            que llegó a la iglesia (si lo dejas vacío, hoy): solo puede abrir reportes desde ese mes.
+            que llegó a la iglesia (si lo dejas vacío, hoy): solo puede abrir informes desde ese mes.
           </p>
           <div class="form">
             <label

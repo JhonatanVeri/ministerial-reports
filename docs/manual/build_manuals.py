@@ -172,7 +172,7 @@ HELP = (
 PASTOR = [
     ENTER,
     (
-        "Tu pantalla de inicio: «Reportes»",
+        "Tu pantalla de inicio: «Informes»",
         [
             "Aquí entregas el informe mensual de tu iglesia. Arriba eliges el <b>mes</b>; debajo aparece una tarjeta con lo que falta:",
             "• <b>Amarilla:</b> falta crear o entregar el informe. Te dice qué falta (por ejemplo, registrar un culto o que los diezmos no coinciden con los donantes) y la fecha de vencimiento.",
@@ -186,7 +186,7 @@ PASTOR = [
     (
         "Crear el informe del mes",
         [
-            "Elige el mes y pulsa <b>«Nuevo reporte»</b> para empezar en blanco, o <b>«Nuevo copiando el anterior»</b> para ahorrar digitación: copia los donantes y los gastos del mes anterior (los cultos se escriben cada mes).",
+            "Elige el mes y pulsa <b>«Nuevo informe»</b> para empezar en blanco, o <b>«Nuevo copiando el anterior»</b> para ahorrar digitación: copia los donantes y los gastos del mes anterior (los cultos se escriben cada mes).",
         ],
         "pastor-todo",
         "Los dos botones para crear el informe.",

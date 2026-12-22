@@ -2005,6 +2005,11 @@ input[type='file'] {
   li {
     margin: 0.2rem 0;
   }
+  a.action {
+    display: flex;
+    width: fit-content;
+    margin-top: 0.4rem;
+  }
   &.todo-ok {
     border-color: #bfe0c8;
     border-left-color: #2e8b57;

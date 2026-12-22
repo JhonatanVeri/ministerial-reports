@@ -15,6 +15,7 @@ function previousMonth(): string {
   return new Date(d.getFullYear(), d.getMonth() - 1, 1).toISOString().slice(0, 7) + '-01';
 }
 import { LoadState, Loading } from '../../shared/loading';
+import { capitalize, dayName, monthName } from '../../shared/dates';
 
 @Component({
   selector: 'app-report-list',
@@ -22,7 +23,7 @@ import { LoadState, Loading } from '../../shared/loading';
   template: `
     <app-page-header
       icon="calendar"
-      heading="Mis reportes"
+      heading="Mis informes"
       [subtitle]="load$.ready() ? (reports().length === 1 ? '1 informe' : reports().length + ' informes') : ''"
     />
     @if (load$.ready()) {
@@ -33,7 +34,7 @@ import { LoadState, Loading } from '../../shared/loading';
         </p>
       }
       <label class="inline-field"
-        >Mes del reporte <input data-tour="month" type="month" name="month" [(ngModel)]="month"
+        >Mes del informe <input data-tour="month" type="month" name="month" [(ngModel)]="month"
       /></label>
       @for (church of churches(); track church.id) {
         <section class="card">
@@ -53,12 +54,21 @@ import { LoadState, Loading } from '../../shared/loading';
               }
             </div>
           }
-          <button data-tour="new-report" (click)="create(church, false)">
-            <app-icon name="plus" /> Nuevo reporte ({{ month }})
-          </button>
-          <button class="secondary" (click)="create(church, true)">
-            <app-icon name="file" /> Nuevo copiando el anterior
-          </button>
+          <div data-tour="new-report">
+            @if (existing(church); as e) {
+              <p class="hint">El informe de {{ monthName(month) }} ya está creado. Para hacer otro, cambia el mes.</p>
+              @if (isZonal() && e.id) {
+                <a class="action" [routerLink]="['/reports', e.id]"><app-icon name="eye" /> Abrir el informe</a>
+              }
+            } @else {
+              <button (click)="create(church, false)">
+                <app-icon name="plus" /> Nuevo informe ({{ monthName(month) }})
+              </button>
+              <button class="secondary" (click)="create(church, true)">
+                <app-icon name="file" /> Nuevo copiando el anterior
+              </button>
+            }
+          </div>
         </section>
       }
       <div class="toolbar">
@@ -90,14 +100,14 @@ import { LoadState, Loading } from '../../shared/loading';
               <td data-label="Iglesia" [style.view-transition-name]="opened() === r.id ? 'report-title' : null">
                 {{ r.church_name }}
               </td>
-              <td data-label="Mes">{{ r.period.slice(0, 7) }}</td>
+              <td data-label="Mes">{{ capitalize(monthName(r.period)) }}</td>
               <td data-label="Estado">
                 <app-status [status]="r.status" />
                 @if (r.late_days > 0) {
                   <span class="late">({{ r.late_days }} días de retraso)</span>
                 }
               </td>
-              <td data-label="Vence">{{ r.due_date }}</td>
+              <td data-label="Vence">{{ r.due_date ? dayName(r.due_date) : '' }}</td>
               <td>
                 <a class="action" [routerLink]="['/reports', r.id]" (click)="opened.set(r.id)"
                   ><app-icon name="eye" /> Abrir</a
@@ -109,7 +119,7 @@ import { LoadState, Loading } from '../../shared/loading';
             </tr>
           } @empty {
             <tr>
-              <td colspan="5">Aún no hay reportes.</td>
+              <td colspan="5">Aún no hay informes.</td>
             </tr>
           }
         </tbody>
@@ -122,6 +132,9 @@ import { LoadState, Loading } from '../../shared/loading';
 })
 export class ReportList {
   load$ = new LoadState();
+  monthName = monthName;
+  dayName = dayName;
+  capitalize = capitalize;
   private api = inject(ApiService);
   private router = inject(Router);
   private cache = inject(OfflineCache);
@@ -188,20 +201,25 @@ export class ReportList {
     const period = this.period;
     const r = this.reports().find((x) => x.church_id === church.id && x.period === period && x.id);
     const due = r?.due_date ?? null;
-    const dueText = due ? ` Vence el ${due}.` : '';
+    const dueText = due ? ` Vence el ${dayName(due)}.` : '';
     if (!r) {
       return {
-        title: `Falta crear el informe de ${this.month}.${dueText}`,
-        items: ['Pulsa «Nuevo reporte» (o «Nuevo copiando el anterior» para ahorrar digitación).'],
+        title: `Falta crear el informe de ${monthName(period)}.${dueText}`,
+        items: ['Pulsa «Nuevo informe» (o «Nuevo copiando el anterior» para ahorrar digitación).'],
         ok: false,
         link: null,
       };
     }
     if (r.status === 'submitted') {
-      return { title: `Enviado: ${this.month} espera la revisión del pastor zonal.`, items: [], ok: true, link: r.id };
+      return {
+        title: `Enviado: ${monthName(period)} espera la revisión del pastor zonal.`,
+        items: [],
+        ok: true,
+        link: r.id,
+      };
     }
     if (r.status === 'received') {
-      return { title: `Recibido: ${this.month} está completo. ¡Gracias!`, items: [], ok: true, link: r.id };
+      return { title: `Recibido: ${monthName(period)} está completo. ¡Gracias!`, items: [], ok: true, link: r.id };
     }
     const items: string[] = [];
     if (r.status === 'returned') items.push('El pastor zonal dejó observaciones: corrígelas y vuelve a enviar.');
@@ -214,16 +232,20 @@ export class ReportList {
         items.push('Las ofrendas de los cultos no coinciden con «Ofrendas varias».');
     }
     items.push('Cuando todo esté listo, pulsa «Enviar al pastor zonal».');
-    return { title: `Falta entregar el informe de ${this.month}.${dueText}`, items, ok: false, link: r.id };
+    return { title: `Falta entregar el informe de ${monthName(period)}.${dueText}`, items, ok: false, link: r.id };
   }
 
   isZonal = computed(() => this.user()?.role !== 'pastor');
+  /** The report of the chosen month, if the church already has one. */
+  existing(church: Church): ReportListItem | undefined {
+    return this.reports().find((x) => x.church_id === church.id && x.period === this.period && x.status !== 'missing');
+  }
   async remove(r: ReportListItem) {
     if (!r.id) return;
     const id = r.id;
     const yes = await this.dialogs.confirm({
       title: 'Eliminar informe',
-      message: `Se borrará el borrador de ${r.church_name} (${r.period.slice(0, 7)}) con sus comprobantes. Solo se pueden eliminar informes que nunca se enviaron. Esto no se puede deshacer.`,
+      message: `Se borrará el borrador de ${r.church_name} (${monthName(r.period)}) con sus comprobantes. Solo se pueden eliminar informes que nunca se enviaron. Esto no se puede deshacer.`,
       confirmLabel: 'Eliminar',
       danger: true,
     });
@@ -248,7 +270,7 @@ export class ReportList {
       error: (e) => {
         const existing = this.reports().find((x) => x.church_id === church.id && x.period === this.period);
         if (e.status === 409 && existing?.id) this.router.navigate(['/reports', existing.id]);
-        else this.dialogs.error(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo crear el reporte.');
+        else this.dialogs.error(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo crear el informe.');
       },
     });
   }

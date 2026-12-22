@@ -23,7 +23,7 @@ import { LoadState, Loading } from '../../shared/loading';
       [subtitle]="churchName() || zone()?.name || ''"
     />
     @if (load$.ready()) {
-      <p class="hint">Un reporte enviado se abre después de marcarlo como recibido.</p>
+      <p class="hint">Un informe enviado se abre después de marcarlo como recibido.</p>
       <section class="card">
         <label
           ><span class="title-icon"><app-icon name="calendar" /> <strong>Mes</strong></span>
@@ -69,10 +69,10 @@ import { LoadState, Loading } from '../../shared/loading';
       @if (consolidated(); as c) {
         <section class="card">
           <h2 data-tour="consolidated" class="title-icon">
-            <app-icon name="file" /> Consolidado de la zona (reportes recibidos)
+            <app-icon name="file" /> Consolidado de la zona (informes recibidos)
           </h2>
           <dl>
-            <dt>Reportes recibidos</dt>
+            <dt>Informes recibidos</dt>
             <dd>{{ c.counts['received'] }} de {{ c.counts['total'] }}</dd>
             <dt>Diezmos</dt>
             <dd>{{ m(c.totals['tithes']) }}</dd>
@@ -92,14 +92,14 @@ import { LoadState, Loading } from '../../shared/loading';
             <dd>{{ c.totals['converts'] }}</dd>
           </dl>
           <p class="note">
-            <app-icon name="info" /> Solo suma los reportes que ya marcaste como recibidos, con su última versión
+            <app-icon name="info" /> Solo suma los informes que ya marcaste como recibidos, con su última versión
             enviada.
           </p>
         </section>
       }
       <p class="summary-line">
         <app-icon name="check" /> Recibidos: {{ count('received') }} · Enviados por revisar: {{ count('submitted') }} ·
-        Sin reporte:
+        Sin informe:
         {{ count('missing') }}
       </p>
       @if (returning(); as r) {
@@ -163,7 +163,7 @@ export class Overview {
     if (!yes) return;
     this.api.receive(r.id!).subscribe({
       next: () => {
-        this.dialogs.success(`Reporte de ${r.church_name} recibido.`);
+        this.dialogs.success(`Informe de ${r.church_name} recibido.`);
         this.refresh();
         this.pending.refresh();
       },
@@ -184,7 +184,7 @@ export class Overview {
         this.refresh();
         this.pending.refresh();
       },
-      error: () => this.dialogs.error('No se pudo devolver el reporte.'),
+      error: () => this.dialogs.error('No se pudo devolver el informe.'),
     });
   }
   change(value: string) {

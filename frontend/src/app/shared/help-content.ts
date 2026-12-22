@@ -42,7 +42,7 @@ const MENU = 'El menú está a la izquierda; en el celular se abre con el botón
 export const TOURS: Record<Role, TourStep[]> = {
   pastor: [
     { title: 'Bienvenido', text: `Te muestro, paso a paso, dónde está cada cosa. ${MENU}` },
-    section('/', 'Sección «Reportes»', 'Aquí entregas el informe mensual de tu iglesia.'),
+    section('/', 'Sección «Informes»', 'Aquí entregas el informe mensual de tu iglesia.'),
     inside('/', 'month', 'Elige el mes', 'Escoge de qué mes es el informe que vas a hacer.'),
     inside(
       '/',

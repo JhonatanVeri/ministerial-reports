@@ -29,6 +29,7 @@ import {
   Service,
   money,
 } from '../../core/models';
+import { capitalize, monthName } from '../../shared/dates';
 
 const MOVEMENTS: [string, string][] = [
   ['converts', 'Convertidos'],
@@ -51,7 +52,7 @@ const MOVEMENTS: [string, string][] = [
   imports: [Loading, FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
   template: `
     @if (report(); as r) {
-      <app-page-header icon="file" [heading]="r.church_name + ' · ' + r.period.slice(0, 7)">
+      <app-page-header icon="file" [heading]="r.church_name + ' · ' + capitalize(monthName(r.period))">
         <app-status [status]="r.status" />
       </app-page-header>
       <p>
@@ -382,6 +383,8 @@ const MOVEMENTS: [string, string][] = [
   `,
 })
 export class ReportForm {
+  monthName = monthName;
+  capitalize = capitalize;
   private host: ElementRef<HTMLElement> = inject(ElementRef);
   private api = inject(ApiService);
   private id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
@@ -616,7 +619,7 @@ export class ReportForm {
     if (!this.complete(sendProblems(r.document))) return;
     const yes = await this.dialogs.confirm({
       title: 'Enviar al pastor zonal',
-      message: `Se enviará el informe de ${r.period.slice(0, 7)}. Revisa que los datos estén completos.`,
+      message: `Se enviará el informe de ${monthName(r.period)}. Revisa que los datos estén completos.`,
       confirmLabel: 'Enviar',
     });
     if (!yes) return;
