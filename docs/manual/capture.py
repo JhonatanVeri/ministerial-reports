@@ -72,7 +72,7 @@ with sync_playwright() as p:
     ctx, page = session("pastor@e2e.org")
     page.fill("input[name=month]", "2026-12")
     shot(page, "pastor-home")
-    create = page.locator("button:has-text('Nuevo copiando el anterior')")
+    create = page.locator("[data-tour=new-report] button").last
     page.wait_for_load_state("networkidle")
     if create.count():
         create.click()
