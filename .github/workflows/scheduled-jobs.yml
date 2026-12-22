@@ -76,6 +76,6 @@ jobs:
           cat response.txt; echo
           case "$code" in 2*) ;; *) echo "::error::The API answered HTTP $code"; exit 1 ;; esac
           if grep -q '"status":"skipped"' response.txt; then
-            echo "::error::No backup was made: connect a Google Drive in Parámetros."
+            echo "::error::No backup was made: connect a Google Drive in Administración → Zonas."
             exit 1
           fi

@@ -6,3 +6,6 @@ sees the last *sent* snapshot, never live edits. A new pastor sees the directory
 reports from their arrival month, unless the zonal approves an access request. Creating a report for a
 month before arrival is rejected so nobody creates what they cannot open. All of this is centralised in
 `services/access.py` and `services/reports.py`.
+
+**Update (2026-12):** at the client's request the zonal pastor can also list and export (never change) the
+directory of the churches in the zone.

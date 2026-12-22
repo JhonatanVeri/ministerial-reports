@@ -3,6 +3,9 @@
 Sistema de reportes mensuales, zona sur, Distrito Nororiente. Prioridad **Alta** = debe resolverse
 antes de construir. *(Propuesta: …)* = lo que el equipo propone y solo hay que confirmar.
 
+> **Respondido (diciembre de 2026):** pregunta 4: 10 % distrito, 1 % finca y día límite 5, editables por el
+> zonal. Pregunta 20: el zonal puede consultar (sin modificar) el directorio completo de las iglesias de su zona.
+
 ## A. Formatos oficiales y alcance (Alta)
 
 1. **Plantilla anterior:** el primer Excel era un archivo equivocado ("Distrito Montaña", con nómina,
@@ -76,7 +79,7 @@ antes de construir. *(Propuesta: …)* = lo que el equipo propone y solo hay que
 
 - Cada pastor tiene correo propio; notificaciones solo por correo.
 - Sin registro público: el zonal crea cuentas y el pastor activa con un enlace.
-- Verificación en dos pasos para zonal y administrador.
+- Verificación en dos pasos por código al correo, activable por rol (sin aplicaciones ni códigos QR).
 - Un pastor por iglesia, salvo el caso especial del encargado.
 - Flujo con observaciones del zonal (también sobre documentos); reporte devuelto vuelve a ser
   editable.

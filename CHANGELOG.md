@@ -1,0 +1,22 @@
+# Changelog
+
+Dates are those of the release to production.
+
+## 2026-12
+
+### Added
+- E-mailed 6-digit sign-in code, chosen per role by the administrator (replaces the authenticator app and QR).
+- Google Drive connected by the administrator; daily encrypted backup keeps the newest 30.
+- `GET /api/health/schema` and a deploy that fails loudly when migrations cannot run.
+- Cross-fade, blur-up pictures, receipt viewer with zoom, shared-element title when opening a report.
+- Zonal pastor: read-only directory of the churches in the zone.
+- Pastor home: card with what is still missing to deliver.
+- Parameters show the initial 10 %, 1 % and day 5 with a button to change them.
+- Reports and the report list can be read without a connection; offline banner.
+- "Not spam" note in invitation, password and code e-mails; logo embedded in the e-mails.
+- User manual generator for the three roles.
+
+### Fixed
+- Spacing of lists, forms and buttons; accessibility findings (landmarks, names, contrast, keyboard).
+- Typos in the official report: Jurídica, Reintegrados, Jóvenes, Reunión.
+- Security headers on API responses.

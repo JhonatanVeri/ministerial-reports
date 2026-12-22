@@ -14,7 +14,7 @@ abierto en [`client-questionnaire.md`](client-questionnaire.md) y debe permanece
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| Administrador (superadministrador) | Crea zonas, iglesias y cuentas de pastor zonal. Es transferible; probablemente del distrito. |
+| Administrador (superadministrador) | Crea zonas y cuentas de pastor zonal, ayuda con las cuentas, define la seguridad y conecta Google Drive. No ve reportes ni directorios. Es transferible; probablemente del distrito. |
 | Pastor zonal | Ve solo las iglesias de su zona, parametriza, revisa reportes y devuelve observaciones. **No modifica reportes.** |
 | Pastor | Titular de una iglesia (uno por iglesia) o encargado de una iglesia vacante. |
 
@@ -49,9 +49,9 @@ social del pastor, reserva de prestaciones, otros.
 
 - Entradas = diezmos + ofrendas. **Balance en caja** = balance anterior + entradas − gastos.
 - El balance de un mes pasa solo como balance anterior del siguiente (el primero se digita a mano).
-- Porcentaje al distrito y a finca: del ejemplo oficial se deduce 10 % y 1 % de las entradas con
-  redondeo hacia abajo (a miles y a centenas). **[por confirmar]** Por eso son parámetros con
-  vigencia por fecha y redondeo configurable.
+- Porcentaje al distrito y a finca: **10 % y 1 %** de las entradas, confirmados por el cliente, con
+  redondeo hacia abajo (a miles y a centenas). Día límite: **5**. Son los valores iniciales del sistema
+  y el zonal puede cambiarlos desde el mes que indique.
 - Total de miembros: calculado por el sistema. **[por confirmar la fórmula]**
 
 ### Validaciones
@@ -71,7 +71,9 @@ social del pastor, reserva de prestaciones, otros.
 
 - Cada iglesia es independiente: **no hay tabla global de personas**. Una persona puede diezmar en
   dos iglesias y ninguna ve la otra.
-- El directorio pertenece a la iglesia. El zonal ve solo a quienes diezmaron ese mes.
+- El directorio pertenece a la iglesia y solo su pastor lo modifica. El zonal puede **consultar y
+  descargar** el directorio de las iglesias de su zona, sin cambiarlo (decidido en diciembre de 2026;
+  antes solo veía a quienes diezmaban en el mes).
 - Pastor nuevo: ve directorio y rubros (sueldo sin valor) pero no reportes anteriores ni precarga del
   mes anterior; puede solicitar al zonal ver uno o dos reportes previos.
 - Aviso en pantalla sobre datos sensibles y Ley 1581 de 2012. La autorización de los diezmadores se
@@ -80,5 +82,16 @@ social del pastor, reserva de prestaciones, otros.
 ## Comprobantes
 
 Foto o PDF ligados a un ingreso o egreso. El pastor puede eliminar un archivo equivocado y se borra
-de inmediato (queda constancia en el historial). Archivo a largo plazo en Google Drive por zona
-(pendiente). Plazo de retención **[por confirmar]**.
+de inmediato (queda constancia en el historial). Los de más de 90 días se archivan en el Google Drive
+de la zona, que conecta el administrador. Plazo de retención **[por confirmar]**.
+
+## Ingreso y seguridad
+
+- Correo y contraseña; el administrador puede exigir además un código de 6 dígitos enviado al correo, por
+  rol. No se usan aplicaciones de autenticación ni códigos QR.
+- Una sola sesión por cuenta. Cinco intentos fallidos bloquean la cuenta 15 minutos.
+
+## Sin conexión
+
+El pastor puede seguir escribiendo en un informe abierto y volver a leer los que vio antes; se envía al
+volver internet. Crear, enviar y descargar necesitan conexión.

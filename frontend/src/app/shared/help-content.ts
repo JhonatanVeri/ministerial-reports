@@ -66,7 +66,11 @@ export const TOURS: Record<Role, TourStep[]> = {
     ),
     section('/access', 'Sección «Accesos»', 'Si eres nuevo, aquí pides ver informes anteriores.'),
     inside('/access', 'request-access', 'Pide el acceso', 'Elige el mes y envía la solicitud al pastor zonal.'),
-    section('/directory', 'Sección «Directorio»', 'Las personas que diezman. Solo tu iglesia puede verlas.'),
+    section(
+      '/directory',
+      'Sección «Directorio»',
+      'Las personas que diezman. Las ven tu iglesia y, solo para consulta, el pastor zonal.',
+    ),
     inside('/directory', 'add-person', 'Agrega una persona', 'Con su nombre y cédula; la dirección es opcional.'),
     END,
   ],
