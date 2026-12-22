@@ -7,7 +7,7 @@ import { Icon } from './icon';
   selector: 'app-page-header',
   imports: [Icon],
   template: `
-    <header class="page-head">
+    <div class="page-head">
       <span class="page-icon"><app-icon [name]="icon()" /></span>
       <div class="page-title">
         <h1>{{ heading() }}</h1>
@@ -16,7 +16,7 @@ import { Icon } from './icon';
         }
       </div>
       <div class="page-actions"><ng-content /></div>
-    </header>
+    </div>
   `,
 })
 export class PageHeader {
