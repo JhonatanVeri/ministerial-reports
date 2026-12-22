@@ -3,6 +3,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } fro
 import { filter } from 'rxjs';
 import { AuthService } from './core/auth.service';
 import { PendingService } from './core/pending';
+import { Online } from './core/online';
 import { DialogHost } from './shared/dialogs';
 import { Icon } from './shared/icon';
 import { GlobalSearch } from './shared/search';
@@ -158,6 +159,12 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
               }
             </div>
           </header>
+          @if (!online.online()) {
+            <p class="offline-bar" role="status">
+              Sin conexión. Puedes seguir escribiendo en los informes abiertos: se guarda en este dispositivo y se envía
+              al volver internet.
+            </p>
+          }
           <main class="content" id="contenido"><router-outlet /></main>
         </div>
       </div>
@@ -180,6 +187,7 @@ export class App {
 
   auth = inject(AuthService);
   pending = inject(PendingService);
+  online = inject(Online);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
   open = signal(false);
   panel = signal<'bell' | 'user' | null>(null);

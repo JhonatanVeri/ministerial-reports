@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
 import { DraftStore } from '../../core/draft-store';
+import { OfflineCache } from '../../core/offline-cache';
 import { TourService } from '../../shared/tour';
 import { reportProblems, sendProblems } from './report-check';
 import { liveTotals, nextSunday } from './report-help';
@@ -73,6 +74,12 @@ const MOVEMENTS: [string, string][] = [
             }
           </p>
         }
+      }
+      @if (cachedAt(); as when) {
+        <p class="obs" role="note">
+          Sin conexión: ves la última copia guardada en este dispositivo ({{ when }}). Puedes seguir escribiendo; los
+          cambios se enviarán al volver internet.
+        </p>
       }
       @if (unsynced()) {
         <p class="obs" role="note">Tienes cambios guardados en este dispositivo que aún no están en el servidor.</p>
@@ -404,6 +411,9 @@ export class ReportForm {
   }
   eventLabel = (t: string) => EVENT_LABEL[t] ?? t;
   private drafts = inject(DraftStore);
+  private cache = inject(OfflineCache);
+  /** When set, the report on screen is the last copy kept on this device (saved at that time). */
+  cachedAt = signal<string | null>(null);
   private uploads = inject(UploadQueue);
   private tour = inject(TourService);
   observation = '';
@@ -485,29 +495,40 @@ export class ReportForm {
 
   private load() {
     this.api.report(this.id).subscribe({
-      next: async (r) => {
-        const draft = r.editable ? await this.drafts.usable(r.id, r.version) : null;
-        this.markSaved(r);
-        if (draft) {
-          r.document = draft.document;
-          this.unsynced.set(true);
-        }
-        this.report.set(r);
-        if (r.editable) {
-          this.tour.offer('report');
-          // only a convenience: without it the names are typed by hand
-          this.api.directory(r.church_id).subscribe({ next: (p) => this.people.set(p), error: () => undefined });
-        }
-        this.uploads.flush(r.id).then((n) => {
-          if (n > 0) this.loadFiles();
-        });
+      next: (r) => {
+        this.cache.put('report:' + r.id, r);
+        void this.show(r);
       },
-      error: (e) => {
-        this.load$.failed.set(e.status);
+      error: async (e) => {
+        // no connection: the last copy opened on this device is shown instead of an error
+        const kept = e.status === 0 ? await this.cache.get<Report>('report:' + this.id) : null;
+        if (!kept) {
+          this.load$.failed.set(e.status);
+          return;
+        }
+        this.cachedAt.set(new Date(kept.savedAt).toLocaleString('es-CO'));
+        void this.show(kept.value);
       },
     });
     this.loadFiles();
     this.api.observations(this.id).subscribe({ next: (o) => this.observations.set(o), error: () => undefined });
+  }
+  private async show(r: Report) {
+    const draft = r.editable ? await this.drafts.usable(r.id, r.version) : null;
+    this.markSaved(r);
+    if (draft) {
+      r.document = draft.document;
+      this.unsynced.set(true);
+    }
+    this.report.set(r);
+    if (r.editable) {
+      this.tour.offer('report');
+      // only a convenience: without it the names are typed by hand
+      this.api.directory(r.church_id).subscribe({ next: (p) => this.people.set(p), error: () => undefined });
+    }
+    this.uploads.flush(r.id).then((n) => {
+      if (n > 0) this.loadFiles();
+    });
   }
   private ok(text: string) {
     this.dialogs.success(text);
