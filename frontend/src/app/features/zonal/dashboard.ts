@@ -10,6 +10,7 @@ import { Icon } from '../../shared/icon';
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 import { PageHeader } from '../../shared/ui';
 import { LoadState, Loading } from '../../shared/loading';
+import { monthName } from '../../shared/dates';
 
 @Component({
   selector: 'app-dashboard',
@@ -43,7 +44,9 @@ import { LoadState, Loading } from '../../shared/loading';
         <section class="kpis">
           <div class="kpi">
             <span>Entradas</span><strong>{{ m(d.kpis.total_entries_total) }}</strong>
-            @if (d.kpis.last_month?.entries_change_bp !== null && d.kpis.last_month) {
+            @if (emptyMonth(); as month) {
+              <small class="none">Sin informes recibidos en {{ month }}</small>
+            } @else if (d.kpis.last_month?.entries_change_bp !== null && d.kpis.last_month) {
               <small [class.down]="d.kpis.last_month.entries_change_bp! < 0">
                 {{ change(d.kpis.last_month.entries_change_bp!) }} vs. mes anterior
               </small>
@@ -58,7 +61,9 @@ import { LoadState, Loading } from '../../shared/loading';
           <div class="kpi">
             <span>Entregas a tiempo</span>
             <strong>{{ d.kpis.on_time_rate_bp === null ? '—' : pct(d.kpis.on_time_rate_bp) }}</strong>
-            <small>{{ d.kpis.reports_received }} recibidos de {{ d.kpis.reports_expected }} esperados</small>
+            <small class="none"
+              >{{ d.kpis.reports_received }} recibidos de {{ d.kpis.reports_expected }} esperados</small
+            >
           </div>
         </section>
 
@@ -193,6 +198,9 @@ import { LoadState, Loading } from '../../shared/loading';
     .kpi small.down {
       color: var(--err);
     }
+    .kpi small.none {
+      color: var(--muted);
+    }
     svg {
       width: 100%;
       height: auto;
@@ -284,6 +292,11 @@ export class Dashboard {
   }
   monthLabel(period: string) {
     return `${MONTHS[Number(period.slice(5, 7)) - 1]} ${period.slice(2, 4)}`;
+  }
+  /** Name of the last month of the range when nothing counts for it yet: comparing it would read as a collapse. */
+  emptyMonth(): string | null {
+    const last = this.data()?.series.at(-1);
+    return last && !last.counts.received && !last.counts.historical ? monthName(last.period) : null;
   }
   pct(bp: number) {
     return `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 1)} %`;

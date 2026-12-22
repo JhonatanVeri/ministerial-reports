@@ -1,6 +1,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
+import { monthName } from '../shared/dates';
 
 export interface PendingItem {
   kind: 'receive' | 'returned' | 'access' | 'locked';
@@ -56,13 +57,13 @@ export class PendingService {
               user.role === 'zonal'
                 ? {
                     kind: 'receive' as const,
-                    text: `Por recibir: ${r.church_name} (${r.period.slice(0, 7)})`,
+                    text: `Por recibir: ${r.church_name} (${monthName(r.period)})`,
                     link: ['/zone'],
                     query: { month: r.period.slice(0, 7) },
                   }
                 : {
                     kind: 'returned' as const,
-                    text: `Devuelto: ${r.church_name} (${r.period.slice(0, 7)})`,
+                    text: `Devuelto: ${r.church_name} (${monthName(r.period)})`,
                     link: ['/reports', r.id!],
                   },
             ),
@@ -80,7 +81,7 @@ export class PendingService {
               .filter((r) => r.status === 'pending')
               .map((r) => ({
                 kind: 'access' as const,
-                text: `Solicitud de acceso al informe de ${r.period.slice(0, 7)}`,
+                text: `Solicitud de acceso al informe de ${monthName(r.period)}`,
                 link: ['/access'],
               })),
           ),

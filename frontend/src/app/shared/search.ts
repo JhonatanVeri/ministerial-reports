@@ -17,6 +17,8 @@ interface Hit {
 }
 
 /** Finds churches, people and reports among what the signed-in user can already list. */
+import { monthName } from './dates';
+
 @Component({
   selector: 'app-search',
   imports: [FormsModule, RouterLink, Icon],
@@ -159,8 +161,8 @@ export class GlobalSearch {
               const waiting = user.role === 'zonal' && r.status === 'submitted';
               return {
                 group: 'Informe',
-                text: `${r.church_name} · ${month} · ${STATUS_LABEL[r.status]}`,
-                words: `${r.church_name} ${r.pastor_name ?? ''} ${month}`,
+                text: `${r.church_name} · ${monthName(r.period)} · ${STATUS_LABEL[r.status]}`,
+                words: `${r.church_name} ${r.pastor_name ?? ''} ${month} ${monthName(r.period)}`,
                 link: waiting ? ['/zone'] : ['/reports', r.id!],
                 query: waiting ? { month } : undefined,
               };

@@ -36,9 +36,9 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
           </div>
           <nav aria-label="Principal">
             @if (u.role !== 'admin') {
-              <p class="group">Informes</p>
-              <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Reportes">
-                <app-icon name="calendar" /> <span class="label">Reportes</span>
+              <p class="group">General</p>
+              <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" title="Informes">
+                <app-icon name="calendar" /> <span class="label">Informes</span>
                 @if (pending.count('returned'); as n) {
                   <span class="count">{{ n }}</span>
                 }

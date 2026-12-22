@@ -172,7 +172,7 @@ HELP = (
 PASTOR = [
     ENTER,
     (
-        "Tu pantalla de inicio: «Reportes»",
+        "Tu pantalla de inicio: «Informes»",
         [
             "Aquí entregas el informe mensual de tu iglesia. Arriba eliges el <b>mes</b>; debajo aparece una tarjeta con lo que falta:",
             "• <b>Amarilla:</b> falta crear o entregar el informe. Te dice qué falta (por ejemplo, registrar un culto o que los diezmos no coinciden con los donantes) y la fecha de vencimiento.",
@@ -186,7 +186,7 @@ PASTOR = [
     (
         "Crear el informe del mes",
         [
-            "Elige el mes y pulsa <b>«Nuevo reporte»</b> para empezar en blanco, o <b>«Nuevo copiando el anterior»</b> para ahorrar digitación: copia los donantes y los gastos del mes anterior (los cultos se escriben cada mes).",
+            "Elige el mes y pulsa <b>«Nuevo informe»</b> para empezar en blanco, o <b>«Nuevo copiando el anterior»</b> para ahorrar digitación: copia los donantes y los gastos del mes anterior (los cultos se escriben cada mes).",
         ],
         "pastor-todo",
         "Los dos botones para crear el informe.",
@@ -445,7 +445,7 @@ ADMIN = [
         "Estado del sistema",
         [
             "Muestra si funcionan la <b>base de datos</b>, el <b>correo</b>, los <b>archivos</b> (comprobantes y fotos), la <b>clave de seguridad</b> y la <b>copia de seguridad</b>. «Bien» es verde; «Revisar» es rojo y dice qué falta.",
-            "Con «Enviarme un correo de prueba» confirmas que los correos están saliendo. La copia de seguridad se hace sola cada día a las 8:00 (hora de Bogotá); si pasan 2 días sin copia, se pone en rojo.",
+            "Con «Enviarme un correo de prueba» confirmas que los correos están saliendo. La copia de seguridad se hace sola una vez al día; si pasan 2 días sin copia, se pone en rojo.",
         ],
         "admin-system",
         "Ejemplo: aquí el correo y los archivos aparecían sin configurar.",

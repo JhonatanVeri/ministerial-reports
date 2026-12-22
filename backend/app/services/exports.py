@@ -110,7 +110,7 @@ CONSOLIDATED_COLUMNS = [
 STATUS_LABEL = {
     "submitted": "Enviado (sin recibir)",
     "returned": "Devuelto",
-    "missing": "Sin reporte",
+    "missing": "Sin informe",
 }
 
 
@@ -152,8 +152,8 @@ def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
         row=row + 2,
         column=1,
         value=(
-            f"Reportes recibidos: {counts['received']} de {counts['total']} · "
-            f"enviados por revisar: {counts['submitted']} · sin reporte: {counts['missing']}"
+            f"Informes recibidos: {counts['received']} de {counts['total']} · "
+            f"enviados por revisar: {counts['submitted']} · sin informe: {counts['missing']}"
         ),
     )
     row += 4
@@ -212,8 +212,8 @@ def build_consolidated_pdf(zone: str, period: date, data: dict) -> bytes:
     counts = data["counts"]
     story.append(
         Paragraph(
-            f"Reportes recibidos: <b>{counts['received']}</b> de {counts['total']} · enviados por "
-            f"revisar: {counts['submitted']} · sin reporte: {counts['missing']}",
+            f"Informes recibidos: <b>{counts['received']}</b> de {counts['total']} · enviados por "
+            f"revisar: {counts['submitted']} · sin informe: {counts['missing']}",
             small,
         )
     )

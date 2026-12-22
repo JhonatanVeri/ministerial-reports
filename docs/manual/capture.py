@@ -72,12 +72,13 @@ with sync_playwright() as p:
     ctx, page = session("pastor@e2e.org")
     page.fill("input[name=month]", "2026-12")
     shot(page, "pastor-home")
-    page.click("button:has-text('Nuevo copiando el anterior')")
-    try:
-        page.wait_for_url("**/reports/**", timeout=4000)
-    except Exception:  # the draft of that month already exists: open it
+    create = page.locator("button:has-text('Nuevo copiando el anterior')")
+    page.wait_for_load_state("networkidle")
+    if create.count():
+        create.click()
+    else:  # the draft of that month already exists: open it
         page.click("a:has-text('Abrir el informe')")
-        page.wait_for_url("**/reports/**")
+    page.wait_for_url("**/reports/**")
     skip(page)
     page.wait_for_load_state("networkidle")
     # sample content so the sections show a realistic report; the floating bars would cover the shots

@@ -24,14 +24,14 @@ import { Icon } from '../../shared/icon';
         <li>
           <span class="badge"><app-icon name="check" /></span>
           <div>
-            <strong>Para qué</strong>certificar ofrendas y diezmos, elaborar el reporte y el consolidado de la zona.
+            <strong>Para qué</strong>certificar ofrendas y diezmos, elaborar el informe y el consolidado de la zona.
           </div>
         </li>
         <li>
           <span class="badge"><app-icon name="eye" /></span>
           <div>
             <strong>Quién los ve</strong>el pastor de cada iglesia y el pastor zonal de la zona. El administrador del
-            sistema no ve los reportes ni los directorios.
+            sistema no ve los informes ni los directorios.
           </div>
         </li>
         <li>

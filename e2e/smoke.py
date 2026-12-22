@@ -220,7 +220,7 @@ def main() -> None:
         step("pastor creates and fills the report")
         activate(page, cli("invitation-link", "--email", "pastor@e2e.org"))
         expect(page.locator(".todo")).to_contain_text("Falta crear el informe")
-        page.click("button:has-text('Nuevo reporte')")
+        page.click("button:has-text('Nuevo informe')")
         page.wait_for_url(re.compile(r"/reports/"))
         skip_tour(page)  # the report explains itself the first time
         page.fill("input[name=pastor]", "Pastor Laguna")
@@ -250,15 +250,15 @@ def main() -> None:
         editing_url = page.url
         page.goto(f"{BASE}/")
         page.fill("input[name=month]", "2026-08")
-        page.click("button:has-text('Nuevo reporte (2026-08)')")
+        page.click("button:has-text('Nuevo informe (agosto de 2026)')")
         page.wait_for_url(re.compile(r"/reports/"))
         skip_tour(page)
         page.goto(f"{BASE}/")
-        row = page.locator("tr", has_text="2026-08")
+        row = page.locator("tr", has_text="Agosto de 2026")
         expect(row).to_be_visible()
         row.locator("button:has-text('Eliminar')").click()
         confirm(page)
-        expect(page.locator("tr", has_text="2026-08")).to_have_count(0)
+        expect(page.locator("tr", has_text="Agosto de 2026")).to_have_count(0)
         page.goto(editing_url)
         page.wait_for_load_state("networkidle")
 
@@ -288,11 +288,11 @@ def main() -> None:
         page.wait_for_load_state("networkidle")
 
         step("pastor keeps working without a connection and it syncs when it returns")
-        page.click("a[title=Reportes]")  # the list is seen online once, so it is kept on the device
+        page.click("a[title=Informes]")  # the list is seen online once, so it is kept on the device
         expect(page.locator("a:has-text('Abrir')").first).to_be_visible()
         page.click("a:has-text('Abrir')")
         expect(page.locator("h1")).to_contain_text("La Laguna")  # the report is kept as well
-        page.click("a[title=Reportes]")
+        page.click("a[title=Informes]")
         expect(page.locator("a:has-text('Abrir')").first).to_be_visible()
         page.context.set_offline(True)
         expect(page.locator(".offline-bar")).to_be_visible()
@@ -300,7 +300,7 @@ def main() -> None:
         expect(page.locator("text=Sin conexión: ves la última copia")).to_be_visible()
         page.fill("input[name=place]", "La Laguna Alta")
         expect(page.locator(".state")).to_contain_text("Cambios sin guardar")
-        page.click("a[title=Reportes]")
+        page.click("a[title=Informes]")
         expect(page.locator("text=Sin conexión: ves la lista guardada")).to_be_visible()
         page.click("a:has-text('Abrir')")
         expect(page.locator("input[name=place]")).to_have_value("La Laguna Alta")  # the typed text is still there
