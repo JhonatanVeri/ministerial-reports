@@ -2018,3 +2018,14 @@ app-report-form app-page-header h1 {
 ::view-transition-group(report-title) {
   animation-duration: 0.35s;
 }
+
+/* ---------- offline ---------- */
+.offline-bar {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: #fff4d6;
+  border-bottom: 1px solid #f0d9a0;
+  color: #5c4500;
+  font-size: 0.9rem;
+  text-align: center;
+}

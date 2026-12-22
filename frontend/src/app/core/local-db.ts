@@ -1,15 +1,18 @@
 /** Minimal IndexedDB key-value wrapper with a localStorage/in-memory fallback (tests, old browsers). */
 const DB = 'ministerial-reports';
-const STORES = ['drafts', 'uploads'] as const;
+const STORES = ['drafts', 'uploads', 'cache'] as const;
 export type Store = (typeof STORES)[number];
 
 let opened: Promise<IDBDatabase> | null = null;
-const memory: Record<string, Map<string, unknown>> = { drafts: new Map(), uploads: new Map() };
+const memory: Record<string, Map<string, unknown>> = { drafts: new Map(), uploads: new Map(), cache: new Map() };
 
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(DB, 1);
-    request.onupgradeneeded = () => STORES.forEach((s) => request.result.createObjectStore(s));
+    const request = indexedDB.open(DB, 2);
+    request.onupgradeneeded = () =>
+      STORES.forEach((s) => {
+        if (!request.result.objectStoreNames.contains(s)) request.result.createObjectStore(s);
+      });
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });

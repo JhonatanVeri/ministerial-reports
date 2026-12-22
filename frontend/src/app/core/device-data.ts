@@ -1,6 +1,6 @@
 import { localDb } from './local-db';
 
-/** Drafts and queued receipts hold names and ID numbers, so they never pass to another person. */
+/** Drafts, queued receipts and the copy kept for offline reading hold names and ID numbers, so they never pass to another person. */
 const OWNER = 'mr.data-owner';
 
 export async function hasUnsentWork(): Promise<boolean> {
@@ -14,7 +14,7 @@ export async function hasUnsentWork(): Promise<boolean> {
 
 export async function wipeDeviceData(): Promise<void> {
   try {
-    await Promise.all([localDb.clear('drafts'), localDb.clear('uploads')]);
+    await Promise.all([localDb.clear('drafts'), localDb.clear('uploads'), localDb.clear('cache')]);
   } catch {
     /* nothing stored, or storage unavailable */
   }
