@@ -8,3 +8,6 @@ non-existent accounts are not counted: add an edge rate limit if volume attacks 
 **Update:** a second factor by e-mail (`EMAIL_LOGIN_CODE`) was added at the client's request. The code is
 stored as an HMAC, expires, limits tries and wrong codes also count toward the account lock. It depends on
 e-mail delivery; the authenticator-app option remains in the code but is bypassed while this mode is on.
+
+**Update (2026-12):** the authenticator app, QR code and recovery codes were removed. The only second factor is
+the e-mailed code, chosen per role by the administrator.

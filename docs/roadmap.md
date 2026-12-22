@@ -1,18 +1,25 @@
 # Roadmap
 
-## Done (backend)
-Auth with invitations and password reset · organization and assignments · parameters and rubros ·
-reports with workflow, observations, history and access requests · receipts · Excel/PDF export ·
-reminder jobs · CI/CD workflows.
+## Done
+- Accounts: invitations, password reset, lockout, one session per user, optional e-mailed sign-in code per role,
+  personal-data notice.
+- Organization: zones, churches, pastors, terms; edit, deactivate and reactivate.
+- Reports: parameters and expense categories, copy of the previous month, receipts, review workflow with
+  observations, history, access requests, historical totals, official-format Excel and PDF, reminders.
+- Zonal views: overview, consolidated figures and export, dashboard, read-only directory.
+- Pastor home: what is still missing to deliver.
+- Works without a connection for reports already opened.
+- Operations: activity log, system status, daily encrypted backup to Drive (newest 30 kept), receipts archive,
+  schema health check.
+- User manuals, in-app help and guided tour.
 
-## Done (frontend)
-PWA shell, login/activation/reset, report list and form, zonal overview with receive/return, zonal consolidated view, parameters and rubros screen, church directory, change history, resolving observations, access requests, administration screens (zones, churches, invitations), `create-admin` command, export download, receipt upload and local drafts in IndexedDB that survive a lost connection (synced when it returns, protected by the report version) and a queue for receipts picked while offline.
+## Waiting on the client
+- The official format of the zone's monthly consolidated.
+- Whether the label "Miembros Defunciones" of the official report should read "Defunciones".
+- Remaining questions of the [questionnaire](client-questionnaire.md): members total formula, month covered
+  by a report, retention period of receipts.
+- A domain of their own (with SPF/DKIM) so e-mails stop landing in spam.
 
-## Done (security and archive)
-Login lockout, optional TOTP two-factor for zonal/admin with encrypted seed and recovery codes, personal-data notice, nightly archive of old receipts to each zone's Google Drive (needs credentials, see deployment).
-
-## Next
-1. Frontend: background sync through the service worker (today the sync runs while the page is open).
-2. Resolve open client questions (see questionnaire): percentages and rounding, members total
-   formula, month covered by a report, retention period.
-3. Verify Cloudinary with a real account and the Vercel deployment.
+## Possible next steps
+- Background sync through a custom service worker (today it happens while the app is open).
+- Trial with one church pastor and the zonal pastor, and adjust from what confuses them.
