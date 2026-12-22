@@ -74,7 +74,8 @@ zones with neither keep their receipts in Cloudinary. The archive is organised a
 - `frontend-ci.yml`: tests and build. `frontend-cd.yml` only deploys if the `VERCEL_*` secrets exist; without
   them it warns and skips, and Vercel's Git integration publishes the app.
 - `e2e.yml`: the browser test on pull requests to `main`.
-- `scheduled-jobs.yml`: every day at 08:00 Bogotá: reminders, receipts archive, backup and schema check.
+- `scheduled-jobs.yml`: once a day: reminders, receipts archive, backup and schema check. It is scheduled for
+  08:00 Bogotá, but GitHub may start it several hours late.
 
 Recommended: protect `main` and `develop`, require the CI check, and merge through pull requests.
 
