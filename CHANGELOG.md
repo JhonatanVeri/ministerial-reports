@@ -6,6 +6,8 @@ Dates are those of the release to production.
 
 ### Added
 - Accents in the colours of the Foursquare logos: top band, active menu item, report sections and dashboard figures.
+- Phones: downloads and row actions behind a "⋯" button, bottom bar for the church pastor, nothing floating over the
+  field being typed.
 - E-mailed 6-digit sign-in code, chosen per role by the administrator (replaces the authenticator app and QR).
 - Google Drive connected by the administrator; daily encrypted backup keeps the newest 30.
 - `GET /api/health/schema` and a deploy that fails loudly when migrations cannot run.

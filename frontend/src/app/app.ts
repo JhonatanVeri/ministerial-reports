@@ -167,6 +167,15 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
           }
           <main class="content" id="contenido"><router-outlet /></main>
         </div>
+        @if (u.role === 'pastor') {
+          <nav class="tabbar" aria-label="Accesos rápidos">
+            <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+              <app-icon name="calendar" /> Informes
+            </a>
+            <a routerLink="/directory" routerLinkActive="active"><app-icon name="users" /> Directorio</a>
+            <a routerLink="/historical" routerLinkActive="active"><app-icon name="history" /> Meses anteriores</a>
+          </nav>
+        }
       </div>
     } @else {
       <router-outlet />

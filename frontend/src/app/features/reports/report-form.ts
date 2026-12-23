@@ -336,7 +336,7 @@ const MOVEMENTS: [string, string][] = [
         <p class="hint">El resumen se actualiza al guardar.</p>
       </section>
 
-      <div class="actions">
+      <div class="actions" [class.open]="downloads()">
         @if (r.editable) {
           <span class="state" [class.pending]="unsynced()" aria-live="polite">
             {{ unsynced() ? 'Cambios sin guardar' : 'Todo guardado' }}
@@ -361,8 +361,23 @@ const MOVEMENTS: [string, string][] = [
           }
           <button class="secondary" (click)="returnIt()">Devolver con observaciones</button>
         }
-        <button class="secondary" (click)="download('xlsx')"><app-icon name="file" /> Excel</button>
-        <button class="secondary" (click)="download('pdf')"><app-icon name="file" /> PDF</button>
+        @if (r.editable) {
+          <button
+            type="button"
+            class="secondary more-btn"
+            aria-label="Descargar"
+            [attr.aria-expanded]="downloads()"
+            (click)="downloads.set(!downloads())"
+          >
+            ⋯
+          </button>
+        }
+        <button class="secondary" [class.extra]="r.editable" (click)="download('xlsx')">
+          <app-icon name="file" /> Excel
+        </button>
+        <button class="secondary" [class.extra]="r.editable" (click)="download('pdf')">
+          <app-icon name="file" /> PDF
+        </button>
       </div>
       <section class="card">
         <h2>Historial de cambios</h2>
@@ -385,6 +400,8 @@ const MOVEMENTS: [string, string][] = [
 export class ReportForm {
   monthName = monthName;
   capitalize = capitalize;
+  /** Phone only: whether the download buttons are unfolded. */
+  downloads = signal(false);
   private host: ElementRef<HTMLElement> = inject(ElementRef);
   private api = inject(ApiService);
   private id = inject(ActivatedRoute).snapshot.paramMap.get('id')!;
