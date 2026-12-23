@@ -2034,3 +2034,57 @@ app-report-form app-page-header h1 {
   font-size: 0.9rem;
   text-align: center;
 }
+
+/* ---------- foursquare accents ----------
+   The colours of the four logos, only as decoration: never for text (yellow has no contrast on white)
+   and never to mean a status (red also means "returned"). */
+:root {
+  --fs-red: #b70e0c;
+  --fs-blue: #203c8e;
+  --fs-yellow: #fbc20d;
+  --fs-purple: #3e0e4c;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: 5px;
+  z-index: 9999;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    var(--fs-red) 0 25%,
+    var(--fs-blue) 25% 50%,
+    var(--fs-yellow) 50% 75%,
+    var(--fs-purple) 75%
+  );
+}
+.side a.active {
+  box-shadow: inset 5px 0 0 var(--fs-yellow);
+}
+/* one colour per part of the report and per headline figure */
+.jump button:nth-child(-n + 4),
+.kpis .kpi:nth-child(-n + 4) {
+  border-top: 4px solid var(--fs-accent);
+}
+.jump button:nth-child(1),
+.kpis .kpi:nth-child(1) {
+  --fs-accent: var(--fs-red);
+}
+.jump button:nth-child(2),
+.kpis .kpi:nth-child(2) {
+  --fs-accent: var(--fs-blue);
+}
+.jump button:nth-child(3),
+.kpis .kpi:nth-child(3) {
+  --fs-accent: var(--fs-yellow);
+}
+.jump button:nth-child(4),
+.kpis .kpi:nth-child(4) {
+  --fs-accent: var(--fs-purple);
+}
+@media print {
+  body::before {
+    display: none;
+  }
+}
