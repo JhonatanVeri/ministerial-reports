@@ -2,17 +2,10 @@
 
 Dates are those of the release to production.
 
-## Unreleased
-
-### Changed
-- Screens say "informe" everywhere and write months and dates in words.
-- No second "Nuevo informe" button for a month that already has a report.
-- "Nuevo copiando el anterior" only shows when the month before has a report.
-- Dashboard: no "-100 %" for a month without received reports; neutral colour for the delivery counts.
-
 ## 2026-12
 
 ### Added
+- Accents in the colours of the Foursquare logos: top band, active menu item, report sections and dashboard figures.
 - E-mailed 6-digit sign-in code, chosen per role by the administrator (replaces the authenticator app and QR).
 - Google Drive connected by the administrator; daily encrypted backup keeps the newest 30.
 - `GET /api/health/schema` and a deploy that fails loudly when migrations cannot run.
@@ -23,6 +16,12 @@ Dates are those of the release to production.
 - Reports and the report list can be read without a connection; offline banner.
 - "Not spam" note in invitation, password and code e-mails; logo embedded in the e-mails.
 - User manual generator for the three roles.
+
+### Changed
+- Screens say "informe" everywhere and write months and dates in words.
+- No second "Nuevo informe" button for a month that already has a report.
+- "Nuevo copiando el anterior" only shows when the month before has a report.
+- Dashboard: no "-100 %" for a month without received reports; neutral colour for the delivery counts.
 
 ### Fixed
 - Spacing of lists, forms and buttons; accessibility findings (landmarks, names, contrast, keyboard).
