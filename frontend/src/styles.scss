@@ -2088,3 +2088,91 @@ body::before {
     display: none;
   }
 }
+
+/* ---------- phones ---------- */
+.more-btn,
+.tabbar {
+  display: none;
+}
+@media (max-width: 700px) {
+  .more-btn {
+    display: inline-flex;
+  }
+  /* report: Save and Send stay; the downloads unfold on demand */
+  app-report-form .actions:not(.open) .extra {
+    display: none;
+  }
+  /* administration: each row shows one button until it is opened */
+  .row-actions:not(.open) > :not(.more-btn) {
+    display: none;
+  }
+  ul.items li .row-actions:not(.open) {
+    flex-basis: auto;
+    margin-left: auto;
+  }
+  td .row-actions.open {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin-top: 0.4rem;
+  }
+}
+@media (max-width: 860px) {
+  .tabbar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 12; /* under the drawer menu */
+    display: flex;
+    background: #fff;
+    border-top: 1px solid var(--c-line);
+    padding-bottom: env(safe-area-inset-bottom);
+
+    a {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.15rem;
+      padding: 0.45rem 0.2rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+      text-decoration: none;
+
+      &.active {
+        color: var(--c);
+        font-weight: 600;
+        box-shadow: inset 0 3px 0 var(--fs-yellow);
+      }
+    }
+  }
+  .help-fab {
+    width: 44px;
+    height: 44px;
+    font-size: 1.3rem;
+  }
+  .shell:has(.tabbar) .content {
+    padding-bottom: 5.5rem;
+  }
+  .shell:has(.tabbar) ~ app-help-widget .help-fab {
+    bottom: 4.6rem;
+  }
+  /* inside a report its own bar takes the bottom of the screen */
+  .shell:has(app-report-form) .tabbar {
+    display: none;
+  }
+  .shell:has(app-report-form) ~ app-help-widget .help-fab {
+    bottom: 5.2rem;
+  }
+  .shell:has(app-report-form) .content {
+    padding-bottom: 5rem;
+  }
+  /* while typing, nothing floats over the field */
+  app-root:has(.content :is(input, select, textarea):focus) :is(.tabbar, .help-fab) {
+    display: none;
+  }
+}
+@media print {
+  .tabbar {
+    display: none;
+  }
+}

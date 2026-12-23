@@ -178,6 +178,7 @@ PASTOR = [
             "• <b>Amarilla:</b> falta crear o entregar el informe. Te dice qué falta (por ejemplo, registrar un culto o que los diezmos no coinciden con los donantes) y la fecha de vencimiento.",
             "• <b>Verde:</b> el informe ya fue enviado o recibido.",
             "Abajo está la lista de tus informes con su estado: <b>Borrador</b> (aún no enviado), <b>Enviado</b> (el pastor zonal no lo ha recibido), <b>Recibido</b> y <b>Con observaciones</b> (te lo devolvieron para corregir).",
+            "<b>En el celular</b> tienes abajo una barra con Informes, Directorio y Meses anteriores. Dentro de un informe, el botón «⋯» muestra las descargas en Excel y PDF.",
         ],
         "pastor-home",
         "Inicio con la tarjeta de «lo que falta».",
