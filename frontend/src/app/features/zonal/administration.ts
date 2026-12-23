@@ -60,7 +60,15 @@ import { LoadState, Loading } from '../../shared/loading';
                     }}{{ z.zonal_until ? ' · hasta ' + z.zonal_until : '' }}</small
                   >
                 </span>
-                <span class="row-actions">
+                <span class="row-actions" [class.open]="menu() === z.id">
+                  <button
+                    type="button"
+                    class="secondary more-btn"
+                    [attr.aria-expanded]="menu() === z.id"
+                    (click)="toggleMenu(z.id)"
+                  >
+                    ⋯ Acciones
+                  </button>
                   <button type="button" class="secondary" (click)="openEdit('zone', z.id, z.name)">
                     <app-icon name="edit" /> Cambiar nombre
                   </button>
@@ -111,7 +119,15 @@ import { LoadState, Loading } from '../../shared/loading';
                     <small class="hint">Pastor: {{ pastorOf(c.name) }}</small>
                   }
                 </span>
-                <span class="row-actions">
+                <span class="row-actions" [class.open]="menu() === c.id">
+                  <button
+                    type="button"
+                    class="secondary more-btn"
+                    [attr.aria-expanded]="menu() === c.id"
+                    (click)="toggleMenu(c.id)"
+                  >
+                    ⋯ Acciones
+                  </button>
                   <button type="button" class="secondary" (click)="openEdit('church', c.id, c.name, c.place)">
                     <app-icon name="edit" /> Editar
                   </button>
@@ -174,24 +190,36 @@ import { LoadState, Loading } from '../../shared/loading';
                 <td>
                   @if (!p.is_active) {
                     <span class="pill" data-s="draft">Desactivado</span>
-                    <button type="button" class="secondary" (click)="reactivate(p.user_id, p.full_name)">
-                      Reactivar
+                  } @else if (!p.pending_invitation) {
+                    <span class="pill" data-s="received">Activo</span>
+                  }
+                  <span class="row-actions" [class.open]="menu() === p.user_id">
+                    <button
+                      type="button"
+                      class="secondary more-btn"
+                      [attr.aria-expanded]="menu() === p.user_id"
+                      (click)="toggleMenu(p.user_id)"
+                    >
+                      ⋯ Acciones
                     </button>
-                  } @else {
-                    @if (p.pending_invitation) {
-                      <button type="button" class="secondary" (click)="resend(p.user_id)">
-                        <app-icon name="send" /> Reenviar invitación
+                    @if (!p.is_active) {
+                      <button type="button" class="secondary" (click)="reactivate(p.user_id, p.full_name)">
+                        Reactivar
                       </button>
                     } @else {
-                      <span class="pill" data-s="received">Activo</span>
+                      @if (p.pending_invitation) {
+                        <button type="button" class="secondary" (click)="resend(p.user_id)">
+                          <app-icon name="send" /> Reenviar invitación
+                        </button>
+                      }
+                      <button type="button" class="secondary" (click)="openPerson(p.user_id, p, !p.pending_invitation)">
+                        <app-icon name="edit" /> Editar
+                      </button>
+                      <button type="button" class="danger" (click)="deactivate(p.user_id, p.full_name)">
+                        Desactivar
+                      </button>
                     }
-                    <button type="button" class="secondary" (click)="openPerson(p.user_id, p, !p.pending_invitation)">
-                      <app-icon name="edit" /> Editar
-                    </button>
-                    <button type="button" class="danger" (click)="deactivate(p.user_id, p.full_name)">
-                      Desactivar
-                    </button>
-                  }
+                  </span>
                 </td>
               </tr>
             } @empty {
@@ -257,7 +285,15 @@ import { LoadState, Loading } from '../../shared/loading';
                     <span class="pill" data-s="returned">Bloqueada</span>
                   }
                 </span>
-                <span class="row-actions">
+                <span class="row-actions" [class.open]="menu() === a.id">
+                  <button
+                    type="button"
+                    class="secondary more-btn"
+                    [attr.aria-expanded]="menu() === a.id"
+                    (click)="toggleMenu(a.id)"
+                  >
+                    ⋯ Acciones
+                  </button>
                   @if (a.is_locked) {
                     <button type="button" (click)="unlock(a.id)">Desbloquear</button>
                   }
@@ -585,6 +621,11 @@ export class Administration {
   summary = computed(() => (this.isAdmin() ? 'Zonas, pastores zonales y cuentas' : 'Iglesias y pastores de tu zona'));
   query = signal('');
   page = signal(1);
+  /** Phone only: the row whose actions are unfolded. */
+  menu = signal<string | null>(null);
+  toggleMenu(key: string) {
+    this.menu.update((open) => (open === key ? null : key));
+  }
   roleFilter = signal('');
   stateFilter = signal('');
   foundAccounts = computed(() =>
