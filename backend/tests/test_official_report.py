@@ -52,6 +52,8 @@ def test_the_excel_file_has_numbers_in_the_official_places():
     book = load_workbook(io.BytesIO(data))
     assert book.sheetnames == ["Reporte", "Dineros a enviar", "Donaciones"]
     assert book["Reporte"]["A6"].value == "REPORTE MENSUAL"
+    headings = {str(sheet["A1"].value) for sheet in book.worksheets}
+    assert len(headings) == 1 and "Iglesia Cristiana Cuadrangular" in headings.pop()
     assert book["Reporte"]["H19"].value == 100  # district, first line of the expenses
     assert book["Dineros a enviar"]["G7"].value == 100
     assert book["Donaciones"]["C65"].value == 1  # every donor on the same sheet

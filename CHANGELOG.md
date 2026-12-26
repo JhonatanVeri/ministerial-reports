@@ -5,6 +5,7 @@ Dates are those of the release to production.
 ## 2026-12
 
 ### Added
+- One same heading (logos, names and flag) on the three sheets of the official report.
 - The church's flag on the official report and its donations sheet, the zone consolidated, the dashboard and the manuals.
 - Reports and manuals use the system's typeface (Times New Roman) and the same four logos as the screens and e-mails;
   the old painted emblem and the scanned letterhead are gone.
