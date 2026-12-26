@@ -10,25 +10,36 @@ from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 from openpyxl.drawing.image import Image as XlImage
+from openpyxl.drawing.spreadsheet_drawing import AnchorMarker, OneCellAnchor
+from openpyxl.drawing.xdr import XDRPositiveSize2D
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.units import pixels_to_EMU
 from reportlab.lib.pagesizes import legal
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 PAGE_W, PAGE_H = legal
 
-# Carlito has the same measures as Calibri, the workbook's font, and may be distributed (OFL).
-REGULAR, BOLD, ITALIC = "Carlito", "Carlito-Bold", "Carlito-BoldItalic"
-for _name, _file in ((REGULAR, "Regular"), (BOLD, "Bold"), (ITALIC, "BoldItalic")):
-    pdfmetrics.registerFont(TTFont(_name, str(ASSETS / "fonts" / f"Carlito-{_file}.ttf")))
+# The system's typeface is Times New Roman; these are the PDF's built-in equivalents.
+REGULAR, BOLD, ITALIC = "Times-Roman", "Times-Bold", "Times-BoldItalic"
 
 MONTHS_SHORT = "ene feb mar abr may jun jul ago sep oct nov dic".split()
 MONTHS = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
           "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"]  # fmt: skip
+
+
+# the same heading on the three sheets
+LETTERHEAD = [
+    ("Iglesia Cristiana Cuadrangular", 22, BOLD),
+    ("Distrito Nororiente", 15, ITALIC),
+    ("Personería Jurídica Especial N° 2002 Diciembre 19 de 1996", 11, REGULAR),
+    ("Nit. 890.200.937-3", 11, REGULAR),
+]
 
 
 def number(value: int) -> str:
@@ -130,12 +141,23 @@ class Sheet:
     def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
         """A title placed by hand, as it floats over the workbook's columns."""
         self.canvas.setFont(BOLD, size)
-        self.canvas.drawString(x, self.y(int(cells[1:].split(":")[0]) + 1) + lift, value)
+        row = int(cells[1:].split(":")[0])
+        self.canvas.drawString(x + self.shift, self.y(row + 1) + lift, value)
 
-    def picture(self, name: str, cell: str, x: float, top: float, width: float,
-                height: float) -> None:  # fmt: skip
-        self.canvas.drawImage(str(ASSETS / "official" / name), x, PAGE_H - top - height, width,
-                              height, preserveAspectRatio=True, mask="auto")  # fmt: skip
+    def header(self, cells: str) -> None:
+        """Logos, names and flag, identical on every page."""
+        centre = PAGE_W / 2
+        self._image("logo.png", centre - 250, 24, 76, 70)
+        self._image("flag.png", centre + 188, 22, 62, 69)
+        base = PAGE_H - 40
+        for index, (value, size, font) in enumerate(LETTERHEAD):
+            self.canvas.setFont(font, size)
+            self.canvas.drawCentredString(centre, base, value)
+            base -= (18, 15, 13, 0)[index]
+
+    def _image(self, name: str, x: float, top: float, width: float, height: float) -> None:
+        self.canvas.drawImage(str(ASSETS / name), x, PAGE_H - top - height, width, height,
+                              preserveAspectRatio=True, mask="auto")  # fmt: skip
 
 
 class PdfBook:
@@ -153,7 +175,11 @@ class PdfBook:
             self.canvas.showPage()
         self.pages += 1
         columns = points or [w * UNIT for w in widths]
-        return Sheet(self.canvas, columns, heights, 14.4, left, top, scale)
+        # centred on the paper; what is placed by hand moves by the same amount
+        shift = (PAGE_W - sum(columns) * scale) / 2 - left
+        sheet = Sheet(self.canvas, columns, heights, 14.4, left + shift, top, scale)
+        sheet.shift = shift
+        return sheet
 
     def content(self) -> bytes:
         self.canvas.showPage()
@@ -168,8 +194,10 @@ FONTS = {REGULAR: (False, False), BOLD: (True, False), ITALIC: (True, True)}
 class ExcelSheet:
     """The same calls as `Sheet`, written into a worksheet."""
 
-    def __init__(self, ws, scale: float):
+    def __init__(self, ws, scale: float, columns: list[int], fit: float):
         self.ws, self.scale = ws, scale
+        # column widths in pixels, and how much Excel shrinks the sheet to fit the paper
+        self.columns, self.fit = columns, fit
         self.merged: set[str] = set()
 
     def merge(self, cells: str) -> None:
@@ -199,7 +227,7 @@ class ExcelSheet:
         cell = self.ws[cells.split(":")[0]]
         cell.value = value
         bold, italic = FONTS[font]
-        cell.font = Font(name="Calibri", size=size, bold=bold, italic=italic,
+        cell.font = Font(name="Times New Roman", size=size, bold=bold, italic=italic,
                          underline="single" if underline else None)  # fmt: skip
         cell.alignment = Alignment(
             horizontal=align, vertical="center" if middle else "bottom", wrap_text=middle,
@@ -224,12 +252,38 @@ class ExcelSheet:
     def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
         self.text(cells, value, round(size), BOLD)
 
-    def picture(self, name: str, cell: str, x: float, top: float, width: float,
-                height: float) -> None:  # fmt: skip
-        image = XlImage(str(ASSETS / "official" / name))
-        # Excel shrinks the page when printing; pictures are sized before that
-        image.width, image.height = width / self.scale / 0.75, height / self.scale / 0.75
-        self.ws.add_image(image, cell)
+    def header(self, cells: str) -> None:
+        """The same heading as on the PDF, sized so that it prints at the same size."""
+        self.merge(cells)
+        cell = self.ws[cells.partition(":")[0]]
+        parts = []
+        for index, (value, size, font) in enumerate(LETTERHEAD):
+            style = InlineFont(
+                rFont="Times New Roman",
+                sz=round(size / self.fit),
+                b=font != REGULAR,
+                i=font == ITALIC,
+            )
+            end = "" if index == len(LETTERHEAD) - 1 else "\n"
+            parts.append(TextBlock(style, value + end))
+        cell.value = CellRichText(parts)
+        cell.alignment = Alignment(horizontal="center", vertical="top", wrap_text=True)
+        self._image("logo.png", -250, 76, 70)
+        self._image("flag.png", 188, 62, 69)
+
+    def _image(self, name: str, offset: float, width: float, height: float) -> None:
+        """Places a picture `offset` printed points from the middle of the sheet."""
+        image = XlImage(str(ASSETS / name))
+        pixels = 1 / self.fit / 0.75  # printed points to sheet pixels
+        x = max(0, round(sum(self.columns) / 2 + offset * pixels))
+        column = 0
+        while column < len(self.columns) - 1 and x >= self.columns[column]:
+            x -= self.columns[column]
+            column += 1
+        size = XDRPositiveSize2D(pixels_to_EMU(width * pixels), pixels_to_EMU(height * pixels))
+        start = AnchorMarker(col=column, colOff=pixels_to_EMU(x), row=0)
+        image.anchor = OneCellAnchor(_from=start, ext=size)
+        self.ws.add_image(image)
 
 
 class ExcelBook:
@@ -244,11 +298,14 @@ class ExcelBook:
     def sheet(self, name: str, widths: list[float], heights: dict[int, float], left: float,
               top: float, scale: float, points: list[float] | None = None) -> ExcelSheet:  # noqa: E501  # fmt: skip
         ws = self.wb.create_sheet(name)
+        if name == "Donaciones":  # as wide as the heading
+            widths = [w * 1.12 for w in widths]
         for index, width in enumerate(widths, start=1):
             ws.column_dimensions[get_column_letter(index)].width = width
         for row, height in heights.items():
             ws.row_dimensions[row].height = height
         ws.sheet_view.showGridLines = False
+        ws.print_options.horizontalCentered = True
         ws.page_setup.paperSize = ws.PAPERSIZE_LEGAL
         ws.page_setup.orientation = "portrait"
         ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -260,7 +317,9 @@ class ExcelBook:
         ws.page_margins.left = ws.page_margins.right = side
         ws.page_margins.top = ws.page_margins.bottom = upper
         ws.page_margins.header = ws.page_margins.footer = 0
-        return ExcelSheet(ws, scale)
+        columns = [int(w * 7 + 5) for w in widths]
+        fit = min(1.0, (8.5 - 2 * side) * 72 / (sum(columns) * 0.75))
+        return ExcelSheet(ws, scale, columns, fit)
 
     def content(self) -> bytes:
         buffer = io.BytesIO()
@@ -295,12 +354,7 @@ def report_page(book, church: str, period: date, document: dict, summary: dict) 
     scale = min(0.78, (PAGE_H - 50) / total_height)
     s = book.sheet("Reporte", REPORT_WIDTHS, heights, 18, 25, scale)
 
-    s.picture("emblem-blue.jpeg", "A1", 27, 27, 82, 75)
-    s.picture("flag.png", "H1", 437, 25, 70, 78)
-    s.text("C1:G1", "Iglesia Cristiana Cuadrangular", 25, BOLD)
-    s.text("E2:G2", "Distrito Nororiente", 18, ITALIC)
-    s.text("C3:G3", "Personería Jurídica Especial N° 2002 Diciembre 19 de 1996", 14, align="center")
-    s.text("E4:G4", "Nit. 890.200.937-3", 14)
+    s.header("A1:H4")
     s.text("A6:H6", "REPORTE MENSUAL", 20, BOLD, "center")
 
     for cell, label in (
@@ -481,10 +535,14 @@ def send_page(book, period: date, summary: dict) -> None:
     heights = dict.fromkeys(range(6, total_row + 1), 20.1)
     heights.update({1: 38.4, 3: 23.4})
     widths = [8.43, 8.43, 8.43, 8.43, 8.43, 28.66, 8.43, 28.66]
-    s = book.sheet("Dineros a enviar", widths, heights, 31, 30, 0.78,
+    if not book.paged:
+        heights.update({1: 110, 2: 36})  # room for the heading above the title
+    # on paper the title and the table start below the heading
+    s = book.sheet("Dineros a enviar", widths, heights, 31, 112 if book.paged else 30, 0.78,
                    points=[482, 0, 0, 0, 0, 0, 226, 0])  # fmt: skip
 
-    s.heading("D1", "DINEROS A ENVIAR", 24.5 if book.paged else 30, 186, 8)
+    s.header("A1:H1")
+    s.heading("D1" if book.paged else "D2", "DINEROS A ENVIAR", 24.5 if book.paged else 30, 186, 8)
     month = f"MES DE:{MONTHS[period.month - 1]} DE {period.year}"
     s.heading("B3", month, 14 if book.paged else 18, 72, 6)
 
@@ -535,8 +593,7 @@ def donation_pages(book, church: str, period: date, document: dict, summary: dic
         heights = {1: 88.5, 2: 30, 3: 19.5, 4: 19.5, 5: 44.25, end + 4: 18}
         s = book.sheet("Donaciones", DONATION_WIDTHS, heights, 50, 28, 0.87)
 
-        s.picture("seal.png", "A1", 49, 28, 94, 83)
-        s.picture("banner.png", "B1", 221, 40, 252, 70)
+        s.header("A1:C1")
         s.text("B2", "DONACIONES", 14, BOLD, "center")
         s.text("A3", "Lugar:")
         s.text("B3:C3", f"Iglesia Cristiana Cuadrangular de {church}", 11, align="center")
