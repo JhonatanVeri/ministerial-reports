@@ -17,8 +17,6 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import cm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import (
     Image,
     KeepTogether,
@@ -36,18 +34,13 @@ SHOTS = Path(sys.argv[1])
 OUT = Path(sys.argv[2])
 OUT.mkdir(parents=True, exist_ok=True)
 
-for name, file in (("Carlito", "Regular"), ("Carlito-Bold", "Bold"), ("Carlito-Italic", "BoldItalic")):
-    pdfmetrics.registerFont(TTFont(name, str(ASSETS / "fonts" / f"Carlito-{file}.ttf")))
-pdfmetrics.registerFontFamily(
-    "Carlito", normal="Carlito", bold="Carlito-Bold", italic="Carlito-Italic", boldItalic="Carlito-Bold"
-)
 
 NAVY = colors.HexColor("#1b2a4a")
 SOFT = colors.HexColor("#eef1f7")
 AMBER = colors.HexColor("#fff4d6")
-BASE = ParagraphStyle("base", fontName="Carlito", fontSize=11.5, leading=16, spaceAfter=5)
-H1 = ParagraphStyle("h1", parent=BASE, fontName="Carlito-Bold", fontSize=20, leading=24, textColor=NAVY, spaceBefore=6, spaceAfter=8)
-H2 = ParagraphStyle("h2", parent=BASE, fontName="Carlito-Bold", fontSize=14, leading=18, textColor=NAVY, spaceBefore=8, spaceAfter=4)
+BASE = ParagraphStyle("base", fontName="Times-Roman", fontSize=11.5, leading=16, spaceAfter=5)
+H1 = ParagraphStyle("h1", parent=BASE, fontName="Times-Bold", fontSize=20, leading=24, textColor=NAVY, spaceBefore=6, spaceAfter=8)
+H2 = ParagraphStyle("h2", parent=BASE, fontName="Times-Bold", fontSize=14, leading=18, textColor=NAVY, spaceBefore=8, spaceAfter=4)
 CAPTION = ParagraphStyle("cap", parent=BASE, fontSize=9.5, leading=12, textColor=colors.HexColor("#5a6275"), alignment=TA_CENTER)
 BULLET = ParagraphStyle("bullet", parent=BASE, leftIndent=14, bulletIndent=2, spaceAfter=2)
 TIPSTYLE = ParagraphStyle("tip", parent=BASE, fontSize=10.5, leading=14, spaceAfter=0)
@@ -103,7 +96,7 @@ def tip(text, kind="Consejo"):
 def footer(title):
     def draw(canvas, doc):
         canvas.saveState()
-        canvas.setFont("Carlito", 9)
+        canvas.setFont("Times-Roman", 9)
         canvas.setFillColor(colors.HexColor("#6b7390"))
         canvas.drawString(2 * cm, 1.2 * cm, f"ICC Distrito Nororiente · {title}")
         canvas.drawRightString(W - 2 * cm, 1.2 * cm, f"Página {doc.page}")
@@ -180,7 +173,7 @@ PASTOR = [
             "• <b>Amarilla:</b> falta crear o entregar el informe. Te dice qué falta (por ejemplo, registrar un culto o que los diezmos no coinciden con los donantes) y la fecha de vencimiento.",
             "• <b>Verde:</b> el informe ya fue enviado o recibido.",
             "Abajo está la lista de tus informes con su estado: <b>Borrador</b> (aún no enviado), <b>Enviado</b> (el pastor zonal no lo ha recibido), <b>Recibido</b> y <b>Con observaciones</b> (te lo devolvieron para corregir).",
-            "<b>En el celular</b> tienes abajo una barra con Informes, Directorio y Meses anteriores. Dentro de un informe, el botón «⋯» muestra las descargas en Excel y PDF.",
+            "<b>En el celular</b> tienes abajo una barra con Informes, Directorio y Meses anteriores. Dentro de un informe, el botón de los tres puntos muestra las descargas en Excel y PDF.",
         ],
         "pastor-home",
         "Inicio con la tarjeta de «lo que falta».",
@@ -308,7 +301,7 @@ ZONAL = [
     (
         "Preparar tu zona (la primera vez)",
         [
-            "En <b>Administración → Iglesias</b> creas cada iglesia con «Nueva iglesia» y le <b>invitas a su pastor</b> con «Invitar pastor»: recibirá un correo para crear su contraseña. Cada iglesia tiene botones para <b>Editar</b>, <b>Cambiar pastor</b> y <b>Desactivar</b>. También puedes cambiar el nombre de la zona.",
+            "En <b>Administración > Iglesias</b> creas cada iglesia con «Nueva iglesia» y le <b>invitas a su pastor</b> con «Invitar pastor»: recibirá un correo para crear su contraseña. Cada iglesia tiene botones para <b>Editar</b>, <b>Cambiar pastor</b> y <b>Desactivar</b>. También puedes cambiar el nombre de la zona.",
         ],
         "zonal-churches",
         "Administración: iglesias de tu zona.",
@@ -402,7 +395,7 @@ ADMIN = [
     (
         "Zonas",
         [
-            "En <b>Administración → Zonas</b> creas cada zona con «Nueva zona» e invitas a su pastor zonal con «Invitar pastor zonal» (recibe un correo para crear su contraseña). Cada zona tiene botones para <b>Cambiar nombre</b>, <b>Google Drive</b>, <b>Cambiar pastor zonal</b>, <b>Terminar periodo</b> y <b>Desactivar</b>.",
+            "En <b>Administración > Zonas</b> creas cada zona con «Nueva zona» e invitas a su pastor zonal con «Invitar pastor zonal» (recibe un correo para crear su contraseña). Cada zona tiene botones para <b>Cambiar nombre</b>, <b>Google Drive</b>, <b>Cambiar pastor zonal</b>, <b>Terminar periodo</b> y <b>Desactivar</b>.",
         ],
         "admin-zones",
         "Zonas y sus pastores zonales.",

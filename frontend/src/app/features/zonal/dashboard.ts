@@ -16,6 +16,7 @@ import { monthName } from '../../shared/dates';
   selector: 'app-dashboard',
   imports: [Loading, FormsModule, Icon, PageHeader],
   template: `
+    <img class="page-flag" src="flag.png" alt="Bandera de la Iglesia Cuadrangular" width="280" height="312" />
     <app-page-header icon="chart" heading="Tablero de la zona" />
     @if (load$.ready()) {
       <p class="hint">

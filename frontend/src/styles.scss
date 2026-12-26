@@ -2177,25 +2177,15 @@ body::before {
   }
 }
 
-/* ---------- the flag on the sign-in page ---------- */
-.login > .flag {
-  grid-area: 1 / 1;
-  align-self: start;
-  justify-self: center;
-  width: min(230px, 80%);
-  height: auto;
+/* ---------- the flag on the dashboard ---------- */
+.page-flag {
+  float: right;
+  width: auto;
+  height: 92px;
+  margin: -0.3rem 0 0.4rem 1rem;
 }
-.login > .center {
-  grid-area: 1 / 2;
-}
-@media (max-width: 1000px) {
-  .login {
-    grid-template-rows: auto 1fr;
-  }
-  .login > .flag {
-    width: 96px;
-  }
-  .login > .center {
-    grid-area: 2 / 1;
+@media (max-width: 600px) {
+  .page-flag {
+    height: 60px;
   }
 }
