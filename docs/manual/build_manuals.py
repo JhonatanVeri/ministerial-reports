@@ -116,7 +116,9 @@ def build(filename, title, subtitle, intro, steps):
     story = [Spacer(1, 3 * cm)]
     logo = Image(str(ASSETS / "logo-row.png"), width=11 * cm, height=11 * cm * 120 / 540)
     logo.hAlign = "CENTER"
-    story += [logo, Spacer(1, 2.2 * cm), Paragraph(title, COVER_T), Paragraph(subtitle, COVER_S), Spacer(1, 1.6 * cm)]
+    flag = Image(str(ASSETS / "flag.png"), width=4.2 * cm, height=4.2 * cm * 468 / 420)
+    flag.hAlign = "CENTER"
+    story += [flag, Spacer(1, 0.8 * cm), logo, Spacer(1, 1.4 * cm), Paragraph(title, COVER_T), Paragraph(subtitle, COVER_S), Spacer(1, 1.6 * cm)]
     story += [Paragraph(intro, ParagraphStyle("ci", parent=BASE, alignment=TA_CENTER, fontSize=12.5, leading=18))]
     story += [Spacer(1, 3 * cm), Paragraph(f"Edición de {date.today().strftime('%d/%m/%Y')} · Sistema de Informes Ministeriales", CAPTION), PageBreak()]
     for n, step in enumerate(steps, 1):

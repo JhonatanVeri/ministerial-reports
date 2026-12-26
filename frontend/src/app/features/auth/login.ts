@@ -19,6 +19,7 @@ const DEFAULT_GALLERY = [1, 2, 3, 4].map((n) => `/gallery/${n}.jpg`);
       [class.custom-bg]="background()"
       [style.--bg]="'url(' + (background() || '/login-background.jpg') + ')'"
     >
+      <img class="flag" src="flag.png" alt="Bandera de la Iglesia Cuadrangular" width="280" height="312" />
       <div class="center">
         <main class="glass">
           @if (!needsCode()) {

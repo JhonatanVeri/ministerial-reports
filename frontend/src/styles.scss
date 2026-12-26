@@ -2036,27 +2036,27 @@ app-report-form app-page-header h1 {
 }
 
 /* ---------- foursquare accents ----------
-   The colours of the four logos, only as decoration: never for text (yellow has no contrast on white)
+   The colours of the flag, in its order, only as decoration: never for text (yellow has no contrast on white)
    and never to mean a status (red also means "returned"). */
 :root {
-  --fs-red: #b70e0c;
-  --fs-blue: #203c8e;
-  --fs-yellow: #fbc20d;
-  --fs-purple: #3e0e4c;
+  --fs-purple: #6b1f8c;
+  --fs-blue: #0750c9;
+  --fs-yellow: #fbd405;
+  --fs-red: #c7011a;
 }
 body::before {
   content: '';
   position: fixed;
   inset: 0 0 auto;
-  height: 5px;
+  height: 8px;
   z-index: 9999;
   pointer-events: none;
+  /* four stripes, as in the flag */
   background: linear-gradient(
-    90deg,
-    var(--fs-red) 0 25%,
+    var(--fs-purple) 0 25%,
     var(--fs-blue) 25% 50%,
     var(--fs-yellow) 50% 75%,
-    var(--fs-purple) 75%
+    var(--fs-red) 75%
   );
 }
 .side a.active {
@@ -2069,7 +2069,7 @@ body::before {
 }
 .jump button:nth-child(1),
 .kpis .kpi:nth-child(1) {
-  --fs-accent: var(--fs-red);
+  --fs-accent: var(--fs-purple);
 }
 .jump button:nth-child(2),
 .kpis .kpi:nth-child(2) {
@@ -2081,7 +2081,7 @@ body::before {
 }
 .jump button:nth-child(4),
 .kpis .kpi:nth-child(4) {
-  --fs-accent: var(--fs-purple);
+  --fs-accent: var(--fs-red);
 }
 @media print {
   body::before {
@@ -2174,5 +2174,28 @@ body::before {
 @media print {
   .tabbar {
     display: none;
+  }
+}
+
+/* ---------- the flag on the sign-in page ---------- */
+.login > .flag {
+  grid-area: 1 / 1;
+  align-self: start;
+  justify-self: center;
+  width: min(230px, 80%);
+  height: auto;
+}
+.login > .center {
+  grid-area: 1 / 2;
+}
+@media (max-width: 1000px) {
+  .login {
+    grid-template-rows: auto 1fr;
+  }
+  .login > .flag {
+    width: 96px;
+  }
+  .login > .center {
+    grid-area: 2 / 1;
   }
 }
