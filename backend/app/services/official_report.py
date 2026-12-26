@@ -6,6 +6,7 @@ change them only when the official format changes.
 """
 
 import io
+import re
 from datetime import date
 from pathlib import Path
 
@@ -40,6 +41,12 @@ LETTERHEAD = [
     ("Personería Jurídica Especial N° 2002 Diciembre 19 de 1996", 11, REGULAR),
     ("Nit. 890.200.937-3", 11, REGULAR),
 ]
+
+
+def short_name(church: str) -> str:
+    """The church's name without the words the sheet already writes before it."""
+    words = r"^iglesia( cristiana)?( cuadrangular)?( de)? +"
+    return re.sub(words, "", church, flags=re.I) or church
 
 
 def number(value: int) -> str:
@@ -200,6 +207,11 @@ class ExcelSheet:
         self.columns, self.fit = columns, fit
         self.merged: set[str] = set()
 
+    def _too_long(self, cells: str, value: str, size: float, font: str) -> bool:
+        first, _, last = cells.partition(":")
+        room = sum(self.columns[ord(first[0]) - 65 : ord((last or first)[0]) - 64])
+        return pdfmetrics.stringWidth(value, font, size) / 0.75 > room - 4
+
     def merge(self, cells: str) -> None:
         if ":" in cells and cells not in self.merged:
             self.merged.add(cells)
@@ -229,9 +241,13 @@ class ExcelSheet:
         bold, italic = FONTS[font]
         cell.font = Font(name="Times New Roman", size=size, bold=bold, italic=italic,
                          underline="single" if underline else None)  # fmt: skip
+        # Excel cuts text that does not fit: shrink it, as the PDF does
+        long = not middle and isinstance(value, str) and self._too_long(cells, value, size, font)
+        if long and ":" in cells:
+            self.merge(cells)
         cell.alignment = Alignment(
             horizontal=align, vertical="center" if middle else "bottom", wrap_text=middle,
-            shrink_to_fit=not middle and ":" in cells and align != "left",
+            shrink_to_fit=long or (not middle and ":" in cells and align != "left"),
         )  # fmt: skip
         return cell
 
@@ -251,6 +267,8 @@ class ExcelSheet:
 
     def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
         self.text(cells, value, round(size), BOLD)
+        # a title spills over the empty cells at its right on purpose: never shrink it
+        self.ws[cells.split(":")[0]].alignment = Alignment(vertical="bottom")
 
     def header(self, cells: str) -> None:
         """The same heading as on the PDF, sized so that it prints at the same size."""
@@ -312,7 +330,7 @@ class ExcelBook:
         ws.page_setup.fitToWidth = 1
         ws.page_setup.fitToHeight = 0 if name == "Donaciones" else 1
         if name == "Donaciones":
-            ws.print_title_rows = "5:5"  # column names again on a second page
+            ws.print_title_rows = "1:5"  # heading and column names again on every page
         side, upper = self.MARGINS[name]
         ws.page_margins.left = ws.page_margins.right = side
         ws.page_margins.top = ws.page_margins.bottom = upper
@@ -596,7 +614,8 @@ def donation_pages(book, church: str, period: date, document: dict, summary: dic
         s.header("A1:C1")
         s.text("B2", "DONACIONES", 14, BOLD, "center")
         s.text("A3", "Lugar:")
-        s.text("B3:C3", f"Iglesia Cristiana Cuadrangular de {church}", 11, align="center")
+        place = f"Iglesia Cristiana Cuadrangular de {short_name(church)}"
+        s.text("B3:C3", place, 11, align="center")
         s.text("A4", "Fecha:")
         s.value("B4:C4", period, "month_short")
         s.box("B3:C3", "b")
