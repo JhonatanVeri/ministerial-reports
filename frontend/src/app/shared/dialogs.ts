@@ -78,7 +78,7 @@ export class Modal implements AfterViewInit {
 
 @Component({
   selector: 'app-dialog-host',
-  imports: [Modal, Icon],
+  imports: [Modal],
   template: `
     @if (dialogs.notice(); as text) {
       <p class="toast" role="status">
