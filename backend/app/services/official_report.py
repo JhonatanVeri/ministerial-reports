@@ -558,6 +558,7 @@ def donation_pages(book, church: str, period: date, document: dict, summary: dic
 
         s.picture("logo.png", "A1", 49, 28, 94, 83)
         s.letterhead("B1:C1", LETTERHEAD)
+        s.picture("flag.png", "D1", 472, 28, 70, 78)
         s.text("B2", "DONACIONES", 14, BOLD, "center")
         s.text("A3", "Lugar:")
         s.text("B3:C3", f"Iglesia Cristiana Cuadrangular de {church}", 11, align="center")
