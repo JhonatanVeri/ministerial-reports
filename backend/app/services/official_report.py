@@ -135,11 +135,13 @@ class Sheet:
     def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
         """A title placed by hand, as it floats over the workbook's columns."""
         self.canvas.setFont(BOLD, size)
-        self.canvas.drawString(x, self.y(int(cells[1:].split(":")[0]) + 1) + lift, value)
+        row = int(cells[1:].split(":")[0])
+        self.canvas.drawString(x + self.shift, self.y(row + 1) + lift, value)
 
-    def letterhead(self, cells: str, lines: list[tuple[str, float, str]]) -> None:
-        """Centered heading lines, shrunk to the cells' width."""
+    def letterhead(self, cells: str, lines: list, inset: float = 0) -> None:
+        """Centered heading lines, shrunk to the room left between the pictures at both sides."""
         x0, _, x1, y1 = self.area(cells)
+        x0, x1 = x0 + inset, x1 - inset
         base = y1 - 4
         for value, size, font in lines:
             size *= self.scale
@@ -152,7 +154,7 @@ class Sheet:
 
     def picture(self, name: str, cell: str, x: float, top: float, width: float,
                 height: float) -> None:  # fmt: skip
-        self.canvas.drawImage(str(ASSETS / name), x, PAGE_H - top - height, width,
+        self.canvas.drawImage(str(ASSETS / name), x + self.shift, PAGE_H - top - height, width,
                               height, preserveAspectRatio=True, mask="auto")  # fmt: skip
 
 
@@ -171,7 +173,11 @@ class PdfBook:
             self.canvas.showPage()
         self.pages += 1
         columns = points or [w * UNIT for w in widths]
-        return Sheet(self.canvas, columns, heights, 14.4, left, top, scale)
+        # centred on the paper; what is placed by hand moves by the same amount
+        shift = (PAGE_W - sum(columns) * scale) / 2 - left
+        sheet = Sheet(self.canvas, columns, heights, 14.4, left + shift, top, scale)
+        sheet.shift = shift
+        return sheet
 
     def content(self) -> bytes:
         self.canvas.showPage()
@@ -242,7 +248,7 @@ class ExcelSheet:
     def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
         self.text(cells, value, round(size), BOLD)
 
-    def letterhead(self, cells: str, lines: list[tuple[str, float, str]]) -> None:
+    def letterhead(self, cells: str, lines: list, inset: float = 0) -> None:
         self.text(cells, "\n".join(value for value, _, _ in lines), 12, BOLD, "center", middle=True)
 
     def picture(self, name: str, cell: str, x: float, top: float, width: float,
@@ -270,6 +276,7 @@ class ExcelBook:
         for row, height in heights.items():
             ws.row_dimensions[row].height = height
         ws.sheet_view.showGridLines = False
+        ws.print_options.horizontalCentered = True
         ws.page_setup.paperSize = ws.PAPERSIZE_LEGAL
         ws.page_setup.orientation = "portrait"
         ws.sheet_properties.pageSetUpPr.fitToPage = True
@@ -556,9 +563,9 @@ def donation_pages(book, church: str, period: date, document: dict, summary: dic
         heights = {1: 88.5, 2: 30, 3: 19.5, 4: 19.5, 5: 44.25, end + 4: 18}
         s = book.sheet("Donaciones", DONATION_WIDTHS, heights, 50, 28, 0.87)
 
-        s.picture("logo.png", "A1", 49, 28, 94, 83)
-        s.letterhead("B1:C1", LETTERHEAD)
-        s.picture("flag.png", "D1", 472, 28, 70, 78)
+        s.picture("logo.png", "A1", 49, 30, 70, 66)
+        s.letterhead("A1:C1", LETTERHEAD, inset=76)
+        s.picture("flag.png", "C1", 405, 28, 56, 62)
         s.text("B2", "DONACIONES", 14, BOLD, "center")
         s.text("A3", "Lugar:")
         s.text("B3:C3", f"Iglesia Cristiana Cuadrangular de {church}", 11, align="center")
