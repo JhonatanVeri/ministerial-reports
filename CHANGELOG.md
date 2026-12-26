@@ -30,6 +30,8 @@ Dates are those of the release to production.
 - Dashboard: no "-100 %" for a month without received reports; neutral colour for the delivery counts.
 
 ### Fixed
+- Official report: the heading repeats on every donations page in Excel, long text is no longer cut and
+  the word Iglesia is not written twice.
 - Spacing of lists, forms and buttons; accessibility findings (landmarks, names, contrast, keyboard).
 - Typos in the official report: Jurídica, Reintegrados, Jóvenes, Reunión.
 - Security headers on API responses.
