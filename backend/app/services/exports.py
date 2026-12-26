@@ -69,11 +69,11 @@ def build_directory_xlsx(church: str, people: list) -> bytes:
     sheet = wb.active
     sheet.title = "Directorio"
     sheet.append([f"Directorio de {church}"])
-    sheet["A1"].font = Font(bold=True, size=13)
+    sheet["A1"].font = Font(name="Times New Roman", bold=True, size=13)
     sheet.append([])
     sheet.append(["Nombre", "Cédula", "Dirección", "Activo"])
     for cell in sheet[3]:
-        cell.font = Font(bold=True)
+        cell.font = Font(name="Times New Roman", bold=True)
     for person in people:
         sheet.append(
             [
@@ -87,6 +87,7 @@ def build_directory_xlsx(church: str, people: list) -> bytes:
         sheet.column_dimensions[column].width = width
     sheet.freeze_panes = "A4"
     _no_formulas(wb)
+    _serif(wb)
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()
@@ -128,11 +129,21 @@ def _pending_lines(data: dict) -> list[list]:
     ]
 
 
+def _serif(wb: Workbook) -> None:
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                if cell.font.name != "Times New Roman":
+                    cell.font = Font(
+                        name="Times New Roman", bold=cell.font.bold, size=cell.font.size
+                    )
+
+
 def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Consolidado"
-    bold = Font(bold=True)
+    bold = Font(name="Times New Roman", bold=True)
     head = PatternFill("solid", fgColor="DDE6F0")
     row = 1
     logo = _logo_path()
@@ -145,12 +156,12 @@ def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
     ws.add_image(flag, "G1")
     for text in ORG_LINES:
         ws.cell(row=row, column=3, value=text).font = Font(
-            bold=row == 1, size=12 if row == 1 else 10
+            name="Times New Roman", bold=row == 1, size=12 if row == 1 else 10
         )
         row += 1
     ws.cell(
         row=row + 1, column=1, value=f"Consolidado — {zone} — {month_label(period)}"
-    ).font = Font(bold=True, size=14)
+    ).font = Font(name="Times New Roman", bold=True, size=14)
     counts = data["counts"]
     ws.cell(
         row=row + 2,
@@ -187,6 +198,7 @@ def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
             for index, value in enumerate(values, start=1):
                 ws.cell(row=row + offset, column=index, value=value)
     _no_formulas(wb)
+    _serif(wb)
     buffer = io.BytesIO()
     wb.save(buffer)
     return buffer.getvalue()
@@ -194,15 +206,17 @@ def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
 
 def build_consolidated_pdf(zone: str, period: date, data: dict) -> bytes:
     styles = getSampleStyleSheet()
+    styles["Normal"].fontName, styles["Title"].fontName = "Times-Roman", "Times-Bold"
     small = ParagraphStyle("small", parent=styles["Normal"], fontSize=8)
     title = ParagraphStyle("title", parent=styles["Title"], fontSize=14)
     grid = TableStyle(
         [
             ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#DDE6F0")),
+            ("FONTNAME", (0, 0), (-1, -1), "Times-Roman"),
             ("FONTSIZE", (0, 0), (-1, -1), 7),
             ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
-            ("FONTNAME", (0, -1), (-1, -1), "Helvetica-Bold"),
+            ("FONTNAME", (0, -1), (-1, -1), "Times-Bold"),
         ]
     )
     story: list = []

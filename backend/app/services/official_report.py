@@ -15,20 +15,25 @@ from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
 from reportlab.lib.pagesizes import legal
 from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen.canvas import Canvas
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
 PAGE_W, PAGE_H = legal
 
-# Carlito has the same measures as Calibri, the workbook's font, and may be distributed (OFL).
-REGULAR, BOLD, ITALIC = "Carlito", "Carlito-Bold", "Carlito-BoldItalic"
-for _name, _file in ((REGULAR, "Regular"), (BOLD, "Bold"), (ITALIC, "BoldItalic")):
-    pdfmetrics.registerFont(TTFont(_name, str(ASSETS / "fonts" / f"Carlito-{_file}.ttf")))
+# The system's typeface is Times New Roman; these are the PDF's built-in equivalents.
+REGULAR, BOLD, ITALIC = "Times-Roman", "Times-Bold", "Times-BoldItalic"
 
 MONTHS_SHORT = "ene feb mar abr may jun jul ago sep oct nov dic".split()
 MONTHS = ["ENERO", "FEBRERO", "MARZO", "ABRIL", "MAYO", "JUNIO", "JULIO", "AGOSTO",
           "SEPTIEMBRE", "OCTUBRE", "NOVIEMBRE", "DICIEMBRE"]  # fmt: skip
+
+
+LETTERHEAD = [
+    ("Iglesia Cristiana Cuadrangular", 22, BOLD),
+    ("Distrito Nororiente", 16, ITALIC),
+    ("Personería Jurídica Especial N° 2002 Diciembre 19 de 1996", 12, REGULAR),
+    ("Nit. 890.200.937-3", 12, REGULAR),
+]
 
 
 def number(value: int) -> str:
@@ -132,9 +137,22 @@ class Sheet:
         self.canvas.setFont(BOLD, size)
         self.canvas.drawString(x, self.y(int(cells[1:].split(":")[0]) + 1) + lift, value)
 
+    def letterhead(self, cells: str, lines: list[tuple[str, float, str]]) -> None:
+        """Centered heading lines, shrunk to the cells' width."""
+        x0, _, x1, y1 = self.area(cells)
+        base = y1 - 4
+        for value, size, font in lines:
+            size *= self.scale
+            width = pdfmetrics.stringWidth(value, font, size)
+            if width > x1 - x0:
+                size, width = size * (x1 - x0) / width, x1 - x0
+            base -= size * 1.15
+            self.canvas.setFont(font, size)
+            self.canvas.drawString((x0 + x1 - width) / 2, base, value)
+
     def picture(self, name: str, cell: str, x: float, top: float, width: float,
                 height: float) -> None:  # fmt: skip
-        self.canvas.drawImage(str(ASSETS / "official" / name), x, PAGE_H - top - height, width,
+        self.canvas.drawImage(str(ASSETS / name), x, PAGE_H - top - height, width,
                               height, preserveAspectRatio=True, mask="auto")  # fmt: skip
 
 
@@ -199,7 +217,7 @@ class ExcelSheet:
         cell = self.ws[cells.split(":")[0]]
         cell.value = value
         bold, italic = FONTS[font]
-        cell.font = Font(name="Calibri", size=size, bold=bold, italic=italic,
+        cell.font = Font(name="Times New Roman", size=size, bold=bold, italic=italic,
                          underline="single" if underline else None)  # fmt: skip
         cell.alignment = Alignment(
             horizontal=align, vertical="center" if middle else "bottom", wrap_text=middle,
@@ -224,9 +242,12 @@ class ExcelSheet:
     def heading(self, cells: str, value: str, size: float, x: float, lift: float) -> None:
         self.text(cells, value, round(size), BOLD)
 
+    def letterhead(self, cells: str, lines: list[tuple[str, float, str]]) -> None:
+        self.text(cells, "\n".join(value for value, _, _ in lines), 12, BOLD, "center", middle=True)
+
     def picture(self, name: str, cell: str, x: float, top: float, width: float,
                 height: float) -> None:  # fmt: skip
-        image = XlImage(str(ASSETS / "official" / name))
+        image = XlImage(str(ASSETS / name))
         # Excel shrinks the page when printing; pictures are sized before that
         image.width, image.height = width / self.scale / 0.75, height / self.scale / 0.75
         self.ws.add_image(image, cell)
@@ -295,7 +316,7 @@ def report_page(book, church: str, period: date, document: dict, summary: dict) 
     scale = min(0.78, (PAGE_H - 50) / total_height)
     s = book.sheet("Reporte", REPORT_WIDTHS, heights, 18, 25, scale)
 
-    s.picture("emblem-blue.jpeg", "A1", 27, 27, 82, 75)
+    s.picture("logo.png", "A1", 27, 27, 82, 75)
     s.picture("flag.png", "H1", 437, 25, 70, 78)
     s.text("C1:G1", "Iglesia Cristiana Cuadrangular", 25, BOLD)
     s.text("E2:G2", "Distrito Nororiente", 18, ITALIC)
@@ -535,8 +556,8 @@ def donation_pages(book, church: str, period: date, document: dict, summary: dic
         heights = {1: 88.5, 2: 30, 3: 19.5, 4: 19.5, 5: 44.25, end + 4: 18}
         s = book.sheet("Donaciones", DONATION_WIDTHS, heights, 50, 28, 0.87)
 
-        s.picture("seal.png", "A1", 49, 28, 94, 83)
-        s.picture("banner.png", "B1", 221, 40, 252, 70)
+        s.picture("logo.png", "A1", 49, 28, 94, 83)
+        s.letterhead("B1:C1", LETTERHEAD)
         s.text("B2", "DONACIONES", 14, BOLD, "center")
         s.text("A3", "Lugar:")
         s.text("B3:C3", f"Iglesia Cristiana Cuadrangular de {church}", 11, align="center")

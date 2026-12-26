@@ -83,8 +83,8 @@ before production.
 The interface follows a formal, light "invitation" look: white background, pearl surfaces, silver lines,
 navy for titles, navigation and primary buttons. A single serif typeface (Times New Roman and
 its metric equivalents) is used for titles, forms, tables and figures. The four institutional logos are used unchanged (`frontend/public/logo.png`; `logo-row.png` lays the same four in a row).
-The flag of the church (purple, blue, yellow and red stripes with its emblem) appears on the sign-in page, the manuals
-and the exports (`assets/flag.png`, `assets/official/flag.png`, `public/flag.png`). Its colours, in that order, are used
+The flag of the church (purple, blue, yellow and red stripes with its emblem) appears on the dashboard, the manuals
+and the exports (`backend/app/assets/flag.png`, `frontend/public/flag.png`). Its colours, in that order, are used
 as decoration only (four thin stripes on top of every screen, the mark of the
 active menu item, one colour per part of the report and per headline figure), never for text or status.
 Status colours are functional and soft: green received, blue sent, yellow draft/pending, red returned.
