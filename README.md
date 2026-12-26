@@ -183,6 +183,18 @@ erDiagram
     zones ||--o{ zone_assignments : "zone_id"
 ```
 
+## Quick start with Docker
+
+```bash
+docker compose up --build -d
+docker compose exec api python -m app.cli create-admin --email admin@example.org --name "Admin"
+```
+
+The second command prints an activation link; open it to set the password. The app is at <http://localhost:4300>.
+
+- Migrations run on start-up. To start over: `docker compose down -v`.
+- E-mails are printed in `docker compose logs api`, and receipts are kept in memory (lost on restart).
+
 ## Quick start (backend)
 
 ```bash

@@ -1,0 +1,39 @@
+# Local environment. The default secrets are only for your machine: never use this in production.
+name: ministerial-reports
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reports
+      POSTGRES_USER: reports
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-reports-local}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U reports -d reports"]
+      interval: 3s
+      retries: 30
+
+  api:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql://reports:${DB_PASSWORD:-reports-local}@db:5432/reports
+      SECRET_KEY: ${SECRET_KEY:-local-only-secret-change-it-before-sharing}
+      FRONTEND_URL: http://localhost:${WEB_PORT:-4300}
+      CORS_ORIGINS: http://localhost:${WEB_PORT:-4300}
+      EMAIL_BACKEND: log
+      STORAGE_BACKEND: memory
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:${WEB_PORT:-4300}:80"
+    depends_on:
+      - api
+
+volumes:
+  data:
