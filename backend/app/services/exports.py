@@ -10,6 +10,7 @@ from openpyxl.drawing.image import Image as XlImage
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import landscape, letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import cm
@@ -143,6 +144,7 @@ def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
     wb = Workbook()
     ws = wb.active
     ws.title = "Consolidado"
+    ws.print_options.horizontalCentered = True
     bold = Font(name="Times New Roman", bold=True)
     head = PatternFill("solid", fgColor="DDE6F0")
     row = 1
@@ -222,8 +224,9 @@ def build_consolidated_pdf(zone: str, period: date, data: dict) -> bytes:
     story: list = []
     logo = _logo_path()
     if logo:
-        story.append(Image(str(logo), width=1.6 * cm, height=1.6 * cm, hAlign="LEFT"))
-    story.append(Paragraph("<br/>".join(ORG_LINES), small))
+        story.append(Image(str(logo), width=1.6 * cm, height=1.6 * cm, hAlign="CENTER"))
+    centred = ParagraphStyle("centred", parent=small, alignment=TA_CENTER)
+    story.append(Paragraph("<br/>".join(ORG_LINES), centred))
     story.append(
         Paragraph(f"CONSOLIDADO — {escape(zone.upper())} — {month_label(period).upper()}", title)
     )
@@ -232,7 +235,7 @@ def build_consolidated_pdf(zone: str, period: date, data: dict) -> bytes:
         Paragraph(
             f"Informes recibidos: <b>{counts['received']}</b> de {counts['total']} · enviados por "
             f"revisar: {counts['submitted']} · sin informe: {counts['missing']}",
-            small,
+            centred,
         )
     )
     story.append(Spacer(1, 0.3 * cm))
