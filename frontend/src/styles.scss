@@ -2189,3 +2189,36 @@ body::before {
     height: 60px;
   }
 }
+
+/* Success notice: drops in and draws its check (the global reduced-motion rule turns it off) */
+.toast {
+  animation: toast-in 0.35s ease-out;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+}
+.draw-check {
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.draw-check * {
+  stroke-dasharray: 1;
+  animation: draw-stroke 0.35s ease-out both;
+}
+.draw-check path {
+  animation-delay: 0.25s;
+}
+@keyframes draw-stroke {
+  from {
+    stroke-dashoffset: 1;
+  }
+}

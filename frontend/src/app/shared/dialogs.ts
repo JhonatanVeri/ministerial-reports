@@ -81,7 +81,13 @@ export class Modal implements AfterViewInit {
   imports: [Modal, Icon],
   template: `
     @if (dialogs.notice(); as text) {
-      <p class="toast" role="status"><app-icon name="check" /> {{ text }}</p>
+      <p class="toast" role="status">
+        <svg class="draw-check" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" pathLength="1" />
+          <path d="M7 12.5l3.2 3.2L17 9" pathLength="1" />
+        </svg>
+        {{ text }}
+      </p>
     }
     @if (dialogs.failure(); as text) {
       <app-modal heading="No se pudo completar" (closed)="dialogs.failure.set('')">
