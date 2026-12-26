@@ -44,6 +44,7 @@ def cop(value: int) -> str:
 
 
 DEFAULT_LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"
+FLAG = DEFAULT_LOGO.with_name("flag.png")
 
 
 def _logo_path() -> Path | None:
@@ -139,6 +140,9 @@ def build_consolidated_xlsx(zone: str, period: date, data: dict) -> bytes:
         image = XlImage(str(logo))
         image.width, image.height = 70, 70
         ws.add_image(image, "A1")
+    flag = XlImage(str(FLAG))
+    flag.width, flag.height = 63, 70
+    ws.add_image(flag, "G1")
     for text in ORG_LINES:
         ws.cell(row=row, column=3, value=text).font = Font(
             bold=row == 1, size=12 if row == 1 else 10
@@ -237,7 +241,14 @@ def build_consolidated_pdf(zone: str, period: date, data: dict) -> bytes:
         sheet.setStyle(grid)
         story.append(sheet)
     buffer = io.BytesIO()
+    width, height = landscape(letter)
+
+    def flag(canvas, _doc):  # top right corner of the first page, beside the heading
+        canvas.drawImage(
+            str(FLAG), width - 3 * cm, height - 3 * cm, 1.9 * cm, 2.1 * cm, mask="auto"
+        )
+
     SimpleDocTemplate(
         buffer, pagesize=landscape(letter), leftMargin=1 * cm, rightMargin=1 * cm, topMargin=1 * cm
-    ).build(story)
+    ).build(story, onFirstPage=flag)
     return buffer.getvalue()
