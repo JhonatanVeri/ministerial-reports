@@ -5,6 +5,7 @@ Dates are those of the release to production.
 ## 2026-12
 
 ### Added
+- The church's flag on the official report, the zone consolidated, the sign-in page and the manuals.
 - Accents in the colours of the Foursquare logos: top band, active menu item, report sections and dashboard figures.
 - Phones: downloads and row actions behind a "⋯" button, bottom bar for the church pastor, nothing floating over the
   field being typed.
