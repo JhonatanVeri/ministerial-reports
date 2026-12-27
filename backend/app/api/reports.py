@@ -44,7 +44,7 @@ def _out(db, user, report: Report, live: bool) -> ReportOut:
     church = db.get(Church, report.church_id)
     if live:
         document = ReportDocument.model_validate(report)
-        summary = SummaryOut(**service.summary_to_dict(service.compute_summary(db, report)))
+        summary = SummaryOut(**service.current_summary(db, report))
         pending, report_status = False, report.status
     else:
         snapshot = report.snapshot or {}
@@ -68,6 +68,7 @@ def _out(db, user, report: Report, live: bool) -> ReportOut:
         pending_update=pending,
         editable=editable,
         required_rubro_ids=list(service.required_rubros(db, report)) if editable else [],
+        carried_balance=service.carried_balance(db, report) if editable else None,
         document=document,
         summary=summary,
     )

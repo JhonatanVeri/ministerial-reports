@@ -32,6 +32,9 @@ abierto en [`client-questionnaire.md`](client-questionnaire.md) y debe permanece
 - El zonal ve los enviados como listado y solo abre un reporte cuando lo marca como **recibido**.
 - Puede devolver con observaciones, también sobre documentos adjuntos. El reporte devuelto vuelve a
   quedar editable.
+- Un reporte enviado o recibido conserva las cifras con que se envió aunque después cambie un rubro.
+- Un mes tiene reporte o total histórico, no ambos. Las fechas de culto son del mes del reporte.
+- Los recordatorios salen 3 días antes de la fecha límite, ese día, y 3 y 7 días después.
 - Si el pastor modifica un reporte ya recibido, debe **reenviarlo** y el zonal recibe aviso. Si aún
   no estaba recibido, la actualización se refleja sola.
 - Todo cambio queda en el historial.

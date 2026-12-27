@@ -161,8 +161,8 @@ const ROLE_LABEL: Record<string, string> = { admin: 'Administrador', zonal: 'Pas
           </header>
           @if (!online.online()) {
             <p class="offline-bar" role="status">
-              Sin conexión. Puedes seguir escribiendo en los informes abiertos: se guarda en este dispositivo y se envía
-              al volver internet.
+              Sin conexión. Lo que escribas en los informes abiertos se guarda en este dispositivo; si cierras el
+              informe, ábrelo al volver internet para enviarlo.
             </p>
           }
           <main class="content" id="contenido"><router-outlet /></main>

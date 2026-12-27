@@ -4,6 +4,7 @@ from datetime import date
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 from app.models import AssignmentKind, Role
+from app.schemas.clean import CleanModel
 
 
 class ZoneIn(BaseModel):
@@ -20,15 +21,15 @@ class ZoneOut(ZoneIn):
     zonal_until: date | None = None
 
 
-class ChurchIn(BaseModel):
+class ChurchIn(CleanModel):
     zone_id: uuid.UUID
     name: str = Field(min_length=2, max_length=160)
-    place: str = ""
+    place: str = Field(default="", max_length=160)
 
 
-class ChurchEdit(BaseModel):
+class ChurchEdit(CleanModel):
     name: str = Field(min_length=2, max_length=160)
-    place: str = ""
+    place: str = Field(default="", max_length=160)
     # Left out: the state does not change. False closes the pastors' assignments of the church.
     is_active: bool | None = None
 
@@ -39,10 +40,10 @@ class ChurchOut(ChurchIn):
     is_active: bool
 
 
-class UserCreate(BaseModel):
+class UserCreate(CleanModel):
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=160)
-    phone: str = ""
+    phone: str = Field(default="", max_length=40)
     role: Role
     # Required for pastors: the church they are assigned to.
     church_id: uuid.UUID | None = None
@@ -86,10 +87,10 @@ class ZonalAssignmentIn(BaseModel):
     expected_end_date: date | None = None
 
 
-class DirectoryIn(BaseModel):
+class DirectoryIn(CleanModel):
     full_name: str = Field(min_length=2, max_length=160)
     document_id: str = Field(min_length=3, max_length=32)
-    address: str | None = None
+    address: str | None = Field(default=None, max_length=255)
     is_active: bool = True
 
 

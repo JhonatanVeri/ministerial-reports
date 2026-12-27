@@ -15,6 +15,7 @@ from app.models import (
     Church,
     DirectoryEntry,
     ExpenseLine,
+    HistoricalTotal,
     Observation,
     ParamKey,
     PastorAssignment,
@@ -80,6 +81,14 @@ def summary_to_dict(summary: Summary) -> dict:
     data = asdict(summary)
     data["is_consistent"] = summary.is_consistent
     return data
+
+
+def current_summary(db: Session, report: Report) -> dict:
+    """The figures to show: a sent report keeps those it was sent with, even if a rubro changes."""
+    sent = report.status in (ReportStatus.SUBMITTED, ReportStatus.RECEIVED)
+    if sent and report.snapshot:
+        return report.snapshot["summary"]
+    return summary_to_dict(compute_summary(db, report))
 
 
 def late_days(report: Report) -> int:
@@ -181,8 +190,10 @@ def delete_draft(db: Session, user: User, report: Report) -> None:
             status.HTTP_409_CONFLICT, "Only a report that was never sent can be deleted"
         )
     church = db.get(Church, report.church_id)
-    for attachment in db.scalars(select(Attachment).where(Attachment.report_id == report.id)):
+    files = [
         attachments.remove_attachment(db, attachment)
+        for attachment in db.scalars(select(Attachment).where(Attachment.report_id == report.id))
+    ]
     db.execute(delete(Observation).where(Observation.report_id == report.id))
     db.execute(delete(ReportEvent).where(ReportEvent.report_id == report.id))
     activity.record(
@@ -194,6 +205,7 @@ def delete_draft(db: Session, user: User, report: Report) -> None:
     )
     db.delete(report)
     db.commit()
+    attachments.delete_files(files)
 
 
 # ---------- create ----------
@@ -214,6 +226,16 @@ def create_report(
     )
     if exists is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "A report for that month already exists")
+    historical = db.scalar(
+        select(HistoricalTotal.id).where(
+            HistoricalTotal.church_id == church.id, HistoricalTotal.period == period
+        )
+    )
+    if historical is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "That month already has a historical total; remove it first",
+        )
 
     if not _served_in(db, user, church.id, period) and not has_access_grant(
         db, user, church.id, period
@@ -240,11 +262,16 @@ def create_report(
     )
     if previous is not None:
         # The balance is a number the church carries forward, not private report content.
-        report.previous_balance = compute_summary(db, previous).cash_balance
+        report.previous_balance = current_summary(db, previous)["cash_balance"]
     db.add(report)
     db.flush()
 
     current = {r.id: r for r in free_rubros(applicable_rubros(db, church, period))}
+    carried = [
+        line
+        for line in (previous.expenses if previous is not None else [])
+        if line.rubro_id is None or line.rubro_id in current
+    ]
     position = 0
     if previous is not None and copy_from_previous and previous_visible:
         for donor in previous.donors:
@@ -257,7 +284,7 @@ def create_report(
                     amount=donor.amount,
                 )
             )
-        for line in previous.expenses:
+        for line in carried:
             db.add(
                 ExpenseLine(
                     report_id=report.id,
@@ -273,7 +300,7 @@ def create_report(
             position += 1
     elif previous is not None and copy_from_previous:
         # New pastor: only the structure (names), never amounts or donor figures.
-        for line in previous.expenses:
+        for line in carried:
             db.add(
                 ExpenseLine(
                     report_id=report.id,
@@ -449,6 +476,10 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown expense category")
 
     _protect_zone_rubros(db, report, payload)
+    month = (report.period.year, report.period.month)
+    if any((s.date.year, s.date.month) != month for s in payload.services):
+        db.rollback()
+        raise HTTPException(422, "Every meeting date must belong to the report month")
 
     removed = _sync(
         db,
@@ -487,13 +518,24 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
         db.rollback()  # next month could not store it as its previous balance
         raise HTTPException(422, "The amounts add up to more than the system can hold")
     # Only after validation: deleting stored files cannot be rolled back.
-    attachments.purge_lines(db, report.id, removed)
+    files = attachments.purge_lines(db, report.id, removed)
     if report.status == ReportStatus.SUBMITTED:
         report.snapshot = build_snapshot(db, report)  # not yet received: changes show up directly
     record_event(db, report, user, "updated", {"version": report.version})
     db.commit()
+    attachments.delete_files(files)
     db.refresh(report)
     return report
+
+
+def carried_balance(db: Session, report: Report) -> int | None:
+    """Closing balance of the month before, to warn when the typed one no longer matches."""
+    previous = db.scalar(
+        select(Report).where(
+            Report.church_id == report.church_id, Report.period == previous_month(report.period)
+        )
+    )
+    return None if previous is None else current_summary(db, previous)["cash_balance"]
 
 
 def build_snapshot(db: Session, report: Report) -> dict:

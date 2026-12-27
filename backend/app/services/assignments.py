@@ -22,10 +22,12 @@ def _open_assignments(db: Session, model, **filters):
     return list(db.scalars(stmt))
 
 
-def _close(assignment, start: date) -> None:
-    assignment.end_date = min(start - timedelta(days=1), assignment.end_date or date.max)
-    if assignment.end_date < assignment.start_date:
-        assignment.end_date = assignment.start_date
+def _close(db: Session, assignment, start: date) -> None:
+    """Ends it the day before `start`. One that had not run a full day by then is removed."""
+    if assignment.start_date >= start:
+        db.delete(assignment)
+    else:
+        assignment.end_date = min(start - timedelta(days=1), assignment.end_date or date.max)
 
 
 def _end_now(db: Session, item) -> None:
@@ -44,7 +46,12 @@ def end_church_assignments(db: Session, church: Church) -> None:
 
 
 def assign_pastor(
-    db: Session, church: Church, user: User, kind: AssignmentKind, start: date | None
+    db: Session,
+    church: Church,
+    user: User,
+    kind: AssignmentKind,
+    start: date | None,
+    commit: bool = True,
 ) -> PastorAssignment:
     """Assign a pastor keeping the rule "one titular pastor per church".
 
@@ -60,35 +67,43 @@ def assign_pastor(
 
     if kind == AssignmentKind.TITULAR:
         for item in current:
-            _close(item, start)
+            _close(db, item, start)
+        db.flush()
         for item in _open_assignments(db, PastorAssignment, user_id=user.id):
             if item.kind == AssignmentKind.TITULAR:
-                _close(item, start)
+                _close(db, item, start)
     else:
         if any(item.kind == AssignmentKind.TITULAR for item in current):
             raise HTTPException(status.HTTP_409_CONFLICT, "The church already has a titular pastor")
         for item in current:
-            _close(item, start)
+            _close(db, item, start)
 
     assignment = PastorAssignment(user_id=user.id, church_id=church.id, kind=kind, start_date=start)
     db.add(assignment)
-    db.commit()
+    if commit:
+        db.commit()
     return assignment
 
 
 def assign_zonal(
-    db: Session, zone_id, user: User, start: date | None, expected_end: date | None
+    db: Session,
+    zone_id,
+    user: User,
+    start: date | None,
+    expected_end: date | None,
+    commit: bool = True,
 ) -> ZoneAssignment:
     if user.role != Role.ZONAL:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "The user is not a zonal pastor")
     start = start or today_local()
     for item in _open_assignments(db, ZoneAssignment, zone_id=zone_id):
-        _close(item, start)
+        _close(db, item, start)
     assignment = ZoneAssignment(
         user_id=user.id, zone_id=zone_id, start_date=start, expected_end_date=expected_end
     )
     db.add(assignment)
-    db.commit()
+    if commit:
+        db.commit()
     return assignment
 
 

@@ -221,7 +221,7 @@ PASTOR = [
     (
         "Gastos",
         [
-            "Registra cada gasto con su concepto y valor, y adjunta el comprobante con «+ Comprobante» (fotos o PDF de hasta 4 MB, máximo 5 por renglón). Al final escribe el <b>balance del mes anterior</b>.",
+            "Registra cada gasto con su concepto y valor, y adjunta el comprobante con «+ Comprobante» (fotos o PDF de hasta 4 MB, máximo 5 por renglón; las fotos grandes se reducen solas). Al final revisa el <b>balance del mes anterior</b>: si no coincide con el cierre de ese mes, el sistema lo avisa y ofrece usar el valor correcto. Sin internet, lo que escribas queda en el equipo; al volver la conexión, abre el informe y guárdalo.",
             "Si el pastor zonal creó rubros especiales (por ejemplo un fondo solidario), aparecen como renglones ya preparados, marcados «Rubro de la zona»: escribe solo el valor (puede ser cero), no se pueden renombrar ni quitar.",
         ],
         "pastor-sec-expenses",

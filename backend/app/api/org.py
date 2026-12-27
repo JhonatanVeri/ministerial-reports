@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import date
 
@@ -40,6 +41,7 @@ from app.services import access, activity, assignments, exports
 from app.services.invitations import send_invitation
 
 router = APIRouter(tags=["organization"])
+logger = logging.getLogger("org")
 AdminOnly = Depends(require_roles(Role.ADMIN))
 ZonalOnly = Depends(require_roles(Role.ZONAL))
 AdminOrZonal = Depends(require_roles(Role.ADMIN, Role.ZONAL))
@@ -320,19 +322,40 @@ def create_user(payload: UserCreate, db: DbSession, user: CurrentUser) -> User:
             f"{new_user.full_name} · {new_user.email}",
             church.zone_id if church is not None else zone_id,
         )
-        db.commit()
     except IntegrityError:
         db.rollback()
         raise _conflict("That email is already registered") from None
 
-    if church is not None:
-        assignments.assign_pastor(db, church, new_user, payload.kind, payload.start_date)
-    if zone_id is not None:
-        assignments.assign_zonal(
-            db, zone_id, new_user, payload.start_date, payload.expected_end_date
-        )
-    send_invitation(new_user)
+    # account and assignment are saved together, or neither
+    try:
+        if church is not None:
+            assignments.assign_pastor(
+                db, church, new_user, payload.kind, payload.start_date, commit=False
+            )
+        if zone_id is not None:
+            assignments.assign_zonal(
+                db,
+                zone_id,
+                new_user,
+                payload.start_date,
+                payload.expected_end_date,
+                commit=False,
+            )
+    except HTTPException:
+        db.rollback()
+        raise
+    db.commit()
+    _invite(new_user)
     return new_user
+
+
+def _invite(account: User) -> None:
+    """The account is already saved: say the e-mail failed instead of failing the request."""
+    try:
+        send_invitation(account)
+    except Exception:  # noqa: BLE001
+        logger.exception("invitation e-mail failed")
+        account.invitation_sent = False
 
 
 def _zone_of_pastor(db, zonal: User, target: User) -> uuid.UUID | None:
@@ -413,7 +436,7 @@ def edit_user(user_id: uuid.UUID, payload: UserEdit, db: DbSession, user: Curren
         db.rollback()
         raise _conflict("That email is already registered") from None
     if changes_email and pending and target.is_active:
-        send_invitation(target)  # the old invitation went to the wrong address
+        _invite(target)  # the old invitation went to the wrong address
     return target
 
 
@@ -427,7 +450,7 @@ def reactivate_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Use
     activity.record(db, user, "user_reactivated", target.email, zone_id)
     db.commit()
     if target.password_hash is None:
-        send_invitation(target)
+        _invite(target)
     return target
 
 
@@ -623,5 +646,9 @@ def update_directory_entry(
         raise HTTPException(404, "Entry not found")
     for field, value in payload.model_dump().items():
         setattr(entry, field, value)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise _conflict("That document is already in this church's directory") from None
     return entry
