@@ -90,7 +90,7 @@ const MOVEMENTS: [string, string][] = [
           <button type="button" class="secondary" (click)="goTo(s[0])">{{ s[1] }}</button>
         }
       </nav>
-      <fieldset [disabled]="!r.editable" (input)="stash($event)" (change)="stash($event)">
+      <fieldset [disabled]="!r.editable || busy()" (input)="stash($event)" (change)="stash($event)">
         <section class="card" id="sec-data">
           <h2>Datos generales</h2>
           <label>Pastor <input name="pastor" [(ngModel)]="r.document.pastor_name" /></label>
@@ -269,7 +269,12 @@ const MOVEMENTS: [string, string][] = [
             <div class="row">
               <label class="cell"
                 ><span>Concepto <b class="req" aria-hidden="true">*</b></span
-                ><input placeholder="Concepto *" [name]="'en' + i" [attr.name]="'en' + i" [(ngModel)]="e.name"
+                ><input
+                  placeholder="Concepto *"
+                  [name]="'en' + i"
+                  [attr.name]="'en' + i"
+                  [readOnly]="isRequired(e)"
+                  [(ngModel)]="e.name"
               /></label>
               <label class="cell"
                 ><span>Valor</span
@@ -282,7 +287,11 @@ const MOVEMENTS: [string, string][] = [
                   [(ngModel)]="e.amount"
                 /><small class="money">{{ e.amount ? m(e.amount) : '' }}</small></label
               >
-              <button type="button" class="danger" (click)="remove(r.document.expenses, i)">Quitar</button>
+              @if (isRequired(e)) {
+                <small class="hint">Rubro de la zona</small>
+              } @else {
+                <button type="button" class="danger" (click)="remove(r.document.expenses, i)">Quitar</button>
+              }
             </div>
             <app-receipts
               [reportId]="r.id"
@@ -446,7 +455,7 @@ export class ReportForm {
   constructor() {
     this.load();
     const reconnected = () => {
-      if (this.unsynced() && this.report()?.editable) this.save();
+      if (this.unsynced() && this.report()?.editable && !this.busy()) this.save();
       this.uploads.flush(this.id).then((n) => {
         if (n > 0) this.loadFiles();
       });
@@ -455,6 +464,9 @@ export class ReportForm {
     inject(DestroyRef).onDestroy(() => window.removeEventListener('online', reconnected));
   }
 
+  isRequired(line: Expense) {
+    return !!line.rubro_id && !!this.report()?.required_rubro_ids?.includes(line.rubro_id);
+  }
   totals() {
     const r = this.report();
     return r ? liveTotals(r.document) : null;
@@ -509,6 +521,7 @@ export class ReportForm {
   private applySaved(r: Report) {
     this.report.set(r);
     this.markSaved(r);
+    this.cache.put('report:' + r.id, r); // the offline copy must not be older than what was saved
     this.drafts.clear(r.id);
     this.unsynced.set(false);
   }
@@ -534,10 +547,25 @@ export class ReportForm {
     this.api.observations(this.id).subscribe({ next: (o) => this.observations.set(o), error: () => undefined });
   }
   private async show(r: Report) {
-    const draft = r.editable ? await this.drafts.usable(r.id, r.version) : null;
+    const draft = r.editable ? await this.drafts.pending(r.id, r.version) : null;
     this.markSaved(r);
-    if (draft) {
+    let discard = false;
+    // offline the screen shows an old copy, so a different version says nothing
+    if (draft?.stale && !this.cachedAt()) {
+      discard = await this.dialogs.confirm({
+        title: 'Tienes cambios sin subir',
+        message:
+          'El informe cambió en el servidor después de que escribiste aquí. Con «Cancelar» ves tus cambios y, al ' +
+          'guardar, reemplazan lo del servidor.',
+        confirmLabel: 'Descartar mis cambios',
+        danger: true,
+      });
+      if (discard) await this.drafts.clear(r.id);
+    }
+    if (draft && !discard) {
       r.document = draft.document;
+      if (this.cachedAt()) r.version = Math.max(r.version, draft.version);
+      else if (draft.stale) await this.drafts.put(r.id, r.document, r.version);
       this.unsynced.set(true);
     }
     this.report.set(r);

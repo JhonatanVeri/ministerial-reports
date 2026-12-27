@@ -65,7 +65,8 @@ social del pastor, reserva de prestaciones, otros.
   fecha** (el reporte de febrero conserva lo vigente en febrero) y admiten **excepción por iglesia**.
 - Rubros: el pastor escribe sus gastos libremente; el zonal puede agregar rubros permanentes, por un
   mes o por n meses, para todas las iglesias o algunas, como porcentaje o monto libre, marcando si
-  "se envía".
+  "se envía". En las líneas de un rubro del zonal de monto libre el pastor solo escribe el valor: el nombre
+  y "se envía" los fija el servidor y la línea no se puede quitar.
 
 ## Datos personales
 
@@ -76,6 +77,9 @@ social del pastor, reserva de prestaciones, otros.
   antes solo veía a quienes diezmaban en el mes).
 - Pastor nuevo: ve directorio y rubros (sueldo sin valor) pero no reportes anteriores ni precarga del
   mes anterior; puede solicitar al zonal ver uno o dos reportes previos.
+- Un pastor que vuelve a una iglesia ve los meses en que estuvo a cargo, no los de quien lo reemplazó.
+- Un pastor zonal solo asigna o administra a quien no sirve en una zona ajena. Los enlaces de invitación y
+  de recuperación dejan de servir si cambia el correo.
 - Aviso en pantalla sobre datos sensibles y Ley 1581 de 2012. La autorización de los diezmadores se
   gestiona fuera del sistema.
 

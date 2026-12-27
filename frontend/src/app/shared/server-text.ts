@@ -4,6 +4,9 @@ const SPANISH: Record<string, string> = {
   'A report for that month already exists': 'Ya existe un informe de ese mes.',
   'A month appears more than once': 'Hay un mes repetido.',
   'Current password is incorrect': 'La contraseña actual no es correcta.',
+  'A required expense category is missing': 'Falta un rubro de la zona. Recarga el informe.',
+  'You were not in charge of this church that month; ask the zonal pastor for access':
+    'No estabas a cargo de la iglesia ese mes; pide acceso al pastor zonal.',
   'Invalid or expired link': 'El enlace no es válido, ya se usó o venció.',
   'Invalid code': 'El código no es válido.',
   'Invalid password or code': 'Contraseña o código incorrectos.',

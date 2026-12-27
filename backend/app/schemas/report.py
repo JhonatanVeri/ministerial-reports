@@ -124,6 +124,8 @@ class ReportOut(BaseModel):
     self_reviewed: bool
     pending_update: bool  # edited after being received; the zonal still sees the last sent copy
     editable: bool
+    # zone rubros whose expense line the pastor may not rename or remove
+    required_rubro_ids: list[uuid.UUID] = []
     document: ReportDocument
     summary: SummaryOut
 
