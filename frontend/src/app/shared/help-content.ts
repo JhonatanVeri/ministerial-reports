@@ -79,7 +79,7 @@ export const TOURS: Record<Role, TourStep[]> = {
     section('/admin', 'Sección «Administración»', 'Aquí preparas las iglesias y los pastores de tu zona.'),
     inside('/admin', 'new-church', 'Crea cada iglesia', 'Empieza por aquí.'),
     inside('/admin', 'invite-pastor', 'Invita al pastor', 'Recibirá un correo para crear su contraseña.'),
-    inside('/admin', 'tabs', 'Pestañas', 'Cambia entre iglesias, pastores e imágenes de la pantalla de ingreso.'),
+    inside('/admin', 'tabs', 'Pestañas', 'Cambia entre las iglesias y los pastores de tu zona.'),
     section('/zone/parameters', 'Sección «Parámetros»', 'Revísalos antes del primer informe.'),
     inside(
       '/zone/parameters',

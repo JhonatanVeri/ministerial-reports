@@ -106,7 +106,7 @@ edit, deactivate and reactivate accounts.
 
 ## Sign-in page pictures
 
-The administrator and zonal pastors upload a background and up to twelve gallery pictures (four are shown at
+Only the administrator uploads a background and up to twelve gallery pictures (four are shown at
 a time) from *Administración → Imágenes del ingreso*. Pictures are validated, shrunk and stored through the same
 storage backend as the receipts, so production needs `STORAGE_BACKEND=cloudinary` (with the in-memory
 backend they disappear when the server restarts). They are served publicly by the API at
