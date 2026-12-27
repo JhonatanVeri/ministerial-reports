@@ -167,7 +167,10 @@ export class ReportList {
     void localDb.entries('drafts').then((all) => this.unsent.set(new Set(all.map(([id]) => id))));
     this.api.churches().subscribe({
       next: (c) => this.churches.set(c),
-      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+      // offline is already said by the bar and the saved list: a dialog would cover it
+      error: (e) => {
+        if (e.status !== 0) this.dialogs.error('No se pudo completar. Revisa tu conexión.');
+      },
     });
     this.api
       .reports()
