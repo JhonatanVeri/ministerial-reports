@@ -17,6 +17,8 @@ from app.services import access
 router = APIRouter(tags=["activity"])
 AdminOrZonal = Depends(require_roles(Role.ADMIN, Role.ZONAL))
 LIMIT = 500
+# about what a church reported: not for the administrator
+PRIVATE = ("report_deleted", "historical_saved", "historical_deleted", "person_deleted")
 REPORT_EVENTS = ("submitted", "update_sent", "received", "returned")
 LABELS = {
     "zone_created": "Creó la zona",
@@ -41,6 +43,13 @@ LABELS = {
     "user_deactivated": "Desactivó la cuenta",
     "user_unlocked": "Desbloqueó la cuenta",
     "two_factor_reset": "Restableció la doble autenticación",
+    "parameter_set": "Cambió un parámetro",
+    "rubro_created": "Creó el rubro",
+    "rubro_ended": "Terminó el rubro",
+    "drive_connected": "Conectó Google Drive",
+    "historical_saved": "Guardó meses anteriores",
+    "historical_deleted": "Quitó un mes anterior",
+    "person_deleted": "Suprimió una persona del directorio",
     "submitted": "Envió informe",
     "update_sent": "Envió actualización",
     "received": "Recibió informe",
@@ -64,6 +73,8 @@ def _entries(db, user: User) -> list[ActivityOut]:
     logs = select(ActivityLog, User.full_name).join(User, User.id == ActivityLog.actor_id)
     if user.role == Role.ZONAL:
         logs = logs.where(ActivityLog.zone_id.in_(access.zonal_zone_ids(db, user)))
+    else:
+        logs = logs.where(ActivityLog.action.not_in(PRIVATE))
     found = [
         ActivityOut(
             at=_utc(log.created_at),

@@ -16,6 +16,9 @@ import { LoadState, Loading } from '../../shared/loading';
       <button type="button" class="secondary" (click)="download()"><app-icon name="file" /> Descargar Excel</button>
     </app-page-header>
     @if (load$.ready()) {
+      @if (entries().length >= 500) {
+        <p class="hint">Se muestran las últimas 500 acciones.</p>
+      }
       <div class="toolbar">
         <input
           type="search"

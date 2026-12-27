@@ -236,6 +236,7 @@ export interface ReportEvent {
 export interface AccessRequest {
   id: string;
   requester_id: string;
+  requester_name: string;
   church_id: string;
   period: string;
   status: 'pending' | 'approved' | 'denied';

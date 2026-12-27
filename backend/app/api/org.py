@@ -3,16 +3,17 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 from sqlalchemy.exc import IntegrityError
 
-from app.api.deps import CurrentUser, DbSession, require_roles
+from app.api.deps import CurrentUser, DbSession, require_notice, require_roles
 from app.core.crypto import encrypt
 from app.models import (
     AssignmentKind,
     Church,
     DirectoryEntry,
     PastorAssignment,
+    ReportDonor,
     Role,
     User,
     Zone,
@@ -37,7 +38,7 @@ from app.schemas.org import (
     ZoneOut,
     ZonePastorOut,
 )
-from app.services import access, activity, assignments, exports
+from app.services import access, activity, assignments, exports, notifications, throttle
 from app.services.invitations import send_invitation
 
 router = APIRouter(tags=["organization"])
@@ -46,6 +47,7 @@ AdminOnly = Depends(require_roles(Role.ADMIN))
 ZonalOnly = Depends(require_roles(Role.ZONAL))
 AdminOrZonal = Depends(require_roles(Role.ADMIN, Role.ZONAL))
 PastorOrZonal = Depends(require_roles(Role.PASTOR, Role.ZONAL))
+Notice = Depends(require_notice)
 
 
 def _conflict(message: str) -> HTTPException:
@@ -191,6 +193,7 @@ def set_zone_drive(
         raise HTTPException(404, "Zone not found")
     zone.drive_refresh_token = encrypt(payload.refresh_token.strip())
     zone.drive_folder_id = payload.folder_id.strip()
+    activity.record(db, user, "drive_connected", zone.name, zone.id)
     db.commit()
     return ZoneDriveOut(configured=True, folder_id=zone.drive_folder_id)
 
@@ -228,6 +231,8 @@ def edit_church(
 ) -> Church:
     church = access.get_church(db, church_id)
     access.ensure_can_manage_zone(db, user, church.zone_id)
+    if payload.is_active and not _zone_or_404(db, church.zone_id).is_active:
+        raise _conflict("The zone is inactive; reactivate it first")
     old = church.name
     church.name, church.place = payload.name, payload.place
     try:
@@ -435,6 +440,8 @@ def edit_user(user_id: uuid.UUID, payload: UserEdit, db: DbSession, user: Curren
     except IntegrityError:
         db.rollback()
         raise _conflict("That email is already registered") from None
+    if changes_email and not pending:
+        notifications.notify_email_changed(db, target, old, zone_id)
     if changes_email and pending and target.is_active:
         _invite(target)  # the old invitation went to the wrong address
     return target
@@ -576,15 +583,37 @@ def unlock_user(user_id: uuid.UUID, db: DbSession, user: CurrentUser) -> User:
     activity.record(db, user, "user_unlocked", target.email)
     target.failed_logins = 0
     target.locked_until = None
+    throttle.clear_email(db, target.email)
     db.commit()
     return target
 
 
 # ---------- church directory (people known to ONE church) ----------
+@router.delete(
+    "/churches/{church_id}/directory/{entry_id}",
+    status_code=204,
+    dependencies=[PastorOrZonal, Notice],
+)
+def delete_directory_entry(
+    church_id: uuid.UUID, entry_id: uuid.UUID, db: DbSession, user: CurrentUser
+) -> None:
+    """Erase a person from the directory (Ley 1581). Reports already made keep what they say."""
+    church = access.ensure_can_edit_church(db, user, church_id)
+    entry = db.get(DirectoryEntry, entry_id)
+    if entry is None or entry.church_id != church_id:
+        raise HTTPException(404, "Entry not found")
+    db.execute(
+        update(ReportDonor).where(ReportDonor.directory_id == entry_id).values(directory_id=None)
+    )
+    db.delete(entry)
+    activity.record(db, user, "person_deleted", church.name, church.zone_id)
+    db.commit()
+
+
 @router.get(
     "/churches/{church_id}/directory",
     response_model=list[DirectoryOut],
-    dependencies=[PastorOrZonal],
+    dependencies=[PastorOrZonal, Notice],
 )
 def list_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser):
     access.ensure_can_read_directory(db, user, church_id)
@@ -592,7 +621,7 @@ def list_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser):
     return list(db.scalars(stmt.order_by(DirectoryEntry.full_name)))
 
 
-@router.get("/churches/{church_id}/directory/export", dependencies=[PastorOrZonal])
+@router.get("/churches/{church_id}/directory/export", dependencies=[PastorOrZonal, Notice])
 def export_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Response:
     church = access.ensure_can_read_directory(db, user, church_id)
     people = db.scalars(
@@ -612,7 +641,7 @@ def export_directory(church_id: uuid.UUID, db: DbSession, user: CurrentUser) -> 
     "/churches/{church_id}/directory",
     response_model=DirectoryOut,
     status_code=201,
-    dependencies=[PastorOrZonal],
+    dependencies=[PastorOrZonal, Notice],
 )
 def add_directory_entry(
     church_id: uuid.UUID, payload: DirectoryIn, db: DbSession, user: CurrentUser
@@ -631,7 +660,7 @@ def add_directory_entry(
 @router.patch(
     "/churches/{church_id}/directory/{entry_id}",
     response_model=DirectoryOut,
-    dependencies=[PastorOrZonal],
+    dependencies=[PastorOrZonal, Notice],
 )
 def update_directory_entry(
     church_id: uuid.UUID,

@@ -52,6 +52,7 @@ import { capitalize, dayName, monthName } from '../../shared/dates';
         <thead>
           <tr>
             <th>Iglesia</th>
+            <th>Quién</th>
             <th>Mes</th>
             <th>Estado</th>
             <th>Solicitada</th>
@@ -62,6 +63,7 @@ import { capitalize, dayName, monthName } from '../../shared/dates';
           @for (r of shown(); track r.id) {
             <tr>
               <td data-label="Iglesia">{{ churchName(r.church_id) }}</td>
+              <td data-label="Quién">{{ r.requester_name }}</td>
               <td data-label="Mes">{{ capitalize(monthName(r.period)) }}</td>
               <td data-label="Estado">
                 <span class="pill" [attr.data-s]="tone(r.status)">{{ label(r.status) }}</span>

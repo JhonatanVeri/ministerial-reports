@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime
 
 from sqlalchemy.orm import Session
 
@@ -24,6 +24,7 @@ def make_user(
         full_name=email.split("@")[0].title(),
         role=role,
         password_hash=hash_password(password) if password else None,
+        data_notice_accepted_at=datetime(2024, 1, 1, tzinfo=UTC),
     )
     db.add(user)
     db.commit()
@@ -38,7 +39,9 @@ def make_zone(db: Session, name: str = "Zona Sur") -> Zone:
 
 
 def make_church(db: Session, zone: Zone, name: str = "Iglesia Central") -> Church:
-    church = Church(zone_id=zone.id, name=name, place="Bucaramanga")
+    church = Church(
+        zone_id=zone.id, name=name, place="Bucaramanga", created_at=datetime(2024, 1, 1, tzinfo=UTC)
+    )
     db.add(church)
     db.commit()
     return church

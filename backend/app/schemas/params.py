@@ -9,7 +9,7 @@ from app.models import ParamKey, RubroKind
 class ParameterIn(BaseModel):
     key: ParamKey
     value: int = Field(ge=0)
-    round_to: int = Field(default=0, ge=0)
+    round_to: int = Field(default=0, ge=0, le=1_000_000)
     valid_from: date
     church_id: uuid.UUID | None = None  # override for a single church
 
@@ -37,7 +37,7 @@ class RubroIn(BaseModel):
     name: str = Field(min_length=2, max_length=160)
     kind: RubroKind
     value_bp: int = Field(default=0, ge=0, le=10_000)
-    round_to: int = Field(default=0, ge=0)
+    round_to: int = Field(default=0, ge=0, le=1_000_000)
     is_sent: bool = True
     applies_to_all: bool = True
     church_ids: list[uuid.UUID] = []
@@ -58,7 +58,7 @@ class RubroEdit(BaseModel):
 
     name: str = Field(min_length=2, max_length=160)
     value_bp: int = Field(default=0, ge=0, le=10_000)
-    round_to: int = Field(default=0, ge=0)
+    round_to: int = Field(default=0, ge=0, le=1_000_000)
     is_sent: bool = True
     applies_to_all: bool = True
     church_ids: list[uuid.UUID] = []

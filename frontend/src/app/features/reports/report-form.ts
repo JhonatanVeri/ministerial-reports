@@ -501,7 +501,10 @@ export class ReportForm {
   }
   fillDonor(donor: Donor) {
     const known = this.people().find((p) => p.full_name === donor.full_name);
-    if (!known) return;
+    if (!known) {
+      donor.directory_id = null; // the name no longer is the person picked before
+      return;
+    }
     donor.document_id = known.document_id;
     donor.directory_id = known.id;
     this.stash();

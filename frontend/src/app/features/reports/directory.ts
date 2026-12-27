@@ -97,6 +97,7 @@ import { LoadState, Loading } from '../../shared/loading';
               @if (canEdit()) {
                 <td data-label="">
                   <button type="button" class="secondary" (click)="edit(p)"><app-icon name="edit" /> Editar</button>
+                  <button type="button" class="danger" (click)="erase(p)">Suprimir</button>
                 </td>
               }
             </tr>
@@ -219,6 +220,24 @@ export class Directory {
     this.draft = { full_name: '', document_id: '', address: '' };
     this.editing.set(null);
     this.adding.set(false);
+  }
+  async erase(p: DirectoryEntry) {
+    const church = this.church();
+    if (!church) return;
+    const yes = await this.dialogs.confirm({
+      title: 'Suprimir del directorio',
+      message: `Se borrarán los datos de ${p.full_name} del directorio. Los informes ya hechos conservan lo que dicen.`,
+      confirmLabel: 'Suprimir',
+      danger: true,
+    });
+    if (!yes) return;
+    this.api.deletePerson(church.id, p.id).subscribe({
+      next: () => {
+        this.dialogs.success('Persona suprimida del directorio.');
+        this.select(church.id);
+      },
+      error: () => this.dialogs.error('No se pudo suprimir. Revisa tu conexión.'),
+    });
   }
   toggle(p: DirectoryEntry) {
     const church = this.church();

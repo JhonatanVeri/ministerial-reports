@@ -42,7 +42,7 @@ class ProfileIn(BaseModel):
 
 class LoginIn(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(max_length=200)
     code: str | None = None  # TOTP code, only for accounts with two-factor enabled
 
 
@@ -53,7 +53,7 @@ class TokenOut(BaseModel):
 
 
 class _NewPassword(BaseModel):
-    new_password: str
+    new_password: str = Field(max_length=200)
 
     @field_validator("new_password")
     @classmethod
@@ -75,4 +75,4 @@ class ResetPasswordIn(_NewPassword):
 
 
 class ChangePasswordIn(_NewPassword):
-    current_password: str
+    current_password: str = Field(max_length=200)

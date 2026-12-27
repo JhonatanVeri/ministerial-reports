@@ -1,7 +1,7 @@
 import hmac
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
@@ -16,7 +16,7 @@ def require_jobs_token(authorization: Annotated[str | None, Header()] = None) ->
     if not expected:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Scheduled jobs are disabled")
     supplied = (authorization or "").removeprefix("Bearer ").strip()
-    if not hmac.compare_digest(supplied, expected):
+    if not hmac.compare_digest(supplied.encode(), expected.encode()):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid jobs token")
 
 
@@ -26,7 +26,9 @@ def run_reminders(db: DbSession) -> dict[str, int]:
 
 
 @router.get("/attachments/stale", dependencies=[Depends(require_jobs_token)])
-def stale_attachments(db: DbSession, days: int = 180) -> dict[str, int]:
+def stale_attachments(
+    db: DbSession, days: Annotated[int, Query(ge=1, le=3650)] = 180
+) -> dict[str, int]:
     """Report how many receipts are old enough to be archived (read only for now)."""
     return {"days": days, "count": len(attachments.stale_attachments(db, days))}
 

@@ -82,7 +82,14 @@ export class ApiService {
     return this.http.post<Attachment>(this.url(`/reports/${reportId}/attachments`), body);
   }
   downloadUrl(id: string) {
-    return this.http.get<{ url: string }>(this.url(`/attachments/${id}/download`));
+    return this.http.get<{ url: string; archived?: boolean }>(this.url(`/attachments/${id}/download`));
+  }
+  /** An archived receipt is served by this API, so it needs the session like any other call. */
+  archivedFile(id: string) {
+    return this.http.get(this.url(`/attachments/${id}/content`), { responseType: 'blob' });
+  }
+  retainAttachment(id: string, retain: boolean) {
+    return this.http.post<Attachment>(this.url(`/attachments/${id}/retain`), { retain });
   }
   deleteAttachment(id: string) {
     return this.http.delete<void>(this.url(`/attachments/${id}`));
@@ -123,6 +130,9 @@ export class ApiService {
   }
   addPerson(churchId: string, body: { full_name: string; document_id: string; address?: string | null }) {
     return this.http.post<DirectoryEntry>(this.url(`/churches/${churchId}/directory`), body);
+  }
+  deletePerson(churchId: string, id: string) {
+    return this.http.delete<void>(this.url(`/churches/${churchId}/directory/${id}`));
   }
   updatePerson(
     churchId: string,

@@ -76,6 +76,10 @@ class ReportDocument(CleanModel):
 
     @model_validator(mode="after")
     def unique_documents(self) -> "ReportDocument":
+        for rows in (self.services, self.donors, self.expenses):
+            ids = [row.id for row in rows if row.id]
+            if len(ids) != len(set(ids)):
+                raise ValueError("A row appears more than once")
         documents = [d.document_id for d in self.donors]
         if len(documents) != len(set(documents)):
             raise ValueError("A person can only appear once in the donors list")
@@ -179,6 +183,7 @@ class AccessRequestOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     requester_id: uuid.UUID
+    requester_name: str = ""
     church_id: uuid.UUID
     period: date
     status: AccessRequestStatus
