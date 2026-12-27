@@ -12,6 +12,12 @@ class FakeArchive:
     def __init__(self, fail=False):
         self.calls, self.fail = [], fail
 
+    def read(self, file_id):
+        return b"archived bytes"
+
+    def delete(self, file_id):
+        self.deleted = file_id
+
     def upload(self, path, name, content_type, data):
         if self.fail:
             raise RuntimeError("drive down")
@@ -39,7 +45,12 @@ def test_old_receipts_are_copied_to_drive_and_removed_from_storage(
     assert attachment.archived_at and attachment.drive_file_id == "drive-1"
     assert attachment.storage_key not in storage.files
     link = client.get(f"/api/attachments/{attachment.id}/download", headers=headers).json()
-    assert link["archived"] is True and link["url"].startswith("https://drive.example")
+    assert link["archived"] is True and link["url"].endswith("/content")
+    set_archive(fake)
+    assert client.get(link["url"], headers=headers).content == b"archived bytes"
+    assert client.delete(f"/api/attachments/{attachment.id}", headers=headers).status_code == 204
+    set_archive(None)
+    assert fake.deleted == "drive-1"
 
 
 def test_failed_upload_keeps_the_receipt_where_it_is(

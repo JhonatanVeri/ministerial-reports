@@ -9,6 +9,8 @@ import hashlib
 from datetime import timedelta
 
 from fastapi import Request
+from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -58,13 +60,13 @@ def record_failure(db: Session, keys: list[tuple[str, int]]) -> None:
         if row.failures >= limit:
             row.locked_until = now + timedelta(minutes=settings.lockout_minutes)
             row.failures = 0
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:  # two first failures at once: the other request counted it
+        db.rollback()
 
 
 def clear_email(db: Session, email: str) -> None:
-    """A new password ends the lock on that address (the caller commits)."""
+    """Ends every lock on that address (the caller commits)."""
     digest = hashlib.sha256(email.lower().encode()).hexdigest()[:32]
-    for key in (f"e:{digest}", f"fe:{digest}"):
-        row = db.get(LoginThrottle, key)
-        if row is not None:
-            db.delete(row)
+    db.execute(delete(LoginThrottle).where(LoginThrottle.key.in_([f"e:{digest}", f"fe:{digest}"])))

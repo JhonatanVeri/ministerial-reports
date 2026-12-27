@@ -41,3 +41,10 @@ def require_roles(*roles: Role):
         return user
 
     return checker
+
+
+def require_notice(user: CurrentUser) -> User:
+    """Personal data is only served to whoever accepted the processing notice (Ley 1581)."""
+    if user.data_notice_accepted_at is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "data_notice_required")
+    return user

@@ -33,9 +33,13 @@ DOCUMENT_FIELDS = [
 
 
 def zone_overview(db: Session, zone_id: uuid.UUID, period: date) -> list[ReportListItem]:
+    # a church closed later keeps its place in the months it did report
+    reported = select(Report.church_id).where(
+        Report.period == period, Report.received_at.is_not(None)
+    )
     churches = db.scalars(
         select(Church)
-        .where(Church.zone_id == zone_id, Church.is_active.is_(True))
+        .where(Church.zone_id == zone_id, Church.is_active.is_(True) | Church.id.in_(reported))
         .order_by(Church.name)
     ).all()
     reports = {

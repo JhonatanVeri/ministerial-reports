@@ -9,7 +9,8 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models import Attachment, Observation
+from app.models import Attachment, Church, Observation, Report, Zone
+from app.services.drive import get_archive
 from app.services.storage import get_storage
 
 logger = logging.getLogger("attachments")
@@ -53,14 +54,22 @@ def validate_upload(data: bytes, declared_type: str | None) -> str:
     return detected
 
 
-StoredFile = tuple[str, str]  # (storage key, resource type)
+StoredFile = tuple  # (storage key, resource type) and, if archived, (archive, file id)
+
+
+def archive_of(db: Session, attachment: Attachment):
+    report = db.get(Report, attachment.report_id)
+    church = db.get(Church, report.church_id)
+    return get_archive(db.get(Zone, church.zone_id))
 
 
 def delete_files(files: list[StoredFile]) -> None:
     """Call after the commit: a file cannot be brought back, a row that failed to go can."""
-    for key, resource_type in files:
+    for key, resource_type, *archived in files:
         try:
             get_storage().delete(key, resource_type)
+            for archive, file_id in archived:
+                archive.delete(file_id)
         except Exception:  # noqa: BLE001 - a leftover file is harmless and is logged
             logger.exception("could not delete stored file %s", key)
 
@@ -68,6 +77,8 @@ def delete_files(files: list[StoredFile]) -> None:
 def remove_attachment(db: Session, attachment: Attachment) -> StoredFile:
     """Delete the database row; returns the file for `delete_files` after the commit."""
     file = (attachment.storage_key, attachment.resource_type)
+    if attachment.drive_file_id and (archive := archive_of(db, attachment)) is not None:
+        file += ((archive, attachment.drive_file_id),)
     db.execute(
         update(Observation)
         .where(Observation.attachment_id == attachment.id)

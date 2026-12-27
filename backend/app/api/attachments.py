@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 
@@ -66,6 +66,7 @@ async def upload_attachment(
         raise HTTPException(404, "The income or expense line does not exist in this report")
 
     settings = get_settings()
+    db.refresh(report, with_for_update=True)  # one upload counts at a time
     count = db.scalar(
         select(func.count(Attachment.id)).where(
             Attachment.report_id == report.id, Attachment.line_id == line_id
@@ -120,14 +121,26 @@ def download_attachment(attachment_id: uuid.UUID, db: DbSession, user: CurrentUs
     if not live and not report_service.sent_with(report, attachment):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Attachment not found")
     if attachment.archived_at is not None:
-        if attachment.drive_url:
-            # Archived copies live in the zone's Google Drive; opening them needs Drive access.
-            return {"url": attachment.drive_url, "expires_in": 0, "archived": True}
+        if attachment.drive_file_id:
+            # served by this API, so the app's permissions apply and no Drive access is needed
+            url = f"/api/attachments/{attachment.id}/content"
+            return {"url": url, "expires_in": 0, "archived": True}
         raise HTTPException(status.HTTP_410_GONE, "This receipt was archived")
     url = get_storage().download_url(
         attachment.storage_key, attachment.resource_type, attachment.file_format
     )
     return {"url": url, "expires_in": 300}
+
+
+@router.get("/attachments/{attachment_id}/content", dependencies=[FieldStaff])
+def archived_content(attachment_id: uuid.UUID, db: DbSession, user: CurrentUser) -> Response:
+    attachment, report, live = _attachment_for(db, user, attachment_id)
+    if not live and not report_service.sent_with(report, attachment):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Attachment not found")
+    archive = service.archive_of(db, attachment)
+    if archive is None or not attachment.drive_file_id:
+        raise HTTPException(status.HTTP_410_GONE, "This receipt was archived")
+    return Response(archive.read(attachment.drive_file_id), media_type=attachment.content_type)
 
 
 @router.delete(
