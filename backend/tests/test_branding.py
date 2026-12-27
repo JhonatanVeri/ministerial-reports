@@ -41,11 +41,11 @@ def test_anyone_can_list_and_fetch_the_pictures_without_signing_in(client, db_se
     assert Image.open(io.BytesIO(file.content)).width <= 900  # resized for the gallery
 
 
-def test_zonal_pastors_can_manage_but_pastors_cannot(client, db_session):
+def test_only_the_administrator_changes_the_pictures(client, db_session):
     set_storage(MemoryStorage())
     zonal = _headers(client, db_session, "zonal@example.org", Role.ZONAL)
     pastor = _headers(client, db_session, "pastor@example.org", Role.PASTOR)
-    assert _upload(client, zonal).status_code == 201
+    assert _upload(client, zonal).status_code == 403
     assert _upload(client, pastor).status_code == 403
     assert (
         client.delete(
