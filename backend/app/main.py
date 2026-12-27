@@ -24,7 +24,10 @@ from app.schema_version import SCHEMA_VERSION
 
 
 def check_production(settings) -> None:
-    """A production deployment on development defaults loses e-mails and files without a word."""
+    """A production deployment on development defaults loses e-mails and files without a word.
+
+    It only reports them: stopping here would take the whole API down.
+    """
     if os.environ.get("VERCEL_ENV") != "production":
         return
     wrong = [
@@ -39,7 +42,7 @@ def check_production(settings) -> None:
         if bad
     ]
     if wrong:
-        raise RuntimeError(f"Set these variables for production: {', '.join(wrong)}")
+        logging.getLogger("startup").error("Check these variables: %s", ", ".join(wrong))
     if len(settings.secret_key) < 32:
         logging.getLogger("startup").warning("SECRET_KEY is shorter than 32 characters")
 
