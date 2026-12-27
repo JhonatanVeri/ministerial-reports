@@ -2,10 +2,10 @@
 
 import uuid
 from dataclasses import asdict
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import HTTPException, status
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -35,6 +35,7 @@ from app.services.parameters import (
     deadline_for,
     free_rubros,
     month_start,
+    next_month,
     percent_rubros,
     previous_month,
     resolve_parameter,
@@ -100,11 +101,24 @@ def record_event(
 
 
 # ---------- visibility ----------
-def _first_assignment_start(db: Session, user: User, church_id: uuid.UUID) -> date | None:
-    return db.scalar(
-        select(func.min(PastorAssignment.start_date)).where(
-            PastorAssignment.user_id == user.id, PastorAssignment.church_id == church_id
+def _served_in(db: Session, user: User, church_id: uuid.UUID, period: date) -> bool:
+    """Whether one of the user's assignments at the church covers part of that month.
+
+    A pastor who left and came back does not gain the months someone else was in charge.
+    """
+    end_of_month = next_month(period) - timedelta(days=1)
+    return (
+        db.scalar(
+            select(PastorAssignment.id)
+            .where(
+                PastorAssignment.user_id == user.id,
+                PastorAssignment.church_id == church_id,
+                PastorAssignment.start_date <= end_of_month,
+                or_(PastorAssignment.end_date.is_(None), PastorAssignment.end_date >= period),
+            )
+            .limit(1)
         )
+        is not None
     )
 
 
@@ -127,11 +141,10 @@ def can_edit(db: Session, user: User, report: Report) -> bool:
 
 
 def can_view_live(db: Session, user: User, report: Report) -> bool:
-    """Assigned pastors see reports from their arrival on, plus the ones the zonal opened."""
+    """Assigned pastors see the months they served, plus the ones the zonal opened."""
     if not can_edit(db, user, report):
         return False
-    start = _first_assignment_start(db, user, report.church_id)
-    if start is not None and report.period >= month_start(start):
+    if _served_in(db, user, report.church_id, report.period):
         return True
     return has_access_grant(db, user, report.church_id, report.period)
 
@@ -202,14 +215,13 @@ def create_report(
     if exists is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "A report for that month already exists")
 
-    arrival = _first_assignment_start(db, user, church.id)
-    if not (arrival is not None and period >= month_start(arrival)) and not has_access_grant(
+    if not _served_in(db, user, church.id, period) and not has_access_grant(
         db, user, church.id, period
     ):
         # Otherwise the pastor could create a report that he is then not allowed to open.
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
-            "That month is before your arrival at this church; ask the zonal pastor for access",
+            "You were not in charge of this church that month; ask the zonal pastor for access",
         )
 
     previous_period = previous_month(period)
@@ -232,6 +244,7 @@ def create_report(
     db.add(report)
     db.flush()
 
+    current = {r.id: r for r in free_rubros(applicable_rubros(db, church, period))}
     position = 0
     if previous is not None and copy_from_previous and previous_visible:
         for donor in previous.donors:
@@ -251,7 +264,9 @@ def create_report(
                     rubro_id=line.rubro_id,
                     name=line.name,
                     amount=line.amount,
-                    is_sent=line.is_sent,
+                    is_sent=current[line.rubro_id].is_sent
+                    if line.rubro_id in current
+                    else line.is_sent,
                     position=position,
                 )
             )
@@ -265,7 +280,9 @@ def create_report(
                     rubro_id=line.rubro_id,
                     name=line.name,
                     amount=0,
-                    is_sent=line.is_sent,
+                    is_sent=current[line.rubro_id].is_sent
+                    if line.rubro_id in current
+                    else line.is_sent,
                     position=position,
                 )
             )
@@ -384,6 +401,24 @@ def _ensure_sendable(db: Session, report: Report) -> None:
         )
 
 
+def required_rubros(db: Session, report: Report) -> dict[uuid.UUID, Rubro]:
+    """The zone's free-amount rubros that apply to this report: the pastor only types the amount."""
+    church = db.get(Church, report.church_id)
+    return {r.id: r for r in free_rubros(applicable_rubros(db, church, report.period))}
+
+
+def _protect_zone_rubros(db: Session, report: Report, payload: ReportUpdate) -> None:
+    required = required_rubros(db, report)
+    for line in payload.expenses:
+        if line.rubro_id in required:
+            line.name = required[line.rubro_id].name
+            line.is_sent = required[line.rubro_id].is_sent
+    present = {line.rubro_id for line in report.expenses} & set(required)
+    if present - {line.rubro_id for line in payload.expenses}:
+        db.rollback()  # the version was already claimed
+        raise HTTPException(422, "A required expense category is missing")
+
+
 def update_report(db: Session, user: User, report: Report, payload: ReportUpdate) -> Report:
     _claim_version(db, report, payload.version)
     for field in SCALARS:
@@ -412,6 +447,8 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
         )
         if known != rubro_ids:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, "Unknown expense category")
+
+    _protect_zone_rubros(db, report, payload)
 
     removed = _sync(
         db,

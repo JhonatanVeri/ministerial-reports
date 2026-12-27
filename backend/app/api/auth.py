@@ -12,6 +12,7 @@ from app.core.security import (
     create_access_token,
     decode_invitation_token,
     decode_reset_token,
+    email_fingerprint,
     hash_password,
     password_fingerprint,
     verify_password,
@@ -133,7 +134,12 @@ def accept_invitation(payload: AcceptInvitationIn, request: Request, db: DbSessi
     except TokenError:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired link") from None
     user = db.get(User, uuid.UUID(claims["sub"]))
-    if user is None or not user.is_active or user.password_hash is not None:
+    if (
+        user is None
+        or not user.is_active
+        or user.password_hash is not None
+        or claims.get("emf") != email_fingerprint(user.email)
+    ):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired link")
     user.password_hash = hash_password(payload.new_password)
     return _open_session(user, db, request)
@@ -166,7 +172,7 @@ def reset_password(payload: ResetPasswordIn, db: DbSession) -> None:
     if (
         user is None
         or not user.is_active
-        or claims["pwf"] != password_fingerprint(user.password_hash)
+        or claims["pwf"] != password_fingerprint(user.password_hash, user.email)
     ):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired link")
     user.password_hash = hash_password(payload.new_password)

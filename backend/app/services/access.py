@@ -7,7 +7,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.models import AssignmentKind, Church, PastorAssignment, Role, User, ZoneAssignment
+from app.models import Church, PastorAssignment, Role, User, ZoneAssignment
 from app.models.common import today_local
 
 
@@ -94,8 +94,8 @@ def ensure_can_manage_zone(db: Session, user: User, zone_id: uuid.UUID) -> None:
     raise HTTPException(status.HTTP_403_FORBIDDEN, "You cannot manage this zone")
 
 
-def ensure_not_titular_elsewhere(db: Session, zonal: User, target: User) -> None:
-    """A zonal pastor cannot move someone who is titular pastor in a zone they do not manage."""
+def ensure_not_serving_elsewhere(db: Session, zonal: User, target: User) -> None:
+    """A zonal pastor cannot take on someone who serves in a zone they do not manage."""
     today = today_local()
     zones = set(
         db.scalars(
@@ -103,7 +103,6 @@ def ensure_not_titular_elsewhere(db: Session, zonal: User, target: User) -> None
             .join(PastorAssignment, PastorAssignment.church_id == Church.id)
             .where(
                 PastorAssignment.user_id == target.id,
-                PastorAssignment.kind == AssignmentKind.TITULAR,
                 or_(PastorAssignment.end_date.is_(None), PastorAssignment.end_date >= today),
             )
         )

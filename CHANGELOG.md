@@ -4,6 +4,15 @@ Dates are those of the release to production.
 
 ## 2026-12
 
+### Fixed
+- Invitation and password links stop working when the account's e-mail changes. Invitations still pending
+  at release time must be sent again.
+- A zonal pastor can no longer assign or manage someone who serves in another zone.
+- A pastor who returns to a church no longer sees the months someone else was in charge.
+- Zone rubro lines cannot be renamed, held back or removed from a report.
+- Typing is blocked while a report is being saved, and unsent changes are no longer discarded without asking.
+- The startup error page shows only the kind of error.
+
 ### Added
 - Docker (local use): same security headers as production, and a check on GitHub that it still builds and starts.
 - The success notice drops in and draws its check; no motion for people who ask their device to reduce it.

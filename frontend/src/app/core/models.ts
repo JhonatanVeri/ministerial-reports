@@ -141,6 +141,7 @@ export interface Report {
   received_at: string | null;
   pending_update: boolean;
   editable: boolean;
+  required_rubro_ids?: string[];
   document: ReportDocument;
   summary: Summary;
 }

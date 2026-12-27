@@ -274,9 +274,9 @@ def assign_pastor(church_id: uuid.UUID, payload: AssignmentIn, db: DbSession, us
         raise _conflict("That account is deactivated; reactivate it first")
     if target is None:
         raise HTTPException(404, "User not found")
-    if user.role == Role.ZONAL and payload.kind == AssignmentKind.TITULAR:
-        # A new titular assignment closes the person's previous one, wherever it is.
-        access.ensure_not_titular_elsewhere(db, user, target)
+    if user.role == Role.ZONAL:
+        # Assigning makes the person manageable, and a new titular post closes the previous one.
+        access.ensure_not_serving_elsewhere(db, user, target)
     activity.record(
         db, user, "pastor_assigned", f"{target.full_name} · {church.name}", church.zone_id
     )
@@ -351,23 +351,25 @@ def _zone_of_pastor(db, zonal: User, target: User) -> uuid.UUID | None:
 def _manages(db, zonal: User, target: User) -> uuid.UUID | None:
     """Zone of the zonal pastor that `target` (a pastor) belongs to, or None.
 
-    A pastor belongs to the zone where they serve now; one who serves nowhere belongs to the
-    zones where they served before.
+    A pastor belongs to the zone of the church they are titular of now (without one, to every
+    zone where they are caretaker); one who serves nowhere, to the zones where they served before.
     """
     if target.role != Role.PASTOR:
         return None
     zones = access.zonal_zone_ids(db, zonal)
     rows = db.execute(
-        select(Church.zone_id, PastorAssignment.end_date)
+        select(Church.zone_id, PastorAssignment.end_date, PastorAssignment.kind)
         .join(PastorAssignment, PastorAssignment.church_id == Church.id)
         .where(PastorAssignment.user_id == target.id)
     ).all()
     today = today_local()
-    serving = [zone for zone, end in rows if end is None or end >= today]
-    for zone in serving or [zone for zone, _ in rows]:
-        if zone in zones:
-            return zone
-    return None
+    current = [(zone, kind) for zone, end, kind in rows if end is None or end >= today]
+    deciding = [zone for zone, kind in current if kind == AssignmentKind.TITULAR]
+    serving = deciding or [zone for zone, _ in current]
+    if serving:
+        # Every one of them: serving also in a foreign zone is not enough to take the account.
+        return serving[0] if set(serving) <= zones else None
+    return next((zone for zone, _, _ in rows if zone in zones), None)
 
 
 def _target_for(db, user: User, user_id: uuid.UUID) -> tuple[User, uuid.UUID | None]:

@@ -384,7 +384,7 @@ def test_new_pastor_cannot_create_a_report_for_a_month_before_arrival(client, db
         headers=headers,
     )
     assert response.status_code == 403
-    assert "before your arrival" in response.json()["detail"]
+    assert "not in charge" in response.json()["detail"]
 
 
 def test_only_a_report_never_sent_can_be_deleted_by_its_pastor(client, db_session, world):

@@ -7,7 +7,7 @@ from app.services.email_templates import compose
 
 def send_invitation(user: User) -> None:
     settings = get_settings()
-    token = create_invitation_token(user.id)
+    token = create_invitation_token(user.id, user.email)
     get_email_sender().send(
         compose(
             user.email,
@@ -27,7 +27,7 @@ def send_invitation(user: User) -> None:
 
 def send_password_reset(user: User) -> None:
     settings = get_settings()
-    token = create_reset_token(user.id, user.password_hash)
+    token = create_reset_token(user.id, user.password_hash, user.email)
     get_email_sender().send(
         compose(
             user.email,
