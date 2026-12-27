@@ -789,7 +789,10 @@ export class Administration {
     this.driveZone = zone;
     this.driveForm = { token: '', folder: '' };
     this.drive.set(null);
-    this.api.zoneDrive(zone.id).subscribe((d) => this.drive.set(d));
+    this.api.zoneDrive(zone.id).subscribe({
+      next: (d) => this.drive.set(d),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
     this.dialog.set('drive');
   }
   saveDrive() {
@@ -886,10 +889,15 @@ export class Administration {
   }
 
   private load() {
-    this.api.loginImages().subscribe((i) => this.images.set(i));
+    const error = () => this.dialogs.error('No se pudo cargar todo. Revisa tu conexión y recarga la página.');
+    this.api.loginImages().subscribe({ next: (i) => this.images.set(i), error });
     if (!this.isAdmin()) {
-      this.api.zones().subscribe((z) => {
-        if (z[0]) this.api.zonePastors(z[0].id, this.showInactive()).subscribe((p) => this.pastors.set(p));
+      this.api.zones().subscribe({
+        next: (z) => {
+          if (z[0])
+            this.api.zonePastors(z[0].id, this.showInactive()).subscribe({ next: (p) => this.pastors.set(p), error });
+        },
+        error,
       });
     }
     this.api
@@ -902,11 +910,14 @@ export class Administration {
         },
         error: () => undefined,
       });
-    if (this.isAdmin()) this.api.accounts().subscribe((a) => this.accounts.set(a));
+    if (this.isAdmin()) this.api.accounts().subscribe({ next: (a) => this.accounts.set(a), error });
     else
-      this.api.churches(true).subscribe((c) => {
-        this.churches.set(c);
-        this.pastor.church_id ||= c.find((x) => x.is_active !== false)?.id ?? '';
+      this.api.churches(true).subscribe({
+        next: (c) => {
+          this.churches.set(c);
+          this.pastor.church_id ||= c.find((x) => x.is_active !== false)?.id ?? '';
+        },
+        error,
       });
   }
   /** Id of the zone or church being edited; empty while creating a new one. */
@@ -999,8 +1010,12 @@ export class Administration {
     });
     if (!this.ready(problems)) return;
     this.api.inviteUser({ ...z, role: 'zonal', expected_end_date: z.expected_end_date || null }).subscribe({
-      next: () => {
-        this.done('Invitación enviada al pastor zonal.');
+      next: (u) => {
+        this.done(
+          u?.invitation_sent === false
+            ? 'La cuenta se creó, pero el correo no salió: usa «Reenviar invitación».'
+            : 'Invitación enviada al pastor zonal.',
+        );
         this.zonal = { ...z, full_name: '', email: '', phone: '' };
         this.load();
       },
@@ -1037,8 +1052,12 @@ export class Administration {
     });
     if (!this.ready(problems)) return;
     this.api.inviteUser({ ...p, role: 'pastor', start_date: p.start_date || null }).subscribe({
-      next: () => {
-        this.done('Invitación enviada al pastor.');
+      next: (u) => {
+        this.done(
+          u?.invitation_sent === false
+            ? 'La cuenta se creó, pero el correo no salió: usa «Reenviar invitación».'
+            : 'Invitación enviada al pastor.',
+        );
         this.pastor = { ...p, full_name: '', email: '', phone: '' };
         this.load();
       },

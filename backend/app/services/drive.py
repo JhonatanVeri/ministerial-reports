@@ -6,6 +6,7 @@ Only the narrow ``drive.file`` scope is needed (files created by this app).
 """
 
 import json
+import time
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -46,10 +47,11 @@ class GoogleDriveArchive:
         self.folder_id = folder_id or self.settings.google_drive_folder_id
         self.http = client or httpx.Client(timeout=30)
         self._token: str | None = None
+        self._expires = 0.0
         self._folders: dict[tuple[str, str], str] = {}
 
     def _headers(self) -> dict[str, str]:
-        if self._token is None:
+        if self._token is None or time.monotonic() >= self._expires:
             response = self.http.post(
                 TOKEN_URL,
                 data={
@@ -60,7 +62,10 @@ class GoogleDriveArchive:
                 },
             )
             response.raise_for_status()
-            self._token = response.json()["access_token"]
+            data = response.json()
+            self._token = data["access_token"]
+            # this object outlives the token on a warm instance
+            self._expires = time.monotonic() + data.get("expires_in", 3600) - 60
         return {"Authorization": f"Bearer {self._token}"}
 
     def _folder(self, parent: str, name: str) -> str:

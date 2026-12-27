@@ -166,7 +166,10 @@ def end_rubro(rubro_id: uuid.UUID, db: DbSession, user: CurrentUser):
         raise HTTPException(404, "Rubro not found")
     _zone(db, user, rubro.zone_id)
     current = month_start(today_local())
-    rubro.last_period = _add_months(current, -1)
+    previous = _add_months(current, -1)
+    if not rubro.is_active or (rubro.last_period and rubro.last_period < previous):
+        raise HTTPException(409, "The rubro already ended")
+    rubro.last_period = previous
     if rubro.last_period < rubro.first_period:
         rubro.is_active = False  # it never applied to any report
     db.commit()

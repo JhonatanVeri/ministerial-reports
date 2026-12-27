@@ -177,6 +177,8 @@ def reset_password(payload: ResetPasswordIn, db: DbSession) -> None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Invalid or expired link")
     user.password_hash = hash_password(payload.new_password)
     user.session_id = None  # close every open session
+    user.failed_logins, user.locked_until = 0, None
+    throttle.clear_email(db, user.email)
     db.commit()
 
 

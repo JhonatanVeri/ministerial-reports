@@ -5,6 +5,19 @@ Dates are those of the release to production.
 ## 2026-12
 
 ### Fixed
+- Sent reports keep their figures when a rubro changes; ended rubros are no longer copied or re-extended, and
+  running temporary ones can be ended.
+- Double clicks no longer repeat an action, and screens say when loading or an action failed.
+- History screens no longer load forever or show one church's months under another.
+- Receipts: PDFs and saved photos can be chosen, large photos are reduced, deleting asks first, and queued files
+  that cannot be uploaded are named.
+- Offline changes are marked in the report list and the texts say how they are sent.
+- History times in local time; the previous balance warns when it no longer matches.
+- One titular pastor after a same-day replacement; a month cannot have both a report and a historical total.
+- Long texts, repeated documents, pasted control characters and out-of-month dates are handled instead of failing.
+- A new password unlocks the account; reminders also go out for deadlines near either end of a month.
+- Long "money to send" lists continue on more pages of the PDF.
+- Management screens load when opened, so the app starts lighter.
 - Invitation and password links stop working when the account's e-mail changes. Invitations still pending
   at release time must be sent again.
 - A zonal pastor can no longer assign or manage someone who serves in another zone.

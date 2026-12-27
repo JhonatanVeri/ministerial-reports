@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -49,7 +50,7 @@ const MOVEMENTS: [string, string][] = [
 
 @Component({
   selector: 'app-report-form',
-  imports: [Loading, FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
+  imports: [DatePipe, Loading, FormsModule, Receipts, Help, Icon, PageHeader, StatusPill],
   template: `
     @if (report(); as r) {
       <app-page-header icon="file" [heading]="r.church_name + ' · ' + capitalize(monthName(r.period))">
@@ -79,7 +80,7 @@ const MOVEMENTS: [string, string][] = [
       @if (cachedAt(); as when) {
         <p class="obs" role="note">
           Sin conexión: ves la última copia guardada en este dispositivo ({{ when }}). Puedes seguir escribiendo; los
-          cambios se enviarán al volver internet.
+          cambios quedan en este dispositivo: cuando vuelva internet, pulsa «Guardar».
         </p>
       }
       @if (unsynced()) {
@@ -113,7 +114,13 @@ const MOVEMENTS: [string, string][] = [
             <div class="row">
               <label class="cell"
                 ><span>Fecha <b class="req" aria-hidden="true">*</b></span
-                ><input type="date" [name]="'d' + i" [attr.name]="'d' + i" [(ngModel)]="s.date"
+                ><input
+                  type="date"
+                  [name]="'d' + i"
+                  [attr.name]="'d' + i"
+                  [min]="r.period"
+                  [max]="lastDay(r.period)"
+                  [(ngModel)]="s.date"
               /></label>
               <label class="cell"
                 ><span>Tipo</span
@@ -309,6 +316,12 @@ const MOVEMENTS: [string, string][] = [
             <app-help text="Dinero que quedó en caja al cerrar el mes anterior. Se suma al balance de este mes." />
             <input type="number" name="prev" [(ngModel)]="r.document.previous_balance"
           /></label>
+          @if ((r.carried_balance ?? r.document.previous_balance) !== r.document.previous_balance) {
+            <p class="obs" role="note">
+              El mes anterior cerró con {{ m(r.carried_balance!) }}.
+              <button type="button" class="secondary" (click)="useCarried(r.carried_balance!)">Usar ese valor</button>
+            </p>
+          }
         </section>
       </fieldset>
 
@@ -396,7 +409,7 @@ const MOVEMENTS: [string, string][] = [
         @if (history(); as events) {
           <ul>
             @for (ev of events; track ev.id) {
-              <li>{{ ev.created_at.slice(0, 16).replace('T', ' ') }} · {{ eventLabel(ev.event_type) }}</li>
+              <li>{{ ev.created_at | date: 'dd/MM/yyyy h:mm a' }} · {{ eventLabel(ev.event_type) }}</li>
             }
           </ul>
         }
@@ -467,6 +480,14 @@ export class ReportForm {
   isRequired(line: Expense) {
     return !!line.rubro_id && !!this.report()?.required_rubro_ids?.includes(line.rubro_id);
   }
+  lastDay(period: string) {
+    const [year, month] = period.split('-').map(Number);
+    return `${period.slice(0, 8)}${new Date(year, month, 0).getDate()}`;
+  }
+  useCarried(value: number) {
+    this.report()!.document.previous_balance = value;
+    this.stash();
+  }
   totals() {
     const r = this.report();
     return r ? liveTotals(r.document) : null;
@@ -494,7 +515,10 @@ export class ReportForm {
       this.history.set(null);
       return;
     }
-    this.api.history(this.id).subscribe((h) => this.history.set(h));
+    this.api.history(this.id).subscribe({
+      next: (h) => this.history.set(h),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
   }
   resolve(o: Observation) {
     this.api.resolveObservation(this.id, o.id).subscribe({
@@ -630,7 +654,16 @@ export class ReportForm {
     });
     this.focusNew('en' + (this.report()!.document.expenses.length - 1));
   }
-  remove<T>(list: T[], index: number) {
+  async remove<T extends { id?: string }>(list: T[], index: number) {
+    if (this.files().some((f) => f.line_id === list[index].id)) {
+      const yes = await this.dialogs.confirm({
+        title: 'Quitar renglón',
+        message: 'Este renglón tiene comprobantes: al guardar se borrarán y no se pueden recuperar.',
+        confirmLabel: 'Quitar',
+        danger: true,
+      });
+      if (!yes) return;
+    }
     list.splice(index, 1);
     this.stash(); // a removed row must not come back from the local draft
   }
@@ -649,7 +682,7 @@ export class ReportForm {
         this.busy.set(false);
         this.fail(
           e.status === 0
-            ? 'Sin conexión: tus cambios quedaron en este dispositivo y se enviarán al volver internet.'
+            ? 'Sin conexión: tus cambios quedaron en este dispositivo. Cuando vuelva internet, abre el informe y guárdalo.'
             : this.detail(e, 'No se pudo guardar.'),
         );
       },
@@ -705,12 +738,15 @@ export class ReportForm {
     });
   }
   download(format: 'xlsx' | 'pdf') {
-    this.api.exportFile(this.id, format).subscribe((blob) => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `reporte-${this.report()!.period.slice(0, 7)}.${format}`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+    this.api.exportFile(this.id, format).subscribe({
+      next: (blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `reporte-${this.report()!.period.slice(0, 7)}.${format}`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      },
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
     });
   }
 }

@@ -12,14 +12,9 @@ import { ReportForm } from './features/reports/report-form';
 import { ReportList } from './features/reports/report-list';
 import { AccessRequests } from './features/reports/access-requests';
 import { Directory } from './features/reports/directory';
-import { Administration } from './features/zonal/administration';
 import { Overview } from './features/zonal/overview';
-import { Dashboard } from './features/zonal/dashboard';
 import { Historical } from './features/reports/historical';
-import { Parameters } from './features/zonal/parameters';
 import { Profile } from './features/auth/profile';
-import { Activity } from './features/zonal/activity';
-import { SystemStatus } from './features/zonal/system';
 
 export const routes: Routes = [
   { path: 'login', component: Login },
@@ -34,12 +29,24 @@ export const routes: Routes = [
     component: ReportList,
   },
   { path: 'zone', canActivate: [loggedIn, hasRole('zonal')], component: Overview },
-  { path: 'zone/dashboard', canActivate: [loggedIn, hasRole('zonal')], component: Dashboard },
+  {
+    path: 'zone/dashboard',
+    canActivate: [loggedIn, hasRole('zonal')],
+    loadComponent: () => import('./features/zonal/dashboard').then((m) => m.Dashboard),
+  },
   { path: 'historical', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Historical },
-  { path: 'zone/parameters', canActivate: [loggedIn, hasRole('zonal')], component: Parameters },
+  {
+    path: 'zone/parameters',
+    canActivate: [loggedIn, hasRole('zonal')],
+    loadComponent: () => import('./features/zonal/parameters').then((m) => m.Parameters),
+  },
   { path: 'directory', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: Directory },
   { path: 'access', canActivate: [loggedIn, hasRole('pastor', 'zonal')], component: AccessRequests },
-  { path: 'admin', canActivate: [loggedIn, hasRole('admin', 'zonal')], component: Administration },
+  {
+    path: 'admin',
+    canActivate: [loggedIn, hasRole('admin', 'zonal')],
+    loadComponent: () => import('./features/zonal/administration').then((m) => m.Administration),
+  },
   { path: 'security', canActivate: [loggedIn, hasRole('admin')], component: Security },
   {
     path: 'profile',
@@ -49,12 +56,12 @@ export const routes: Routes = [
   {
     path: 'activity',
     canActivate: [loggedIn, hasRole('admin', 'zonal')],
-    component: Activity,
+    loadComponent: () => import('./features/zonal/activity').then((m) => m.Activity),
   },
   {
     path: 'system',
     canActivate: [loggedIn, hasRole('admin')],
-    component: SystemStatus,
+    loadComponent: () => import('./features/zonal/system').then((m) => m.SystemStatus),
   },
   { path: 'reports/:id', canActivate: [loggedIn], component: ReportForm },
   { path: 'forbidden', component: ErrorScreen, data: { code: 403 } },

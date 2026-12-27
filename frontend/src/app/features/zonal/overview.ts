@@ -140,7 +140,10 @@ export class Overview {
       const month = q.get('month');
       if (month) this.change(month);
     });
-    this.api.myChurches().subscribe((list) => this.churchName.set(list.map((c) => c.name).join(' · ')));
+    this.api.myChurches().subscribe({
+      next: (list) => this.churchName.set(list.map((c) => c.name).join(' · ')),
+      error: () => undefined, // only the subtitle
+    });
     inject(HttpClient)
       .get<Zone[]>(`${environment.apiUrl}/zones`)
       .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
@@ -199,7 +202,10 @@ export class Overview {
       .overview(z.id, period)
       .pipe(this.load$.track())
       .subscribe({ next: (r) => this.items.set(r), error: () => undefined });
-    this.api.consolidated(z.id, period).subscribe((c) => this.consolidated.set(c));
+    this.api.consolidated(z.id, period).subscribe({
+      next: (c) => this.consolidated.set(c),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
   }
   count(status: string) {
     return this.items().filter((i) => i.status === status).length;

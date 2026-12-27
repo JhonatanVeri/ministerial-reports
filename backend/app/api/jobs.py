@@ -34,7 +34,11 @@ def stale_attachments(db: DbSession, days: int = 180) -> dict[str, int]:
 @router.post("/attachments/archive", dependencies=[Depends(require_jobs_token)])
 def archive_receipts(db: DbSession) -> dict[str, int]:
     """Copy old receipts to Google Drive and free the working storage."""
-    return archiver.archive_stale_receipts(db)
+    result = archiver.archive_stale_receipts(db)
+    if result["failed"] and not result["archived"]:
+        # nothing worked: the scheduled run has to show up as failed
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "No receipt could be archived")
+    return result
 
 
 @router.post("/backup", dependencies=[Depends(require_jobs_token)])

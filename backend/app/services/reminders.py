@@ -20,11 +20,14 @@ logger = logging.getLogger("reminders")
 
 
 def send_due_reminders(db: Session, today: date | None = None) -> dict[str, int]:
-    """E-mail pastors whose report for the previous month is not sent yet."""
+    """E-mail pastors whose report is not sent yet."""
     today = today or today_local()
-    period = previous_month(today)
     sent = skipped = 0
-    for church in db.scalars(select(Church).where(Church.is_active.is_(True))):
+    # Around a deadline close to either end of a month, the report due is not last month's.
+    last = previous_month(today)
+    periods = (previous_month(last), last, today.replace(day=1))
+    churches = db.scalars(select(Church).where(Church.is_active.is_(True))).all()
+    for church, period in ((c, p) for c in churches for p in periods):
         due = deadline_for(db, church, period)
         offset = (today - due).days
         if offset not in REMINDER_OFFSETS:

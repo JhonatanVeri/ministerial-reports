@@ -5,13 +5,14 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.models import AccessRequestStatus, ReportStatus, ServiceKind
+from app.schemas.clean import CleanModel
 
 # The money columns are 32-bit integers; these keep any sum of a report inside them
 MAX_MONEY = 2_000_000_000
 MAX_COUNT = 1_000_000
 
 
-class ServiceIn(BaseModel):
+class ServiceIn(CleanModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID | None = None  # clients create ids offline; the server keeps them
@@ -23,7 +24,7 @@ class ServiceIn(BaseModel):
     offerings: int = Field(default=0, ge=0, le=MAX_MONEY)
 
 
-class DonorIn(BaseModel):
+class DonorIn(CleanModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID | None = None
@@ -33,7 +34,7 @@ class DonorIn(BaseModel):
     amount: int = Field(default=0, ge=0, le=MAX_MONEY)
 
 
-class ExpenseIn(BaseModel):
+class ExpenseIn(CleanModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID | None = None
@@ -43,7 +44,7 @@ class ExpenseIn(BaseModel):
     is_sent: bool = False
 
 
-class ReportDocument(BaseModel):
+class ReportDocument(CleanModel):
     """Everything the pastor edits in a report."""
 
     model_config = ConfigDict(from_attributes=True)
@@ -126,6 +127,8 @@ class ReportOut(BaseModel):
     editable: bool
     # zone rubros whose expense line the pastor may not rename or remove
     required_rubro_ids: list[uuid.UUID] = []
+    # closing balance of the month before (only while editable)
+    carried_balance: int | None = None
     document: ReportDocument
     summary: SummaryOut
 
