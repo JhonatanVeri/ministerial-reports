@@ -112,9 +112,12 @@ export class AccessRequests {
   label = (s: string) => ACCESS_LABEL[s] ?? s;
 
   constructor() {
-    this.api.churches().subscribe((c) => {
-      this.churches.set(c);
-      this.churchId = c[0]?.id ?? '';
+    this.api.churches().subscribe({
+      next: (c) => {
+        this.churches.set(c);
+        this.churchId = c[0]?.id ?? '';
+      },
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
     });
     this.reload();
   }

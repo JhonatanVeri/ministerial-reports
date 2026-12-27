@@ -152,7 +152,7 @@ const DEFAULT_PARAMS = [
                 <td>{{ r.last_period ? capitalize(monthName(r.last_period)) : 'permanente' }}</td>
                 <td>
                   <button type="button" class="secondary" (click)="editRubro(r)">Editar</button>
-                  @if (!r.last_period) {
+                  @if (!finished(r)) {
                     <button type="button" class="secondary" (click)="end(r)">Terminar</button>
                   } @else {
                     <button type="button" class="secondary" (click)="reopen(r)">Reactivar</button>
@@ -264,15 +264,24 @@ export class Parameters {
         if (zones[0]) this.reload();
         else this.load$.done();
       });
-    this.api.churches().subscribe((c) => this.churches.set(c));
+    this.api.churches().subscribe({
+      next: (c) => this.churches.set(c),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
   }
   private reload() {
     this.api
       .parameters(this.zone.id)
       .pipe(this.load$.track())
       .subscribe({ next: (p) => this.params.set(p), error: () => undefined });
-    this.api.rubros(this.zone.id).subscribe((r) => this.rubros.set(r));
-    this.api.zoneDrive(this.zone.id).subscribe((d) => this.drive.set(d));
+    this.api.rubros(this.zone.id).subscribe({
+      next: (r) => this.rubros.set(r),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
+    this.api.zoneDrive(this.zone.id).subscribe({
+      next: (d) => this.drive.set(d),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
   }
   private say(text: string, error = false) {
     if (error) this.dialogs.error(text);
@@ -357,6 +366,12 @@ export class Parameters {
     };
     this.addingRubro.set(true);
   }
+  /** A temporary rubro that is still running can be ended; only a past one is reopened. */
+  finished(r: Rubro) {
+    const now = new Date();
+    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+    return !!r.last_period && r.last_period < month;
+  }
   reopen(r: Rubro) {
     this.api.reopenRubro(r.id).subscribe({
       next: () => {
@@ -415,9 +430,12 @@ export class Parameters {
       danger: true,
     });
     if (!yes) return;
-    this.api.endRubro(r.id).subscribe(() => {
-      this.say('Rubro terminado desde este mes.');
-      this.reload();
+    this.api.endRubro(r.id).subscribe({
+      next: () => {
+        this.say('Rubro terminado desde este mes.');
+        this.reload();
+      },
+      error: (e) => this.say(this.detail(e, 'No se pudo terminar el rubro.'), true),
     });
   }
 }

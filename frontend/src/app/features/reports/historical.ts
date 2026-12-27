@@ -1,6 +1,8 @@
 import { Problems, showProblems } from '../../shared/form-check';
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { EMPTY, Subject, catchError, switchMap } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiService } from '../../core/api.service';
 import { AuthService } from '../../core/auth.service';
@@ -147,10 +149,28 @@ export class Historical {
   canEdit = computed(() => this.auth.user()?.role === 'pastor');
 
   constructor() {
-    this.api.churches().subscribe((list) => {
-      this.churches.set(list);
-      if (list[0]) this.pick(list[0].id);
-      else this.load$.done();
+    // switchMap: the answer for a church picked before must never fill the table of this one
+    this.wanted
+      .pipe(
+        switchMap((id) =>
+          this.api.historical(id).pipe(
+            this.load$.track(),
+            catchError(() => {
+              if (this.load$.ready()) this.dialogs.error('No se pudieron cargar los meses. Revisa tu conexión.');
+              return EMPTY;
+            }),
+          ),
+        ),
+        takeUntilDestroyed(),
+      )
+      .subscribe((saved) => this.fill(saved));
+    this.api.churches().subscribe({
+      next: (list) => {
+        this.churches.set(list);
+        if (list[0]) this.pick(list[0].id);
+        else this.load$.done();
+      },
+      error: (e) => this.load$.failed.set(e.status),
     });
   }
 
@@ -177,21 +197,21 @@ export class Historical {
     this.churchId.set(id);
     this.load();
   }
+  private wanted = new Subject<string>();
   private load() {
-    this.api
-      .historical(this.churchId())
-      .pipe(this.load$.track())
-      .subscribe((saved) => {
-        const byPeriod = new Map(saved.map((s) => [s.period, s]));
-        this.rows.set(
-          this.emptyRows().map((r) => {
-            const s = byPeriod.get(r.period);
-            return s
-              ? { ...r, tithes: s.tithes, offerings: s.offerings, total_expenses: s.total_expenses, saved: true }
-              : r;
-          }),
-        );
-      });
+    this.rows.set(this.emptyRows());
+    this.wanted.next(this.churchId());
+  }
+  private fill(saved: { period: string; tithes: number; offerings: number; total_expenses: number }[]) {
+    const byPeriod = new Map(saved.map((s) => [s.period, s]));
+    this.rows.set(
+      this.emptyRows().map((r) => {
+        const s = byPeriod.get(r.period);
+        return s
+          ? { ...r, tithes: s.tithes, offerings: s.offerings, total_expenses: s.total_expenses, saved: true }
+          : r;
+      }),
+    );
   }
   save() {
     const months = this.rows()

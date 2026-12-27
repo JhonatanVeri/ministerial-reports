@@ -216,7 +216,7 @@ export const FAQS: Faq[] = [
     topic: 'Informes',
     question: '¿Puedo trabajar sin internet?',
     answer:
-      'Sí, en parte. Si el informe ya estaba abierto, lo que escribas queda guardado en el equipo y se sube solo al volver la conexión; también puedes volver a abrir los informes que viste antes. Crear un informe nuevo, enviarlo y descargarlo sí necesita internet. Si mientras tanto el informe cambió en otro equipo, al abrirlo te preguntará si descartas lo que escribiste aquí. No cierres sesión con cambios sin subir: se borrarían.',
+      'Sí, en parte. Si el informe ya estaba abierto, lo que escribas queda guardado en el equipo. Si lo dejas abierto se sube al volver la conexión; si lo cerraste, ábrelo y pulsa «Guardar» (la lista lo marca como «cambios sin subir»). También puedes volver a abrir los informes que viste antes. Crear un informe nuevo, enviarlo y descargarlo sí necesita internet. Si mientras tanto el informe cambió en otro equipo, al abrirlo te preguntará si descartas lo que escribiste aquí. No cierres sesión con cambios sin subir: se borrarían.',
     roles: FIELD,
   },
   {

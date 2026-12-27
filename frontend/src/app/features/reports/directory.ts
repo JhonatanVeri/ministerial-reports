@@ -155,10 +155,13 @@ export class Directory {
   draft = { full_name: '', document_id: '', address: '' };
 
   constructor() {
-    this.api.churches().subscribe((c) => {
-      this.churches.set(c);
-      if (c[0]) this.select(c[0].id);
-      else this.load$.done();
+    this.api.churches().subscribe({
+      next: (c) => {
+        this.churches.set(c);
+        if (c[0]) this.select(c[0].id);
+        else this.load$.done();
+      },
+      error: (e) => this.load$.failed.set(e.status),
     });
   }
   select(id: string) {
@@ -227,6 +230,12 @@ export class Directory {
         address: p.address,
         is_active: !p.is_active,
       })
-      .subscribe(() => this.select(church.id));
+      .subscribe({
+        next: () => this.select(church.id),
+        error: () => {
+          this.dialogs.error('No se pudo completar. Revisa tu conexión.');
+          this.select(church.id); // puts the switch back
+        },
+      });
   }
 }

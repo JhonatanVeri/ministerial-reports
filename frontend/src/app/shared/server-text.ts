@@ -4,6 +4,10 @@ const SPANISH: Record<string, string> = {
   'A report for that month already exists': 'Ya existe un informe de ese mes.',
   'A month appears more than once': 'Hay un mes repetido.',
   'Current password is incorrect': 'La contraseña actual no es correcta.',
+  'The rubro already ended': 'Ese rubro ya había terminado.',
+  'Every meeting date must belong to the report month': 'Las fechas de los cultos deben ser del mes del informe.',
+  'That month already has a historical total; remove it first':
+    'Ese mes ya tiene un total en «Meses anteriores»; quítalo primero.',
   'A required expense category is missing': 'Falta un rubro de la zona. Recarga el informe.',
   'You were not in charge of this church that month; ask the zonal pastor for access':
     'No estabas a cargo de la iglesia ese mes; pide acceso al pastor zonal.',

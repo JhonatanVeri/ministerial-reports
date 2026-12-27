@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { catchError, from, map, tap, throwError } from 'rxjs';
 import { OfflineCache } from '../../core/offline-cache';
+import { localDb } from '../../core/local-db';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/api.service';
@@ -105,6 +106,9 @@ import { capitalize, dayName, monthName } from '../../shared/dates';
               <td data-label="Mes">{{ capitalize(monthName(r.period)) }}</td>
               <td data-label="Estado">
                 <app-status [status]="r.status" />
+                @if (r.id && unsent().has(r.id)) {
+                  <span class="late">(cambios sin subir)</span>
+                }
                 @if (r.late_days > 0) {
                   <span class="late">({{ r.late_days }} días de retraso)</span>
                 }
@@ -153,13 +157,18 @@ export class ReportList {
   /** The row being opened shares its name with the report heading, so the title glides between pages. */
   opened = signal<string | null>(null);
   status = signal('');
+  unsent = signal<Set<string>>(new Set());
   statusOptions = Object.entries(STATUS_LABEL).filter(([key]) => key !== 'missing');
   page = signal(1);
   found = computed(() => this.reports().filter((r) => !this.status() || r.status === this.status()));
   shown = computed(() => pageOf(this.found(), this.page()));
 
   constructor() {
-    this.api.churches().subscribe((c) => this.churches.set(c));
+    void localDb.entries('drafts').then((all) => this.unsent.set(new Set(all.map(([id]) => id))));
+    this.api.churches().subscribe({
+      next: (c) => this.churches.set(c),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
     this.api
       .reports()
       .pipe(

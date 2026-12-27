@@ -3,6 +3,7 @@ export type ReportStatus = 'draft' | 'submitted' | 'received' | 'returned';
 
 export interface User {
   id: string;
+  invitation_sent?: boolean;
   email: string;
   full_name: string;
   phone: string;
@@ -142,6 +143,7 @@ export interface Report {
   pending_update: boolean;
   editable: boolean;
   required_rubro_ids?: string[];
+  carried_balance?: number | null;
   document: ReportDocument;
   summary: Summary;
 }
@@ -249,6 +251,8 @@ export const EVENT_LABEL: Record<string, string> = {
   observation_resolved: 'Observación atendida',
   attachment_added: 'Comprobante agregado',
   attachment_removed: 'Comprobante eliminado',
+  attachment_deleted: 'Comprobante eliminado',
+  update_sent: 'Actualización enviada',
   self_reviewed: 'Revisado por el mismo pastor zonal',
 };
 export const ACCESS_LABEL: Record<string, string> = { pending: 'Pendiente', approved: 'Aprobada', denied: 'Rechazada' };

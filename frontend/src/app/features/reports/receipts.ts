@@ -1,4 +1,7 @@
-import { Component, inject, input, output, signal } from '@angular/core';
+import { Component, effect, inject, input, output, signal } from '@angular/core';
+import { Dialogs } from '../../shared/dialogs';
+import { shrink } from '../../shared/shrink';
+import { spanish } from '../../shared/server-text';
 import { ApiService } from '../../core/api.service';
 import { UploadQueue } from '../../core/upload-queue';
 import { Attachment } from '../../core/models';
@@ -20,7 +23,7 @@ import { ImageViewer } from '../../shared/image-viewer';
     @if (editable() && persisted()) {
       <label class="file"
         >+ Comprobante
-        <input type="file" accept="image/*,application/pdf" capture="environment" (change)="pick($event)" hidden />
+        <input type="file" accept="image/*,application/pdf" (change)="pick($event)" hidden />
       </label>
     } @else if (editable()) {
       <small class="hint">Guarda para adjuntar comprobantes.</small>
@@ -55,6 +58,7 @@ import { ImageViewer } from '../../shared/image-viewer';
 export class Receipts {
   private api = inject(ApiService);
   private queue = inject(UploadQueue);
+  private dialogs = inject(Dialogs);
   reportId = input.required<string>();
   lineType = input.required<'service' | 'expense'>();
   lineId = input.required<string>();
@@ -66,15 +70,23 @@ export class Receipts {
   error = signal('');
   viewing = signal<{ url: string; name: string } | null>(null);
 
+  constructor() {
+    effect(() => {
+      this.queue.changes();
+      void this.queue.pending(this.reportId(), this.lineId()).then((n) => this.queued.set(n));
+    });
+  }
+
   items() {
     return this.all().filter((a) => a.line_id === this.lineId());
   }
 
-  pick(event: Event) {
+  async pick(event: Event) {
     const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
+    const picked = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (!picked) return;
+    const file = await shrink(picked);
     if (file.size > 4 * 1024 * 1024) {
       this.error.set('El archivo supera 4 MB.');
       return;
@@ -87,22 +99,36 @@ export class Receipts {
           // offline: keep the file on the device and send it when the connection returns
           this.queue
             .add(this.reportId(), this.lineType(), this.lineId(), file)
-            .then(() => this.queued.update((n) => n + 1));
+            .catch(() => this.error.set('No hay espacio en este dispositivo para guardar el archivo.'));
         } else {
-          this.error.set(typeof e.error?.detail === 'string' ? e.error.detail : 'No se pudo subir el archivo.');
+          const detail = e.error?.detail;
+          this.error.set(typeof detail === 'string' ? spanish(detail) : 'No se pudo subir el archivo.');
         }
       },
     });
   }
-  remove(a: Attachment) {
-    this.api.deleteAttachment(a.id).subscribe(() => this.changed.emit());
+  async remove(a: Attachment) {
+    const yes = await this.dialogs.confirm({
+      title: 'Eliminar comprobante',
+      message: `"${a.original_name}" se borrará y no se puede recuperar.`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    });
+    if (!yes) return;
+    this.api.deleteAttachment(a.id).subscribe({
+      next: () => this.changed.emit(),
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+    });
   }
   open(event: Event, a: Attachment) {
     event.preventDefault();
-    this.api.downloadUrl(a.id).subscribe((r) => {
-      // photos open in the viewer (with zoom); PDFs keep opening in their own tab
-      if (a.content_type.startsWith('image/')) this.viewing.set({ url: r.url, name: a.original_name });
-      else window.open(r.url, '_blank', 'noopener');
+    this.api.downloadUrl(a.id).subscribe({
+      next: (r) => {
+        // photos open in the viewer (with zoom); PDFs keep opening in their own tab
+        if (a.content_type.startsWith('image/')) this.viewing.set({ url: r.url, name: a.original_name });
+        else window.open(r.url, '_blank', 'noopener');
+      },
+      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
     });
   }
 }

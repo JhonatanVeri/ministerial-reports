@@ -328,12 +328,15 @@ export class Dashboard {
   download(format: 'xlsx' | 'pdf') {
     const z = this.zone();
     if (!z) return;
-    this.api.exportConsolidated(z.id, this.end() + '-01', format).subscribe((blob) => {
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `consolidado-${this.end()}.${format}`;
-      a.click();
-      URL.revokeObjectURL(a.href);
+    this.api.exportConsolidated(z.id, this.end() + '-01', format).subscribe({
+      next: (blob) => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `consolidado-${this.end()}.${format}`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      },
+      error: () => this.error.set('No se pudo descargar. Revisa tu conexión.'),
     });
   }
 }
