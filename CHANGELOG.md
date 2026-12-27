@@ -13,7 +13,7 @@ Dates are those of the release to production.
   church keeps the months it reported.
 - Money settings leave a trace in the activity log.
 - Server messages in Spanish; blank names, extreme values, repeated rows and very long passwords are refused.
-- Production refuses to start on development defaults; dependency versions are pinned.
+- Production logs an error when it runs on development defaults; dependency versions are pinned.
 - Sent reports keep their figures when a rubro changes; ended rubros are no longer copied or re-extended, and
   running temporary ones can be ended.
 - Double clicks no longer repeat an action, and screens say when loading or an action failed.

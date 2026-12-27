@@ -150,7 +150,7 @@ same number of failures and an address that fails 30 times is blocked for the sa
 
 ## Production start-up check
 
-With `VERCEL_ENV=production` the API refuses to start on development defaults: `SECRET_KEY`,
-`DATABASE_URL`, `EMAIL_BACKEND`, `STORAGE_BACKEND` and an `https` `FRONTEND_URL` must be set. The
-function logs name the variables that are missing. Python dependencies are pinned in
+With `VERCEL_ENV=production` the API writes an error to the function logs naming any of `SECRET_KEY`,
+`DATABASE_URL`, `EMAIL_BACKEND`, `STORAGE_BACKEND` or `FRONTEND_URL` (must be https) still on a
+development value. It keeps running. Python dependencies are pinned in
 `backend/requirements.txt`; Dependabot proposes the upgrades.
