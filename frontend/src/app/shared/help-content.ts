@@ -253,6 +253,13 @@ export const FAQS: Faq[] = [
   },
   {
     topic: 'Privacidad',
+    question: '¿Cómo borro los datos de una persona?',
+    answer:
+      'En «Directorio», pulsa «Suprimir» en su renglón. Los informes ya hechos conservan lo que dicen; si solo quieres que no aparezca, desactívala.',
+    roles: ['pastor'],
+  },
+  {
+    topic: 'Privacidad',
     question: '¿Quién puede ver los datos de los donantes?',
     answer:
       'El pastor de la iglesia y el pastor zonal de la zona. El administrador no ve informes ni directorios. Se tratan según la Ley 1581 de 2012.',

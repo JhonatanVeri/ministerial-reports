@@ -213,7 +213,14 @@ export class Historical {
       }),
     );
   }
-  save() {
+  async save() {
+    const emptied = this.rows().find(
+      (r) => r.saved && r.tithes === null && r.offerings === null && r.total_expenses === null,
+    );
+    if (emptied) {
+      this.say(`Para borrar ${emptied.label} usa «Quitar»; dejarlo en blanco no lo borra.`, true);
+      return;
+    }
     const months = this.rows()
       .filter((r) => r.tithes !== null || r.offerings !== null || r.total_expenses !== null)
       .map((r) => ({
@@ -234,6 +241,19 @@ export class Historical {
       this.say('Escribe al menos un mes.', true);
       return;
     }
+    const partial = this.rows().filter((r) => {
+      const typed = [r.tithes, r.offerings, r.total_expenses].filter((v) => v !== null).length;
+      return typed > 0 && typed < 3;
+    });
+    if (
+      partial.length &&
+      !(await this.dialogs.confirm({
+        title: 'Meses incompletos',
+        message: `En ${partial.map((r) => r.label).join(', ')} las casillas vacías se guardarán como cero.`,
+        confirmLabel: 'Guardar así',
+      }))
+    )
+      return;
     this.api.saveHistorical(this.churchId(), months).subscribe({
       next: (saved) => {
         this.say(`Guardados ${saved.length} meses.`);

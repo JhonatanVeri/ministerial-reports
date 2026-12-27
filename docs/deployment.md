@@ -147,3 +147,10 @@ file, compresses it, encrypts it (AES-256-GCM) and uploads it to the zone's Goog
 Besides the lock of each account (5 failures, 15 minutes), an e-mail that does not exist is locked after the
 same number of failures and an address that fails 30 times is blocked for the same window (setting
 `IP_MAX_FAILED_LOGINS`). Counters are in the `login_throttles` table, so they work across serverless instances.
+
+## Production start-up check
+
+With `VERCEL_ENV=production` the API refuses to start on development defaults: `SECRET_KEY`,
+`DATABASE_URL`, `EMAIL_BACKEND`, `STORAGE_BACKEND` and an `https` `FRONTEND_URL` must be set. The
+function logs name the variables that are missing. Python dependencies are pinned in
+`backend/requirements.txt`; Dependabot proposes the upgrades.

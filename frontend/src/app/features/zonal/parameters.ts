@@ -23,9 +23,15 @@ const DEFAULT_PARAMS = [
   imports: [Loading, FormsModule, Icon, Modal, PageHeader],
   template: `
     <app-page-header icon="sliders" heading="Parámetros de la zona">
-      <button data-tour="new-rubro" type="button" (click)="newRubro()"><app-icon name="plus" /> Nuevo rubro</button>
+      <button data-tour="new-rubro" type="button" [disabled]="!hasZone()" (click)="newRubro()">
+        <app-icon name="plus" /> Nuevo rubro
+      </button>
     </app-page-header>
-    @if (load$.ready()) {
+    @if (load$.ready() && !hasZone()) {
+      <section class="card">
+        <p>No tienes una zona asignada. Pídesela al administrador.</p>
+      </section>
+    } @else if (load$.ready()) {
       <section class="card">
         <h2>Porcentajes y fecha límite</h2>
         <table>
@@ -229,6 +235,7 @@ export class Parameters {
   load$ = new LoadState();
   private api = inject(ApiService);
   private zone!: Zone;
+  hasZone = signal(false);
   params = signal<Parameter[]>([]);
   rubros = signal<Rubro[]>([]);
   churches = signal<Church[]>([]);
@@ -261,6 +268,7 @@ export class Parameters {
       .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
       .subscribe((zones) => {
         this.zone = zones[0];
+        this.hasZone.set(!!zones[0]);
         if (zones[0]) this.reload();
         else this.load$.done();
       });

@@ -5,6 +5,15 @@ Dates are those of the release to production.
 ## 2026-12
 
 ### Fixed
+- A person can be erased from the church directory; personal data waits for the data notice on the server too.
+- The old address and the zonal pastor are told when an account's e-mail changes.
+- Access requests show who is asking; the zonal pastor can keep a receipt out of the archive; archived
+  receipts open inside the app and are erased from Drive with their report line.
+- Expected and late reports no longer count months before a church existed or money-only months, and a closed
+  church keeps the months it reported.
+- Money settings leave a trace in the activity log.
+- Server messages in Spanish; blank names, extreme values, repeated rows and very long passwords are refused.
+- Production refuses to start on development defaults; dependency versions are pinned.
 - Sent reports keep their figures when a rubro changes; ended rubros are no longer copied or re-extended, and
   running temporary ones can be ended.
 - Double clicks no longer repeat an action, and screens say when loading or an action failed.
