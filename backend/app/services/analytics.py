@@ -12,7 +12,9 @@ from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Church, HistoricalTotal, Report, ReportStatus
+from app.models.common import local_date
 from app.services import consolidation
+from app.services.parameters import previous_month
 
 MAX_MONTHS = 24
 MONEY = [
@@ -55,13 +57,32 @@ def _sunday_attendance(document: dict) -> int:
     return sum(sundays) // len(sundays) if sundays else 0
 
 
+def _add_historical(church: dict, month: dict, old: HistoricalTotal) -> None:
+    """Money only: no detail exists for this month (first load of the system)."""
+    church["historical_months"] += 1
+    month["counts"]["historical"] += 1
+    for field in ("tithes", "offerings", "total_entries", "total_expenses"):
+        value = getattr(old, field)
+        church[field] += value
+        month[field] += value
+
+
 def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
     months = month_range(start, end)
+    reported = select(Report.church_id).where(
+        Report.period.in_(months), Report.received_at.is_not(None)
+    )
+    loaded = select(HistoricalTotal.church_id).where(HistoricalTotal.period.in_(months))
     churches = db.scalars(
         select(Church)
-        .where(Church.zone_id == zone_id, Church.is_active.is_(True))
+        .where(
+            Church.zone_id == zone_id,
+            Church.is_active.is_(True) | Church.id.in_(reported) | Church.id.in_(loaded),
+        )
         .order_by(Church.name)
     ).all()
+    # the first report a new church owes is that of the month before it was registered
+    since = {c.id: previous_month(local_date(c.created_at).replace(day=1)) for c in churches}
     received = db.scalars(
         select(Report).where(
             Report.church_id.in_([c.id for c in churches]),
@@ -107,7 +128,7 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
         month = {
             "period": period.isoformat(),
             "counts": {
-                "expected": len(overview),
+                "expected": 0,
                 "delivered": 0,
                 "received": 0,
                 "historical": 0,
@@ -119,13 +140,24 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
             "donors": 0,
             "sunday_attendance": 0,
         }
+        listed = {item.church_id for item in overview}
+        for church in churches:
+            old = historical.get((church.id, period))
+            if old is not None and church.id not in listed:
+                _add_historical(per_church[church.id], month, old)
         for item in overview:
             church = per_church[item.church_id]
-            church["reports_expected"] += 1
+            # money only months and months before the church existed owe no report
+            owed = item.status != "missing" or (
+                (item.church_id, period) not in historical and period >= since[item.church_id]
+            )
+            if owed:
+                church["reports_expected"] += 1
+                month["counts"]["expected"] += 1
             if item.status != "missing":
                 church["reports_delivered"] += 1
                 month["counts"]["delivered"] += 1
-            if item.late_days > 0:
+            if owed and item.late_days > 0:
                 church["late_reports"] += 1
                 month["counts"]["late"] += 1
                 if item.status != "missing":
@@ -134,17 +166,7 @@ def analytics(db: Session, zone_id: uuid.UUID, start: date, end: date) -> dict:
             if item.status != "received" or snapshot is None:
                 old = historical.get((item.church_id, period))
                 if old is not None and item.status == "missing":
-                    # money only: no detail exists for this month (first load of the system)
-                    church["historical_months"] += 1
-                    month["counts"]["historical"] += 1
-                    for field, value in (
-                        ("tithes", old.tithes),
-                        ("offerings", old.offerings),
-                        ("total_entries", old.total_entries),
-                        ("total_expenses", old.total_expenses),
-                    ):
-                        church[field] += value
-                        month[field] += value
+                    _add_historical(church, month, old)
                 continue
             church["reports_received"] += 1
             month["counts"]["received"] += 1

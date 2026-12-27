@@ -8,6 +8,8 @@ from app.schemas.clean import CleanModel
 
 
 class ZoneIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=2, max_length=120)
 
 
@@ -22,12 +24,16 @@ class ZoneOut(ZoneIn):
 
 
 class ChurchIn(CleanModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     zone_id: uuid.UUID
     name: str = Field(min_length=2, max_length=160)
     place: str = Field(default="", max_length=160)
 
 
 class ChurchEdit(CleanModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     name: str = Field(min_length=2, max_length=160)
     place: str = Field(default="", max_length=160)
     # Left out: the state does not change. False closes the pastors' assignments of the church.
@@ -41,6 +47,8 @@ class ChurchOut(ChurchIn):
 
 
 class UserCreate(CleanModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     email: EmailStr
     full_name: str = Field(min_length=2, max_length=160)
     phone: str = Field(default="", max_length=40)
@@ -55,6 +63,8 @@ class UserCreate(CleanModel):
 
 
 class UserEdit(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     full_name: str = Field(min_length=2, max_length=160)
     phone: str = Field(default="", max_length=40)
     email: EmailStr
@@ -66,6 +76,8 @@ class UserEdit(BaseModel):
 
 
 class AssignmentIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     user_id: uuid.UUID
     kind: AssignmentKind = AssignmentKind.TITULAR
     start_date: date | None = None
@@ -82,12 +94,16 @@ class AssignmentOut(BaseModel):
 
 
 class ZonalAssignmentIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     user_id: uuid.UUID
     start_date: date | None = None
     expected_end_date: date | None = None
 
 
 class DirectoryIn(CleanModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     full_name: str = Field(min_length=2, max_length=160)
     document_id: str = Field(min_length=3, max_length=32)
     address: str | None = Field(default=None, max_length=255)
@@ -100,6 +116,8 @@ class DirectoryOut(DirectoryIn):
 
 
 class ZoneDriveIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     refresh_token: str = Field(min_length=10, max_length=1000)
     folder_id: str = Field(min_length=5, max_length=128)
 

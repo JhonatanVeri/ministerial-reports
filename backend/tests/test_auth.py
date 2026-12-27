@@ -107,7 +107,9 @@ def test_change_password_requires_current_one(client, db_session):
 def test_accepting_the_data_notice_is_recorded_once(client, db_session):
     from tests.factories import login, make_user
 
-    make_user(db_session, "pastor@example.org")
+    user = make_user(db_session, "pastor@example.org")
+    user.data_notice_accepted_at = None
+    db_session.commit()
     headers = login(client, "pastor@example.org")
     assert client.get("/api/auth/me", headers=headers).json()["data_notice_accepted_at"] is None
     first = client.post("/api/auth/accept-data-notice", headers=headers).json()

@@ -1,4 +1,7 @@
-from fastapi import FastAPI
+import logging
+import os
+
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
@@ -15,13 +18,35 @@ from app.api import (
     reports,
     system,
 )
-from app.api.deps import DbSession
+from app.api.deps import DbSession, require_notice
 from app.core.config import get_settings
 from app.schema_version import SCHEMA_VERSION
 
 
+def check_production(settings) -> None:
+    """A production deployment on development defaults loses e-mails and files without a word."""
+    if os.environ.get("VERCEL_ENV") != "production":
+        return
+    wrong = [
+        name
+        for name, bad in (
+            ("SECRET_KEY", settings.secret_key.startswith("dev-only")),
+            ("DATABASE_URL", settings.database_url.startswith("sqlite")),
+            ("EMAIL_BACKEND", settings.email_backend == "log"),
+            ("STORAGE_BACKEND", settings.storage_backend == "memory"),
+            ("FRONTEND_URL", not settings.frontend_url.startswith("https://")),
+        )
+        if bad
+    ]
+    if wrong:
+        raise RuntimeError(f"Set these variables for production: {', '.join(wrong)}")
+    if len(settings.secret_key) < 32:
+        logging.getLogger("startup").warning("SECRET_KEY is shorter than 32 characters")
+
+
 def create_app() -> FastAPI:
     settings = get_settings()
+    check_production(settings)
     insecure_key = settings.secret_key.startswith("dev-only")
     if insecure_key and not settings.database_url.startswith("sqlite"):
         raise RuntimeError("SECRET_KEY must be a strong random value outside local development")
@@ -69,14 +94,15 @@ def create_app() -> FastAPI:
             return JSONResponse({"schema": "outdated", **body}, status_code=503)
         return {"schema": "ok", **body}
 
+    notice = [Depends(require_notice)]
     app.include_router(auth.router, prefix="/api")
     app.include_router(org.router, prefix="/api")
     app.include_router(params.router, prefix="/api")
-    app.include_router(reports.router, prefix="/api")
-    app.include_router(attachments.router, prefix="/api")
+    app.include_router(reports.router, prefix="/api", dependencies=notice)
+    app.include_router(attachments.router, prefix="/api", dependencies=notice)
     app.include_router(jobs.router, prefix="/api")
     app.include_router(branding.router, prefix="/api")
-    app.include_router(historical.router, prefix="/api")
+    app.include_router(historical.router, prefix="/api", dependencies=notice)
     app.include_router(activity.router, prefix="/api")
     app.include_router(system.router, prefix="/api")
     return app

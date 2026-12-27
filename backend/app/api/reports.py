@@ -15,6 +15,7 @@ from app.models import (
     ReportEvent,
     ReportStatus,
     Role,
+    User,
     Zone,
 )
 from app.models.common import today_local, utcnow
@@ -207,14 +208,21 @@ def report_history(report_id: uuid.UUID, db: DbSession, user: CurrentUser):
 
 
 # ---------- zone views ----------
+def _check_month(period: date) -> None:
+    if not 2000 <= period.year <= 2100:
+        raise HTTPException(422, "That month is out of range")
+
+
 @router.get("/zones/{zone_id}/overview", response_model=list[ReportListItem], dependencies=[Zonal])
 def zone_overview(zone_id: uuid.UUID, period: date, db: DbSession, user: CurrentUser):
+    _check_month(period)
     access.ensure_can_manage_zone(db, user, zone_id)
     return consolidation.zone_overview(db, zone_id, period.replace(day=1))
 
 
 @router.get("/zones/{zone_id}/consolidated", dependencies=[Zonal])
 def zone_consolidated(zone_id: uuid.UUID, period: date, db: DbSession, user: CurrentUser):
+    _check_month(period)
     if db.get(Zone, zone_id) is None:
         raise HTTPException(404, "Zone not found")
     access.ensure_can_manage_zone(db, user, zone_id)
@@ -229,6 +237,7 @@ def export_zone_consolidated(
     db: DbSession,
     user: CurrentUser,
 ) -> Response:
+    _check_month(period)
     zone = db.get(Zone, zone_id)
     if zone is None:
         raise HTTPException(404, "Zone not found")
@@ -281,13 +290,24 @@ def request_access(payload: AccessRequestIn, db: DbSession, user: CurrentUser) -
 
 
 @router.get("/access-requests", response_model=list[AccessRequestOut], dependencies=[FieldStaff])
-def list_access_requests(db: DbSession, user: CurrentUser) -> list[AccessRequest]:
+def list_access_requests(db: DbSession, user: CurrentUser) -> list[AccessRequestOut]:
     stmt = select(AccessRequest).order_by(AccessRequest.created_at.desc())
     if user.role == Role.ZONAL:
         stmt = stmt.where(AccessRequest.church_id.in_(access.zone_church_ids(db, user)))
     else:
         stmt = stmt.where(AccessRequest.requester_id == user.id)
-    return list(db.scalars(stmt))
+    rows = list(db.scalars(stmt))
+    names = dict(
+        db.execute(
+            select(User.id, User.full_name).where(User.id.in_([r.requester_id for r in rows]))
+        ).all()
+    )
+    return [
+        AccessRequestOut.model_validate(r).model_copy(
+            update={"requester_name": names.get(r.requester_id, "")}
+        )
+        for r in rows
+    ]
 
 
 @router.post(

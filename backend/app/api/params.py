@@ -66,6 +66,13 @@ def put_parameter(zone_id: uuid.UUID, payload: ParameterIn, db: DbSession, user:
         church = db.get(Church, payload.church_id)
         if church is None or church.zone_id != zone_id:
             raise HTTPException(400, "The church does not belong to this zone")
+    activity.record(
+        db,
+        user,
+        "parameter_set",
+        f"{payload.key.value} = {payload.value} · desde {payload.valid_from:%Y-%m}",
+        zone_id,
+    )
     return set_parameter(
         db,
         zone_id,
@@ -111,6 +118,7 @@ def create_rubro(zone_id: uuid.UUID, payload: RubroIn, db: DbSession, user: Curr
     if not payload.applies_to_all:
         for church_id in set(payload.church_ids):
             db.add(RubroChurch(rubro_id=rubro.id, church_id=church_id))
+    activity.record(db, user, "rubro_created", rubro.name, zone_id)
     db.commit()
     return _rubro_out(db, rubro)
 
@@ -172,5 +180,6 @@ def end_rubro(rubro_id: uuid.UUID, db: DbSession, user: CurrentUser):
     rubro.last_period = previous
     if rubro.last_period < rubro.first_period:
         rubro.is_active = False  # it never applied to any report
+    activity.record(db, user, "rubro_ended", rubro.name, rubro.zone_id)
     db.commit()
     return _rubro_out(db, rubro)

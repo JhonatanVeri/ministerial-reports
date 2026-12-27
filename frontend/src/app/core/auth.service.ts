@@ -1,3 +1,4 @@
+import { localDb } from './local-db';
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
@@ -76,6 +77,7 @@ export class AuthService {
   clear() {
     this.state.set(null);
     localStorage.removeItem(KEY);
+    void localDb.clear('cache').catch(() => undefined);
     this.router.navigateByUrl('/login');
   }
   async logout() {

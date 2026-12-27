@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -507,7 +508,11 @@ def update_report(db: Session, user: User, report: Report, payload: ReportUpdate
     )
     if report.status == ReportStatus.RECEIVED:
         report.status = ReportStatus.DRAFT  # edited after review: must be sent again as an update
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "A row belongs to another report") from None
     if report.status == ReportStatus.SUBMITTED:
         try:
             _ensure_sendable(db, report)

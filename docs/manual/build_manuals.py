@@ -274,7 +274,7 @@ PASTOR = [
         [
             "• <b>Meses anteriores:</b> para meses previos al sistema. Escribes solo los totales (diezmos, ofrendas y gastos) de cada mes y los guardas.",
             "• <b>Accesos:</b> si llegaste hace poco a la iglesia y no ves informes anteriores, aquí eliges el mes y pides autorización al pastor zonal.",
-            "• <b>Directorio:</b> las personas que diezman en tu iglesia (nombre, cédula, dirección). Las ve tu iglesia y, solo para consulta, el pastor zonal. Puedes agregar, editar, activar o desactivar personas y descargar la lista en Excel.",
+            "• <b>Directorio:</b> las personas que diezman en tu iglesia (nombre, cédula, dirección). Las ve tu iglesia y, solo para consulta, el pastor zonal. Puedes agregar, editar, activar o desactivar personas, suprimir sus datos si te lo piden (los informes ya hechos conservan lo que dicen) y descargar la lista en Excel.",
         ],
         "pastor-directory",
         "Directorio de la iglesia.",
@@ -352,7 +352,7 @@ ZONAL = [
         "Directorio y Accesos",
         [
             "• <b>Directorio:</b> puedes consultar, <b>solo en lectura</b>, las personas de cada iglesia de tu zona (elige la iglesia arriba) y descargar la lista en Excel. Agregar o editar personas lo hace el pastor de cada iglesia.",
-            "• <b>Accesos:</b> cuando un pastor nuevo pide ver informes anteriores, aquí aprobarlo o rechazarlo.",
+            "• <b>Accesos:</b> cuando un pastor nuevo pide ver informes anteriores, aquí ves quién lo pide y lo apruebas o rechazas. En los comprobantes de un informe, «Conservar» evita que pasen al archivo (por ejemplo durante una revisión).",
         ],
         "zonal-directory",
         "Directorio de una iglesia (solo lectura).",

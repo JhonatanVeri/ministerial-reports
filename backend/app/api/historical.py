@@ -10,11 +10,12 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import CurrentUser, DbSession, require_roles
-from app.models import HistoricalTotal, Report, Role
+from app.models import Church, HistoricalTotal, Report, Role
 from app.models.common import today_local, utcnow
-from app.services import access
+from app.services import access, activity
 
 router = APIRouter(tags=["historical"])
 FieldStaff = Depends(require_roles(Role.PASTOR, Role.ZONAL))
@@ -118,7 +119,14 @@ def save_historical(
         row.updated_at = utcnow()
         db.add(row)
         saved.append(row)
-    db.commit()
+    church = db.get(Church, church_id)
+    months = ", ".join(f"{m.period:%Y-%m}" for m in payload.months)
+    activity.record(db, user, "historical_saved", f"{church.name} · {months}", church.zone_id)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "Those months were just saved; reload the page") from None
     return [_out(r) for r in sorted(saved, key=lambda r: r.period)]
 
 
@@ -137,5 +145,8 @@ def delete_historical(
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "No historical total for that month")
     db.delete(row)
+    church = db.get(Church, church_id)
+    target = f"{church.name} · {row.period:%Y-%m}"
+    activity.record(db, user, "historical_deleted", target, church.zone_id)
     db.commit()
     return Response(status_code=204)

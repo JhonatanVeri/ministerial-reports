@@ -56,6 +56,32 @@ def _send(users: list[User], subject: str, title: str, paragraphs: list[str], **
             logger.exception("notification e-mail failed for user %s", user.id)
 
 
+def notify_email_changed(db: Session, user: User, old: str, zone_id) -> None:
+    """An account that changes address without its owner knowing could be taken over."""
+    paragraphs = [f"El correo de ingreso de {user.full_name} cambió de {old} a {user.email}."]
+    warn = "Si no lo esperabas, avisa al soporte del distrito."
+    recipients = [(old, user.full_name)]
+    if zone_id is not None:
+        stmt = (
+            select(User)
+            .join(ZoneAssignment, ZoneAssignment.user_id == User.id)
+            .where(ZoneAssignment.zone_id == zone_id, _active(ZoneAssignment, today_local()))
+        )
+        recipients += [(z.email, z.full_name) for z in db.scalars(stmt) if z.id != user.id]
+    for address, name in recipients:
+        try:
+            get_email_sender().send(
+                compose(
+                    address,
+                    "Cambió el correo de una cuenta",
+                    "Cambió el correo de una cuenta",
+                    [f"Hola {name},", *paragraphs, warn],
+                )
+            )
+        except Exception:  # noqa: BLE001 - the change is already saved
+            logger.exception("e-mail change notice failed")
+
+
 def notify_zonal(db: Session, report: Report, updated: bool) -> None:
     church = db.get(Church, report.church_id)
     month = month_name(report.period)

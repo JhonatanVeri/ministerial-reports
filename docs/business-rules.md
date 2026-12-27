@@ -83,6 +83,8 @@ social del pastor, reserva de prestaciones, otros.
 - Un pastor que vuelve a una iglesia ve los meses en que estuvo a cargo, no los de quien lo reemplazó.
 - Un pastor zonal solo asigna o administra a quien no sirve en una zona ajena. Los enlaces de invitación y
   de recuperación dejan de servir si cambia el correo.
+- El pastor puede suprimir a una persona del directorio; los informes ya hechos conservan lo que dicen.
+  El servidor no entrega informes ni directorios a quien no aceptó el aviso de datos.
 - Aviso en pantalla sobre datos sensibles y Ley 1581 de 2012. La autorización de los diezmadores se
   gestiona fuera del sistema.
 

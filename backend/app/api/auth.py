@@ -1,6 +1,7 @@
 import logging
 import uuid
 from datetime import timedelta
+from functools import lru_cache
 
 from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
@@ -54,6 +55,11 @@ def _aware(moment):
     return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
+@lru_cache
+def _nobody() -> str:
+    return hash_password("no account has this password")
+
+
 @router.post("/login", response_model=TokenOut)
 def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
     settings = get_settings()
@@ -67,6 +73,7 @@ def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not user.is_active:
         # Same answer (and the same limit) for unknown accounts, so e-mails cannot be probed.
+        verify_password(payload.password, _nobody())  # same work as for a real account
         throttle.record_failure(db, keys)
         raise invalid
     if user.locked_until is not None and _aware(user.locked_until) > utcnow():
@@ -184,7 +191,14 @@ def reset_password(payload: ResetPasswordIn, db: DbSession) -> None:
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(payload: ChangePasswordIn, user: CurrentUser, db: DbSession) -> None:
+    keys = [(f"c:{user.id}", get_settings().max_failed_logins)]
+    if throttle.is_locked(db, keys):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "Too many failed attempts. Try again in a few minutes.",
+        )
     if not verify_password(payload.current_password, user.password_hash):
+        throttle.record_failure(db, keys)
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Current password is incorrect")
     user.password_hash = hash_password(payload.new_password)
     user.session_id = None

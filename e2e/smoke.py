@@ -397,6 +397,7 @@ def main() -> None:
         page.fill("input[name=e2026-10-01]", "2000000")
         page.fill("input[name=t2026-09-01]", "2800000")
         page.click("button:has-text('Guardar totales')")
+        confirm(page)  # September has only tithes: the empty boxes are saved as zero
         expect(page.locator("[role=status]")).to_contain_text("Guardados 2 meses")
         page.screenshot(path=f"{SHOTS}/06-historical.png", full_page=True)
 

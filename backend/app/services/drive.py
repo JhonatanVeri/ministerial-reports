@@ -30,6 +30,8 @@ class DriveFile:
 
 class DriveArchive(Protocol):
     def upload(self, path: list[str], name: str, content_type: str, data: bytes) -> DriveFile: ...
+    def read(self, file_id: str) -> bytes: ...
+    def delete(self, file_id: str) -> None: ...
 
 
 class GoogleDriveArchive:
@@ -121,6 +123,16 @@ class GoogleDriveArchive:
         response.raise_for_status()
         payload = response.json()
         return DriveFile(payload["id"], payload.get("webViewLink", ""))
+
+    def read(self, file_id: str) -> bytes:
+        response = self.http.get(
+            f"{API}/files/{file_id}", params={"alt": "media"}, headers=self._headers()
+        )
+        response.raise_for_status()
+        return response.content
+
+    def delete(self, file_id: str) -> None:
+        self.http.delete(f"{API}/files/{file_id}", headers=self._headers()).raise_for_status()
 
     def prune(self, path: list[str], keep: int) -> int:
         """Delete all but the newest ``keep`` files of a folder; returns how many were removed."""

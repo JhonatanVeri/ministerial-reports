@@ -3,6 +3,7 @@ import { Dialogs } from '../../shared/dialogs';
 import { shrink } from '../../shared/shrink';
 import { spanish } from '../../shared/server-text';
 import { ApiService } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
 import { UploadQueue } from '../../core/upload-queue';
 import { Attachment } from '../../core/models';
 import { ImageViewer } from '../../shared/image-viewer';
@@ -15,6 +16,11 @@ import { ImageViewer } from '../../shared/image-viewer';
     @for (a of items(); track a.id) {
       <span class="chip">
         <a href="#" (click)="open($event, a)">{{ a.original_name }}</a>
+        @if (isZonal()) {
+          <button type="button" class="secondary" [attr.aria-pressed]="a.retain" (click)="retain(a)">
+            {{ a.retain ? 'Conservado' : 'Conservar' }}
+          </button>
+        }
         @if (editable()) {
           <button type="button" class="secondary" (click)="remove(a)" aria-label="Eliminar comprobante">×</button>
         }
@@ -58,6 +64,7 @@ import { ImageViewer } from '../../shared/image-viewer';
 export class Receipts {
   private api = inject(ApiService);
   private queue = inject(UploadQueue);
+  private auth = inject(AuthService);
   private dialogs = inject(Dialogs);
   reportId = input.required<string>();
   lineType = input.required<'service' | 'expense'>();
@@ -77,6 +84,16 @@ export class Receipts {
     });
   }
 
+  isZonal() {
+    return this.auth.user()?.role === 'zonal';
+  }
+  /** A pinned receipt is never moved to the archive (for example during an audit). */
+  retain(a: Attachment) {
+    this.api.retainAttachment(a.id, !a.retain).subscribe({
+      next: () => this.changed.emit(),
+      error: () => this.dialogs.error('No se pudo cambiar. Revisa tu conexión.'),
+    });
+  }
   items() {
     return this.all().filter((a) => a.line_id === this.lineId());
   }
@@ -122,13 +139,18 @@ export class Receipts {
   }
   open(event: Event, a: Attachment) {
     event.preventDefault();
+    const failed = () => this.dialogs.error('No se pudo abrir el comprobante. Revisa tu conexión.');
+    const show = (url: string) => {
+      // photos open in the viewer (with zoom); PDFs keep opening in their own tab
+      if (a.content_type.startsWith('image/')) this.viewing.set({ url, name: a.original_name });
+      else window.open(url, '_blank', 'noopener');
+    };
     this.api.downloadUrl(a.id).subscribe({
       next: (r) => {
-        // photos open in the viewer (with zoom); PDFs keep opening in their own tab
-        if (a.content_type.startsWith('image/')) this.viewing.set({ url: r.url, name: a.original_name });
-        else window.open(r.url, '_blank', 'noopener');
+        if (!r.archived) show(r.url);
+        else this.api.archivedFile(a.id).subscribe({ next: (b) => show(URL.createObjectURL(b)), error: failed });
       },
-      error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
+      error: failed,
     });
   }
 }
