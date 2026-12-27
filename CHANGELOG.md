@@ -2,7 +2,7 @@
 
 Dates are those of the release to production.
 
-## Unreleased
+## 2026-12
 
 ### Fixed
 - Sent reports keep their figures when a rubro changes; ended rubros are no longer copied or re-extended, and
@@ -18,10 +18,6 @@ Dates are those of the release to production.
 - A new password unlocks the account; reminders also go out for deadlines near either end of a month.
 - Long "money to send" lists continue on more pages of the PDF.
 - Management screens load when opened, so the app starts lighter.
-
-## 2026-12
-
-### Fixed
 - Invitation and password links stop working when the account's e-mail changes. Invitations still pending
   at release time must be sent again.
 - A zonal pastor can no longer assign or manage someone who serves in another zone.
