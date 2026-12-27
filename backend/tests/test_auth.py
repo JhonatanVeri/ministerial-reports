@@ -50,7 +50,7 @@ def test_logout_invalidates_token(client, db_session):
 
 def test_invitation_sets_password_once(client, db_session):
     user = make_user(db_session, "new@example.org", password=None)
-    token = create_invitation_token(user.id)
+    token = create_invitation_token(user.id, user.email)
     body = {"token": token, "new_password": "Brand-new-pass1"}
     first = client.post("/api/auth/invitation/accept", json=body)
     assert first.status_code == 200
@@ -60,7 +60,7 @@ def test_invitation_sets_password_once(client, db_session):
 
 def test_invitation_rejects_weak_password(client, db_session):
     user = make_user(db_session, "new@example.org", password=None)
-    token = create_invitation_token(user.id)
+    token = create_invitation_token(user.id, user.email)
     response = client.post(
         "/api/auth/invitation/accept", json={"token": token, "new_password": "short1"}
     )

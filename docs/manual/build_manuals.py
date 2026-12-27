@@ -222,7 +222,7 @@ PASTOR = [
         "Gastos",
         [
             "Registra cada gasto con su concepto y valor, y adjunta el comprobante con «+ Comprobante» (fotos o PDF de hasta 4 MB, máximo 5 por renglón). Al final escribe el <b>balance del mes anterior</b>.",
-            "Si el pastor zonal creó rubros especiales (por ejemplo un fondo solidario), aparecen como renglones ya preparados.",
+            "Si el pastor zonal creó rubros especiales (por ejemplo un fondo solidario), aparecen como renglones ya preparados, marcados «Rubro de la zona»: escribe solo el valor (puede ser cero), no se pueden renombrar ni quitar.",
         ],
         "pastor-sec-expenses",
         "Gastos del mes.",

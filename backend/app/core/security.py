@@ -37,9 +37,15 @@ def verify_password(password: str, password_hash: str | None) -> bool:
         return False
 
 
-def password_fingerprint(password_hash: str | None) -> str:
-    """Short digest that changes whenever the password changes (makes reset links single-use)."""
-    return hashlib.sha256((password_hash or "none").encode()).hexdigest()[:16]
+def email_fingerprint(email: str) -> str:
+    """Ties a link to the address it was sent to: correcting the address voids the old link."""
+    return hashlib.sha256(email.lower().encode()).hexdigest()[:16]
+
+
+def password_fingerprint(password_hash: str | None, email: str) -> str:
+    """Changes with the password or the e-mail (makes reset links single-use)."""
+    raw = f"{password_hash or 'none'}|{email.lower()}"
+    return hashlib.sha256(raw.encode()).hexdigest()[:16]
 
 
 def _encode(payload: dict, expires: timedelta) -> str:
@@ -68,19 +74,26 @@ def decode_access_token(token: str) -> dict:
     return _decode(token, "access")
 
 
-def create_invitation_token(user_id: uuid.UUID) -> str:
+def create_invitation_token(user_id: uuid.UUID, email: str) -> str:
     hours = get_settings().invitation_hours
-    return _encode({"sub": str(user_id), "purpose": "invitation"}, timedelta(hours=hours))
+    return _encode(
+        {"sub": str(user_id), "purpose": "invitation", "emf": email_fingerprint(email)},
+        timedelta(hours=hours),
+    )
 
 
 def decode_invitation_token(token: str) -> dict:
     return _decode(token, "invitation")
 
 
-def create_reset_token(user_id: uuid.UUID, password_hash: str | None) -> str:
+def create_reset_token(user_id: uuid.UUID, password_hash: str | None, email: str) -> str:
     minutes = get_settings().password_reset_minutes
     return _encode(
-        {"sub": str(user_id), "purpose": "reset", "pwf": password_fingerprint(password_hash)},
+        {
+            "sub": str(user_id),
+            "purpose": "reset",
+            "pwf": password_fingerprint(password_hash, email),
+        },
         timedelta(minutes=minutes),
     )
 

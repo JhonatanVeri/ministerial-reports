@@ -31,14 +31,9 @@ export class DraftStore {
     return localDb.delete('drafts', id);
   }
 
-  /** A draft is only trusted if it started from the version the server still has. */
-  async usable(id: string, serverVersion: number): Promise<Draft | null> {
+  /** `stale`: the server moved on after it was typed. Only the person may throw it away. */
+  async pending(id: string, serverVersion: number): Promise<(Draft & { stale: boolean }) | null> {
     const draft = await this.get(id);
-    if (!draft) return null;
-    if (draft.version !== serverVersion) {
-      await this.clear(id);
-      return null;
-    }
-    return draft;
+    return draft && { ...draft, stale: draft.version !== serverVersion };
   }
 }

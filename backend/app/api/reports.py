@@ -52,6 +52,7 @@ def _out(db, user, report: Report, live: bool) -> ReportOut:
         summary = SummaryOut(**snapshot["summary"])
         shown, pending = service.effective_status(report)
         report_status = ReportStatus(shown)
+    editable = live and service.can_edit(db, user, report)
     return ReportOut(
         id=report.id,
         church_id=report.church_id,
@@ -65,7 +66,8 @@ def _out(db, user, report: Report, live: bool) -> ReportOut:
         received_at=report.received_at,
         self_reviewed=report.self_reviewed,
         pending_update=pending,
-        editable=live and service.can_edit(db, user, report),
+        editable=editable,
+        required_rubro_ids=list(service.required_rubros(db, report)) if editable else [],
         document=document,
         summary=summary,
     )

@@ -8,14 +8,16 @@ describe('DraftStore', () => {
   it('returns a draft that started from the current server version', async () => {
     const store = TestBed.inject(DraftStore);
     await store.put('r1', doc, 3);
-    expect((await store.usable('r1', 3))?.document.place).toBe('x');
+    const found = await store.pending('r1', 3);
+    expect(found?.document.place).toBe('x');
+    expect(found?.stale).toBe(false);
   });
 
-  it('discards a draft when the server moved on', async () => {
+  it('keeps a draft, marked as stale, when the server moved on', async () => {
     const store = TestBed.inject(DraftStore);
     await store.put('r2', doc, 3);
-    expect(await store.usable('r2', 4)).toBeNull();
-    expect(await store.get('r2')).toBeNull();
+    expect((await store.pending('r2', 4))?.stale).toBe(true);
+    expect(await store.get('r2')).not.toBeNull();
   });
 
   it('does not alias the live form object', async () => {

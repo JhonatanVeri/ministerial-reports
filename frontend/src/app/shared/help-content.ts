@@ -175,7 +175,8 @@ export const FAQS: Faq[] = [
   {
     topic: 'Mi cuenta',
     question: 'El enlace de activación no funciona.',
-    answer: 'Vence en 48 horas y solo sirve una vez. Pide que te reenvíen la invitación.',
+    answer:
+      'Vence en 48 horas, solo sirve una vez y deja de servir si corrigen tu correo. Pide que te reenvíen la invitación.',
   },
   {
     topic: 'Informes',
@@ -215,7 +216,14 @@ export const FAQS: Faq[] = [
     topic: 'Informes',
     question: '¿Puedo trabajar sin internet?',
     answer:
-      'Sí, en parte. Si el informe ya estaba abierto, lo que escribas queda guardado en el equipo y se sube solo al volver la conexión; también puedes volver a abrir los informes que viste antes. Crear un informe nuevo, enviarlo y descargarlo sí necesita internet. No cierres sesión con cambios sin subir: se borrarían.',
+      'Sí, en parte. Si el informe ya estaba abierto, lo que escribas queda guardado en el equipo y se sube solo al volver la conexión; también puedes volver a abrir los informes que viste antes. Crear un informe nuevo, enviarlo y descargarlo sí necesita internet. Si mientras tanto el informe cambió en otro equipo, al abrirlo te preguntará si descartas lo que escribiste aquí. No cierres sesión con cambios sin subir: se borrarían.',
+    roles: FIELD,
+  },
+  {
+    topic: 'Informes',
+    question: '¿Por qué no puedo quitar un gasto?',
+    answer:
+      'Los que dicen «Rubro de la zona» los definió el pastor zonal: solo se escribe el valor, que puede quedar en cero.',
     roles: FIELD,
   },
   {

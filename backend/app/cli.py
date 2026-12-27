@@ -23,7 +23,7 @@ def create_admin(email: str, name: str) -> str:
             db.commit()
         elif user.role != Role.ADMIN:
             raise SystemExit("That e-mail belongs to a non-admin user.")
-        token = create_invitation_token(user.id)
+        token = create_invitation_token(user.id, user.email)
     return f"{get_settings().frontend_url}/activate?token={token}"
 
 
@@ -35,7 +35,7 @@ def invitation_link(email: str) -> str:
             raise SystemExit("No user with that e-mail.")
         if user.password_hash is not None:
             raise SystemExit("That user already has a password; use the reset flow instead.")
-        token = create_invitation_token(user.id)
+        token = create_invitation_token(user.id, user.email)
     return f"{get_settings().frontend_url}/activate?token={token}"
 
 

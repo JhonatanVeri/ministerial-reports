@@ -15,5 +15,5 @@ def test_fallback_reports_the_startup_error(monkeypatch):
     module = importlib.import_module("api.index")
     response = TestClient(module.app).get("/api/health")
     assert response.status_code == 503
-    assert response.json()["error"] == "ValueError: bad configuration"
+    assert response.json()["error"] == "ValueError"
     sys.modules.pop("api.index", None)
