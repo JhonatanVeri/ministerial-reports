@@ -1,5 +1,6 @@
 """Receipt validation and life cycle (upload checks, deletion, clean-up)."""
 
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 
@@ -10,6 +11,8 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.models import Attachment, Observation
 from app.services.storage import get_storage
+
+logger = logging.getLogger("attachments")
 
 # content type -> (format, magic number prefix check)
 ALLOWED = {
@@ -50,28 +53,40 @@ def validate_upload(data: bytes, declared_type: str | None) -> str:
     return detected
 
 
-def remove_attachment(db: Session, attachment: Attachment) -> None:
-    """Delete the file from storage first, then the database row."""
-    get_storage().delete(attachment.storage_key, attachment.resource_type)
+StoredFile = tuple[str, str]  # (storage key, resource type)
+
+
+def delete_files(files: list[StoredFile]) -> None:
+    """Call after the commit: a file cannot be brought back, a row that failed to go can."""
+    for key, resource_type in files:
+        try:
+            get_storage().delete(key, resource_type)
+        except Exception:  # noqa: BLE001 - a leftover file is harmless and is logged
+            logger.exception("could not delete stored file %s", key)
+
+
+def remove_attachment(db: Session, attachment: Attachment) -> StoredFile:
+    """Delete the database row; returns the file for `delete_files` after the commit."""
+    file = (attachment.storage_key, attachment.resource_type)
     db.execute(
         update(Observation)
         .where(Observation.attachment_id == attachment.id)
         .values(attachment_id=None)
     )
     db.delete(attachment)
+    return file
 
 
-def purge_lines(db: Session, report_id: uuid.UUID, line_ids: set[uuid.UUID]) -> None:
+def purge_lines(db: Session, report_id: uuid.UUID, line_ids: set[uuid.UUID]) -> list[StoredFile]:
     """Remove receipts of lines that no longer exist in the report."""
     if not line_ids:
-        return
+        return []
     rows = db.scalars(
         select(Attachment).where(
             Attachment.report_id == report_id, Attachment.line_id.in_(line_ids)
         )
     )
-    for attachment in rows:
-        remove_attachment(db, attachment)
+    return [remove_attachment(db, attachment) for attachment in rows]
 
 
 def stale_attachments(db: Session, older_than_days: int) -> list[Attachment]:

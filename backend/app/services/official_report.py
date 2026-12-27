@@ -547,8 +547,19 @@ def send_lines(summary: dict) -> tuple[list[int | None], list[tuple[str, int]]]:
     return named, others
 
 
+OTHER_ROWS_PER_PAGE = 30
+
+
 def send_page(book, period: date, summary: dict) -> None:
     named, others = send_lines(summary)
+    # on paper a sheet does not grow: the lines under "OTROS" continue on more sheets
+    size = OTHER_ROWS_PER_PAGE if book.paged else max(len(others), 1)
+    chunks = [others[i : i + size] for i in range(0, len(others), size)] or [[]]
+    for page, chunk in enumerate(chunks):
+        _send_sheet(book, period, summary, named, chunk, page == len(chunks) - 1)
+
+
+def _send_sheet(book, period: date, summary: dict, named: list, others: list, final: bool) -> None:
     total_row = max(23, 14 + len(others) + 1)
     heights = dict.fromkeys(range(6, total_row + 1), 20.1)
     heights.update({1: 38.4, 3: 23.4})
@@ -567,7 +578,7 @@ def send_page(book, period: date, summary: dict) -> None:
     labels = {6: "DETALLE", 7: "% AL DISTRITO", 8: "A FINCA", 9: "OFRENDA MISIONERA",
               10: "SUB-TOTAL", 11: "SEGURIDAD SOCIAL PASTOR",
               12: "RESERVA PRESTACIONES SOCIALES PASTOR", 13: "OTROS",
-              total_row: "TOTAL"}  # fmt: skip
+              total_row: "TOTAL" if final else "CONTINÚA EN LA SIGUIENTE HOJA"}  # fmt: skip
     values = {7: named[0], 8: named[1], 9: named[2], 11: named[3], 12: named[4]}
     values[10] = sum(v or 0 for v in named[:3])
     for index, (name, amount) in enumerate(others):
@@ -585,7 +596,8 @@ def send_page(book, period: date, summary: dict) -> None:
             s.text(figure, "CANTIDAD", 14, align="center")
         elif row == total_row:
             s.text(cells, label, 16, BOLD, "right")
-            s.value(figure, summary["total_to_send"], "thousands", 18, BOLD, "right")
+            total = summary["total_to_send"] if final else None
+            s.value(figure, total, "thousands", 18, BOLD, "right")
         else:
             if row == 10:
                 s.text(cells, label, 14, BOLD, "right")

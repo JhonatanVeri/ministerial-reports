@@ -12,6 +12,7 @@ from app.api.deps import CurrentUser, DbSession, require_roles
 from app.core.config import get_settings
 from app.models import LoginImage, Role
 from app.models.branding import BACKGROUND, GALLERY
+from app.services.attachments import delete_files
 from app.services.storage import get_storage
 
 router = APIRouter(tags=["branding"])
@@ -114,9 +115,10 @@ async def add_login_image(
     db.add(image)
     if slot == BACKGROUND:  # a single background: the new one replaces the old
         for old in existing:
-            get_storage().delete(old.storage_key, old.resource_type)
             db.delete(old)
     db.commit()
+    if slot == BACKGROUND:
+        delete_files([(old.storage_key, old.resource_type) for old in existing])
     return _out(image)
 
 
@@ -162,9 +164,9 @@ async def replace_login_image(
         created_by=user.id,
     )
     db.add(new)
-    get_storage().delete(old.storage_key, old.resource_type)
     db.delete(old)
     db.commit()
+    delete_files([(old.storage_key, old.resource_type)])
     return _out(new)
 
 
@@ -173,7 +175,7 @@ def delete_login_image(image_id: uuid.UUID, db: DbSession) -> Response:
     image = db.get(LoginImage, image_id)
     if image is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
-    get_storage().delete(image.storage_key, image.resource_type)
     db.delete(image)
     db.commit()
+    delete_files([(image.storage_key, image.resource_type)])
     return Response(status_code=204)

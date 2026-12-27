@@ -59,3 +59,12 @@ def record_failure(db: Session, keys: list[tuple[str, int]]) -> None:
             row.locked_until = now + timedelta(minutes=settings.lockout_minutes)
             row.failures = 0
     db.commit()
+
+
+def clear_email(db: Session, email: str) -> None:
+    """A new password ends the lock on that address (the caller commits)."""
+    digest = hashlib.sha256(email.lower().encode()).hexdigest()[:32]
+    for key in (f"e:{digest}", f"fe:{digest}"):
+        row = db.get(LoginThrottle, key)
+        if row is not None:
+            db.delete(row)

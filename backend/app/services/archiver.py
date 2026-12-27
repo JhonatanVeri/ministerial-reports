@@ -1,5 +1,6 @@
 """Move old receipts from the working storage (Cloudinary) to the Google Drive archive."""
 
+import logging
 import re
 
 from sqlalchemy.orm import Session
@@ -10,6 +11,8 @@ from app.models.common import utcnow
 from app.services import attachments
 from app.services.drive import get_archive
 from app.services.storage import get_storage
+
+logger = logging.getLogger("archiver")
 
 
 def _clean(text: str) -> str:
@@ -22,7 +25,7 @@ def archive_stale_receipts(db: Session, limit: int = 50) -> dict[str, int]:
     archived = failed = skipped = 0
     stale = attachments.stale_attachments(db, get_settings().archive_after_days)
     for item in stale:
-        if archived + failed >= limit:
+        if archived >= limit or failed >= limit:  # failures must not starve the rest
             break
         report = db.get(Report, item.report_id)
         church = db.get(Church, report.church_id) if report else None
@@ -42,6 +45,7 @@ def archive_stale_receipts(db: Session, limit: int = 50) -> dict[str, int]:
                 data,
             )
         except Exception:  # noqa: BLE001 - one bad file must not stop the batch
+            logger.exception("could not archive receipt %s", item.id)
             failed += 1
             continue
         # The Drive copy exists; only then free the working storage.
@@ -51,6 +55,6 @@ def archive_stale_receipts(db: Session, limit: int = 50) -> dict[str, int]:
         try:
             storage.delete(item.storage_key, item.resource_type)
         except Exception:  # noqa: BLE001 - the copy is safe; the leftover can be removed later
-            pass
+            logger.exception("could not free the storage of receipt %s", item.id)
         archived += 1
     return {"archived": archived, "failed": failed, "skipped": skipped}

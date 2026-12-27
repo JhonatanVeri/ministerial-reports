@@ -147,10 +147,11 @@ def delete_attachment(attachment_id: uuid.UUID, db: DbSession, user: CurrentUser
         "attachment_deleted",
         {"name": attachment.original_name, "line": attachment.line_type},
     )
-    service.remove_attachment(db, attachment)
+    file = service.remove_attachment(db, attachment)
     report_service.mark_changed_after_review(report)
     report_service.refresh_sent_copy(db, report)
     db.commit()
+    service.delete_files([file])
 
 
 @router.post(

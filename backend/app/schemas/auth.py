@@ -19,6 +19,8 @@ class UserOut(BaseModel):
     data_notice_accepted_at: datetime | None = None
     last_login_at: datetime | None = None
     last_login_device: str | None = None
+    # False when the account was saved but its invitation e-mail could not be sent
+    invitation_sent: bool = True
 
 
 class AccountOut(UserOut):

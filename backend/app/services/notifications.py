@@ -1,3 +1,4 @@
+import logging
 from datetime import date
 
 from sqlalchemy import or_, select
@@ -8,6 +9,8 @@ from app.models import Church, PastorAssignment, Report, User, ZoneAssignment
 from app.models.common import today_local
 from app.services.email import get_email_sender
 from app.services.email_templates import compose, month_name
+
+logger = logging.getLogger("notifications")
 
 
 def _active(model, on: date):
@@ -50,7 +53,7 @@ def _send(users: list[User], subject: str, title: str, paragraphs: list[str], **
                 )
             )
         except Exception:  # noqa: BLE001 - e-mail problems must never block the workflow
-            continue
+            logger.exception("notification e-mail failed for user %s", user.id)
 
 
 def notify_zonal(db: Session, report: Report, updated: bool) -> None:
