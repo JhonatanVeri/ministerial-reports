@@ -1,8 +1,8 @@
+import { Subscription } from 'rxjs';
+import { download as saveFile } from '../../shared/download';
 import { tap } from 'rxjs';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { Analytics, Zone, money } from '../../core/models';
 import { Icon } from '../../shared/icon';
@@ -278,8 +278,8 @@ export class Dashboard {
   });
 
   constructor() {
-    inject(HttpClient)
-      .get<Zone[]>(`${environment.apiUrl}/zones`)
+    inject(ApiService)
+      .zones()
       .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
       .subscribe((zones) => {
         this.zone.set(zones[0] ?? null);
@@ -310,10 +310,12 @@ export class Dashboard {
     this.end.set(end);
     this.load();
   }
+  private request?: Subscription;
   private load() {
     const z = this.zone();
     if (!z || !this.start() || !this.end()) return;
-    this.api.analytics(z.id, this.start() + '-01', this.end() + '-01').subscribe({
+    this.request?.unsubscribe();
+    this.request = this.api.analytics(z.id, this.start() + '-01', this.end() + '-01').subscribe({
       next: (d) => {
         this.load$.done();
         this.error.set('');
@@ -330,11 +332,7 @@ export class Dashboard {
     if (!z) return;
     this.api.exportConsolidated(z.id, this.end() + '-01', format).subscribe({
       next: (blob) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `consolidado-${this.end()}.${format}`;
-        a.click();
-        URL.revokeObjectURL(a.href);
+        saveFile(blob, `consolidado-${this.end()}.${format}`);
       },
       error: () => this.error.set('No se pudo descargar. Revisa tu conexión.'),
     });

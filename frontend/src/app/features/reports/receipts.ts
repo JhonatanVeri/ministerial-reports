@@ -139,12 +139,17 @@ export class Receipts {
   }
   open(event: Event, a: Attachment) {
     event.preventDefault();
-    const failed = () => this.dialogs.error('No se pudo abrir el comprobante. Revisa tu conexión.');
+    const failed = () => {
+      tab?.close();
+      this.dialogs.error('No se pudo abrir el comprobante. Revisa tu conexión.');
+    };
     const show = (url: string) => {
       // photos open in the viewer (with zoom); PDFs keep opening in their own tab
       if (a.content_type.startsWith('image/')) this.viewing.set({ url, name: a.original_name });
-      else window.open(url, '_blank', 'noopener');
+      else if (tab) tab.location.href = url;
     };
+    const tab = a.content_type.startsWith('image/') ? null : window.open('', '_blank');
+    if (tab) tab.opener = null;
     this.api.downloadUrl(a.id).subscribe({
       next: (r) => {
         if (!r.archived) show(r.url);

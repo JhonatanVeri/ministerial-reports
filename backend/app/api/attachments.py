@@ -49,7 +49,7 @@ def _attachment_for(db, user, attachment_id: uuid.UUID) -> tuple[Attachment, Rep
     status_code=201,
     dependencies=[FieldStaff],
 )
-async def upload_attachment(
+def upload_attachment(
     report_id: uuid.UUID,
     db: DbSession,
     user: CurrentUser,
@@ -75,7 +75,7 @@ async def upload_attachment(
     if count >= settings.max_attachments_per_item:
         raise HTTPException(409, f"At most {settings.max_attachments_per_item} files per item")
 
-    data = await file.read(settings.max_upload_bytes + 1)
+    data = file.file.read(settings.max_upload_bytes + 1)
     detected = service.validate_upload(data, file.content_type)
     church = db.get(Church, report.church_id)
     folder = f"ministerial-reports/{church.id}/{report.period:%Y-%m}"

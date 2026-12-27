@@ -1,20 +1,16 @@
 import logging
-from datetime import date
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import Church, PastorAssignment, Report, User, ZoneAssignment
 from app.models.common import today_local
+from app.services import access
 from app.services.email import get_email_sender
 from app.services.email_templates import compose, month_name
 
 logger = logging.getLogger("notifications")
-
-
-def _active(model, on: date):
-    return (model.start_date <= on) & or_(model.end_date.is_(None), model.end_date >= on)
 
 
 def zonal_users(db: Session, church: Church) -> list[User]:
@@ -22,7 +18,7 @@ def zonal_users(db: Session, church: Church) -> list[User]:
     stmt = (
         select(User)
         .join(ZoneAssignment, ZoneAssignment.user_id == User.id)
-        .where(ZoneAssignment.zone_id == church.zone_id, _active(ZoneAssignment, on))
+        .where(ZoneAssignment.zone_id == church.zone_id, access._active(ZoneAssignment, on))
         .where(User.is_active.is_(True))
     )
     return list(db.scalars(stmt))
@@ -33,7 +29,7 @@ def pastor_users(db: Session, church: Church) -> list[User]:
     stmt = (
         select(User)
         .join(PastorAssignment, PastorAssignment.user_id == User.id)
-        .where(PastorAssignment.church_id == church.id, _active(PastorAssignment, on))
+        .where(PastorAssignment.church_id == church.id, access._active(PastorAssignment, on))
         .where(User.is_active.is_(True))
     )
     return list(db.scalars(stmt))
@@ -65,7 +61,7 @@ def notify_email_changed(db: Session, user: User, old: str, zone_id) -> None:
         stmt = (
             select(User)
             .join(ZoneAssignment, ZoneAssignment.user_id == User.id)
-            .where(ZoneAssignment.zone_id == zone_id, _active(ZoneAssignment, today_local()))
+            .where(ZoneAssignment.zone_id == zone_id, access._active(ZoneAssignment, today_local()))
         )
         recipients += [(z.email, z.full_name) for z in db.scalars(stmt) if z.id != user.id]
     for address, name in recipients:

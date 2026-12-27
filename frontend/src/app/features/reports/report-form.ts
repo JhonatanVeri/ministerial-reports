@@ -1,3 +1,4 @@
+import { download as saveFile } from '../../shared/download';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -26,13 +27,15 @@ import {
   Expense,
   Observation,
   Report,
+  ReportDocument,
   ReportEvent,
   Service,
   money,
 } from '../../core/models';
 import { capitalize, monthName } from '../../shared/dates';
 
-const MOVEMENTS: [string, string][] = [
+type Movement = { [K in keyof ReportDocument]: ReportDocument[K] extends number ? K : never }[keyof ReportDocument];
+const MOVEMENTS: [Movement, string][] = [
   ['converts', 'Convertidos'],
   ['reinstated', 'Reintegrados'],
   ['integrated', 'Integrados'],
@@ -461,7 +464,7 @@ export class ReportForm {
   observation = '';
   observationFile: string | null = null;
   m = money;
-  doc = computed(() => this.report()!.document as unknown as Record<string, number>);
+  doc = computed(() => this.report()!.document);
 
   load$ = new LoadState();
 
@@ -638,21 +641,31 @@ export class ReportForm {
         children: 0,
         tithes: 0,
         offerings: 0,
-      } as Service);
+      } satisfies Service);
       return r;
     });
     this.focusNew('a' + (this.report()!.document.services.length - 1));
   }
   addDonor() {
     this.report.update((r) => {
-      r!.document.donors.push({ id: this.uid(), full_name: '', document_id: '', amount: 0 } as Donor);
+      r!.document.donors.push({
+        id: this.uid(),
+        full_name: '',
+        document_id: '',
+        amount: 0,
+      } satisfies Partial<Donor> as Donor);
       return r;
     });
     this.focusNew('dn' + (this.report()!.document.donors.length - 1));
   }
   addExpense() {
     this.report.update((r) => {
-      r!.document.expenses.push({ id: this.uid(), name: '', amount: 0, is_sent: false } as Expense);
+      r!.document.expenses.push({
+        id: this.uid(),
+        name: '',
+        amount: 0,
+        is_sent: false,
+      } satisfies Partial<Expense> as Expense);
       return r;
     });
     this.focusNew('en' + (this.report()!.document.expenses.length - 1));
@@ -743,11 +756,7 @@ export class ReportForm {
   download(format: 'xlsx' | 'pdf') {
     this.api.exportFile(this.id, format).subscribe({
       next: (blob) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `reporte-${this.report()!.period.slice(0, 7)}.${format}`;
-        a.click();
-        URL.revokeObjectURL(a.href);
+        saveFile(blob, `reporte-${this.report()!.period.slice(0, 7)}.${format}`);
       },
       error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
     });

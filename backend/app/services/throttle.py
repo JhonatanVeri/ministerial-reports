@@ -9,13 +9,13 @@ import hashlib
 from datetime import timedelta
 
 from fastapi import Request
-from sqlalchemy import delete
+from sqlalchemy import delete, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.models import LoginThrottle
-from app.models.common import utcnow
+from app.models.common import as_utc, utcnow
 
 
 def keys_for(request: Request, email: str) -> list[tuple[str, int]]:
@@ -31,17 +31,11 @@ def keys_for(request: Request, email: str) -> list[tuple[str, int]]:
     ]
 
 
-def _aware(value):
-    from datetime import UTC
-
-    return value if value.tzinfo else value.replace(tzinfo=UTC)
-
-
 def is_locked(db: Session, keys: list[tuple[str, int]]) -> bool:
     now = utcnow()
     for key, _ in keys:
         row = db.get(LoginThrottle, key)
-        if row and row.locked_until and _aware(row.locked_until) > now:
+        if row and row.locked_until and as_utc(row.locked_until) > now:
             return True
     return False
 
@@ -54,7 +48,7 @@ def record_failure(db: Session, keys: list[tuple[str, int]]) -> None:
         if row is None:
             row = LoginThrottle(key=key, failures=0)
             db.add(row)
-        if row.locked_until and _aware(row.locked_until) <= now:
+        if row.locked_until and as_utc(row.locked_until) <= now:
             row.locked_until, row.failures = None, 0  # the lock expired: start counting again
         row.failures += 1
         if row.failures >= limit:
@@ -70,3 +64,15 @@ def clear_email(db: Session, email: str) -> None:
     """Ends every lock on that address (the caller commits)."""
     digest = hashlib.sha256(email.lower().encode()).hexdigest()[:32]
     db.execute(delete(LoginThrottle).where(LoginThrottle.key.in_([f"e:{digest}", f"fe:{digest}"])))
+
+
+def purge(db: Session) -> None:
+    """Drops the counters nobody has touched in a week, so the table does not grow for ever."""
+    now = utcnow()
+    db.execute(
+        delete(LoginThrottle).where(
+            LoginThrottle.updated_at < now - timedelta(days=7),
+            or_(LoginThrottle.locked_until.is_(None), LoginThrottle.locked_until < now),
+        )
+    )
+    db.commit()

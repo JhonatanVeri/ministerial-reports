@@ -285,6 +285,7 @@ PASTOR = [
         "Si algo no funciona",
         [
             "• <b>«No me deja enviar»:</b> revisa que haya al menos un culto y que donantes y ofrendas coincidan (la tarjeta amarilla del inicio te lo dice).",
+            "• <b>«Hay una versión nueva»:</b> pulsa «Actualizar»; lo que estés escribiendo queda guardado en tu equipo.",
             "• <b>«Mi sesión se cerró»:</b> entraste en otro equipo, o pasaron 12 horas. Vuelve a ingresar.",
             "• <b>«La cuenta está bloqueada»:</b> espera 15 minutos o pide al administrador que la desbloquee.",
             "• <b>«No llega el correo»:</b> revisa Spam y marca «No es spam».",
