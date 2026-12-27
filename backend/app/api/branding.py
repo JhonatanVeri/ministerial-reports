@@ -40,16 +40,16 @@ def _out(image: LoginImage) -> LoginImageOut:
 
 def _prepare(data: bytes, slot: str) -> bytes:
     """Check it is a real picture and re-encode it smaller (fast pages, no metadata)."""
-    from PIL import Image, UnidentifiedImageError
+    from PIL import Image, ImageOps, UnidentifiedImageError
 
     try:
         image = Image.open(io.BytesIO(data))
         if image.format not in ALLOWED:
             raise HTTPException(415, "Only JPEG, PNG or WebP pictures are accepted")
         image.load()
-    except (UnidentifiedImageError, OSError) as exc:
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
         raise HTTPException(415, "That file is not a valid picture") from exc
-    image = image.convert("RGB")
+    image = ImageOps.exif_transpose(image).convert("RGB")  # phones store the rotation apart
     image.thumbnail((LIMITS[slot], LIMITS[slot]))
     out = io.BytesIO()
     image.save(out, format="JPEG", quality=82, optimize=True)
@@ -78,7 +78,7 @@ def login_image_file(image_id: uuid.UUID, db: DbSession) -> Response:
 @router.post(
     "/login-images", response_model=LoginImageOut, status_code=201, dependencies=[Managers]
 )
-async def add_login_image(
+def add_login_image(
     db: DbSession,
     user: CurrentUser,
     file: Annotated[UploadFile, File()],
@@ -87,7 +87,7 @@ async def add_login_image(
     if slot not in (BACKGROUND, GALLERY):
         raise HTTPException(400, "slot must be 'background' or 'gallery'")
     settings = get_settings()
-    raw = await file.read(settings.max_upload_bytes + 1)
+    raw = file.file.read(settings.max_upload_bytes + 1)
     if len(raw) > settings.max_upload_bytes:
         raise HTTPException(413, f"The picture is larger than {settings.max_upload_mb} MB")
     existing = db.scalars(select(LoginImage).where(LoginImage.slot == slot)).all()
@@ -141,7 +141,7 @@ def reorder_gallery(payload: OrderIn, db: DbSession) -> list[LoginImageOut]:
 
 
 @router.put("/login-images/{image_id}/file", response_model=LoginImageOut, dependencies=[Managers])
-async def replace_login_image(
+def replace_login_image(
     image_id: uuid.UUID, db: DbSession, user: CurrentUser, file: Annotated[UploadFile, File()]
 ) -> LoginImageOut:
     """Swaps the picture and keeps its place. It gets a new id: the old one is cached for a day."""
@@ -149,7 +149,7 @@ async def replace_login_image(
     if old is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
     settings = get_settings()
-    raw = await file.read(settings.max_upload_bytes + 1)
+    raw = file.file.read(settings.max_upload_bytes + 1)
     if len(raw) > settings.max_upload_bytes:
         raise HTTPException(413, f"The picture is larger than {settings.max_upload_mb} MB")
     data = _prepare(raw, old.slot)

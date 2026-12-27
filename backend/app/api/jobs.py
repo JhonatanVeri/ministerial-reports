@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
-from app.services import archiver, attachments, backup, reminders
+from app.services import archiver, attachments, backup, reminders, throttle
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
@@ -27,9 +27,10 @@ def run_reminders(db: DbSession) -> dict[str, int]:
 
 @router.get("/attachments/stale", dependencies=[Depends(require_jobs_token)])
 def stale_attachments(
-    db: DbSession, days: Annotated[int, Query(ge=1, le=3650)] = 180
+    db: DbSession, days: Annotated[int | None, Query(ge=1, le=3650)] = None
 ) -> dict[str, int]:
     """Report how many receipts are old enough to be archived (read only for now)."""
+    days = days or get_settings().archive_after_days
     return {"days": days, "count": len(attachments.stale_attachments(db, days))}
 
 
@@ -46,4 +47,5 @@ def archive_receipts(db: DbSession) -> dict[str, int]:
 @router.post("/backup", dependencies=[Depends(require_jobs_token)])
 def run_backup(db: DbSession) -> dict[str, object]:
     """Encrypted copy of the whole database to Google Drive (folder "Respaldos")."""
+    throttle.purge(db)
     return backup.run_backup(db)

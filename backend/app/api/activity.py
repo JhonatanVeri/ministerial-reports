@@ -2,7 +2,7 @@
 a zonal pastor also sees what was sent, received and returned in their zone."""
 
 import io
-from datetime import UTC, datetime
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, Response
@@ -12,6 +12,7 @@ from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.models import ActivityLog, Church, Report, ReportEvent, Role, User
+from app.models.common import as_utc
 from app.services import access
 
 router = APIRouter(tags=["activity"])
@@ -65,10 +66,6 @@ class ActivityOut(BaseModel):
     target: str
 
 
-def _utc(moment: datetime) -> datetime:
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
-
-
 def _entries(db, user: User) -> list[ActivityOut]:
     logs = select(ActivityLog, User.full_name).join(User, User.id == ActivityLog.actor_id)
     if user.role == Role.ZONAL:
@@ -77,7 +74,7 @@ def _entries(db, user: User) -> list[ActivityOut]:
         logs = logs.where(ActivityLog.action.not_in(PRIVATE))
     found = [
         ActivityOut(
-            at=_utc(log.created_at),
+            at=as_utc(log.created_at),
             actor=name,
             action=log.action,
             label=LABELS.get(log.action, log.action),
@@ -100,7 +97,7 @@ def _entries(db, user: User) -> list[ActivityOut]:
         )
         found += [
             ActivityOut(
-                at=_utc(event.created_at),
+                at=as_utc(event.created_at),
                 actor=name,
                 action=event.event_type,
                 label=LABELS[event.event_type],

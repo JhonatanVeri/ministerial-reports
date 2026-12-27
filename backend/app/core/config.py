@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     jobs_token: str = ""
 
     email_backend: str = "log"  # "log" | "resend" | "smtp"
-    email_from: str = "reports@example.org"
+    email_from: str = ""  # empty: the SMTP account is the sender
     resend_api_key: str = ""
     # Gmail: smtp.gmail.com:587 with an app password (needs 2-step verification on the account)
     smtp_host: str = "smtp.gmail.com"

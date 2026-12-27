@@ -43,7 +43,7 @@ class ProfileIn(BaseModel):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=200)
-    code: str | None = None  # TOTP code, only for accounts with two-factor enabled
+    code: str | None = None  # e-mailed code, when the second factor applies
 
 
 class TokenOut(BaseModel):

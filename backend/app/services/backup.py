@@ -113,7 +113,11 @@ def restore(db: Session, payload: dict) -> int:
         if rows:
             db.execute(
                 table.insert(),
-                [{c.name: _coerce(c, row.get(c.name)) for c in table.columns} for row in rows],
+                # columns added after the backup keep their database default
+                [
+                    {c.name: _coerce(c, row[c.name]) for c in table.columns if c.name in row}
+                    for row in rows
+                ],
             )
             written += len(rows)
     db.commit()
