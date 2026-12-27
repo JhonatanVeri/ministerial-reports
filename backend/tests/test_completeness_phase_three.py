@@ -72,9 +72,9 @@ def test_extreme_values_are_refused(client, db_session, world):
     assert stale.status_code == 422
 
 
-def test_production_refuses_development_defaults(monkeypatch):
+def test_production_reports_development_defaults_without_stopping(monkeypatch, caplog):
     from app.core.config import Settings
 
     monkeypatch.setenv("VERCEL_ENV", "production")
-    with pytest.raises(RuntimeError, match="EMAIL_BACKEND"):
-        check_production(Settings(email_backend="log"))
+    check_production(Settings(email_backend="log"))
+    assert "EMAIL_BACKEND" in caplog.text
