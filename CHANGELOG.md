@@ -2,7 +2,7 @@
 
 Dates are those of the release to production.
 
-## Unreleased
+## 2026-12
 
 ### Fixed
 - Invitation and password links stop working when the account's e-mail changes. Invitations still pending
@@ -12,8 +12,6 @@ Dates are those of the release to production.
 - Zone rubro lines cannot be renamed, held back or removed from a report.
 - Typing is blocked while a report is being saved, and unsent changes are no longer discarded without asking.
 - The startup error page shows only the kind of error.
-
-## 2026-12
 
 ### Added
 - Docker (local use): same security headers as production, and a check on GitHub that it still builds and starts.
