@@ -93,10 +93,12 @@ def list_reports(
         stmt = stmt.where(Report.church_id == church_id)
     if period:
         stmt = stmt.where(Report.period == period)
+    assigned = access.assigned_church_ids(db, user)
+    zones = access.zonal_zone_ids(db, user)
     items = []
     for report, church in db.execute(stmt.order_by(Report.period.desc())):
-        live = service.can_view_live(db, user, report)
-        if not live and not service.can_view_snapshot(db, user, report):
+        live = service.can_view_live(db, user, report, assigned)
+        if not live and not service.can_view_snapshot(db, user, report, zones):
             # the zonal knows about sent reports (listing) but not about drafts
             if report.status == ReportStatus.DRAFT and report.received_at is None:
                 continue

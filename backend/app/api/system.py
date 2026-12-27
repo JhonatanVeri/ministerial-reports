@@ -1,6 +1,7 @@
 """Health of the services the app depends on, for the administrator. No secrets are returned."""
 
 import logging
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
@@ -9,6 +10,7 @@ from sqlalchemy import text
 from app.api.deps import CurrentUser, DbSession, require_roles
 from app.core.config import get_settings
 from app.models import Role
+from app.models.common import as_utc
 from app.services import activity, app_settings
 from app.services.email import get_email_sender
 from app.services.email_templates import compose
@@ -75,9 +77,9 @@ def _backup(db) -> Check:
             name=name, ok=False, detail="Aún no hay copias: revisa Google Drive y las tareas"
         )
     moment = datetime.fromisoformat(last["at"])
-    moment = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+    moment = as_utc(moment)
     days = (datetime.now(UTC) - moment).days
-    when = moment.astimezone().strftime("%d/%m/%Y %H:%M")
+    when = moment.astimezone(ZoneInfo("America/Bogota")).strftime("%d/%m/%Y %H:%M")
     if days >= 2:
         return Check(
             name=name,

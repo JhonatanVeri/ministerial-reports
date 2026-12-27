@@ -1,9 +1,7 @@
 import { only, showProblems, tooShort } from '../../shared/form-check';
 import { tap } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { environment } from '../../../environments/environment';
 import { ApiService } from '../../core/api.service';
 import { Church, PARAM_LABEL, Parameter, Rubro, Zone } from '../../core/models';
 import { Dialogs, Modal } from '../../shared/dialogs';
@@ -182,29 +180,25 @@ const DEFAULT_PARAMS = [
             </p>
           }
           <div class="row">
-            <input required name="rname" placeholder="Nombre * (ej. Ofrenda terremoto)" [(ngModel)]="rubro.name" />
-            <select name="rkind" [disabled]="!!editingRubro" [(ngModel)]="rubro.kind">
-              <option value="free_amount">Valor libre</option>
-              <option value="percent">Porcentaje</option>
-            </select>
+            <label
+              >Nombre * <input required name="rname" placeholder="ej. Ofrenda terremoto" [(ngModel)]="rubro.name"
+            /></label>
+            <label
+              >Tipo
+              <select name="rkind" [disabled]="!!editingRubro" [(ngModel)]="rubro.kind">
+                <option value="free_amount">Valor libre</option>
+                <option value="percent">Porcentaje</option>
+              </select></label
+            >
             @if (rubro.kind === 'percent') {
-              <input
-                type="number"
-                name="rpct"
-                step="0.01"
-                min="0"
-                placeholder="% sobre ingresos"
-                [(ngModel)]="rubro.percent"
-              />
+              <label
+                >% sobre ingresos <input type="number" name="rpct" step="0.01" min="0" [(ngModel)]="rubro.percent"
+              /></label>
             }
             @if (!editingRubro) {
-              <input
-                type="number"
-                name="rmonths"
-                min="1"
-                placeholder="Meses (vacío = permanente)"
-                [(ngModel)]="rubro.months"
-              />
+              <label
+                >Meses (vacío = permanente) <input type="number" name="rmonths" min="1" [(ngModel)]="rubro.months"
+              /></label>
             }
             <label><input type="checkbox" name="rsent" [(ngModel)]="rubro.is_sent" /> Se envía</label>
             <label><input type="checkbox" name="rall" [(ngModel)]="rubro.all" /> Todas las iglesias</label>
@@ -263,8 +257,8 @@ export class Parameters {
   };
 
   constructor() {
-    inject(HttpClient)
-      .get<Zone[]>(`${environment.apiUrl}/zones`)
+    inject(ApiService)
+      .zones()
       .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
       .subscribe((zones) => {
         this.zone = zones[0];

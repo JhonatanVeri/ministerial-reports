@@ -7,15 +7,9 @@ from datetime import timedelta
 
 from app.core.config import get_settings
 from app.models import User
-from app.models.common import utcnow
+from app.models.common import as_utc, utcnow
 from app.services.email import get_email_sender
 from app.services.email_templates import compose
-
-
-def _aware(moment):
-    from datetime import UTC
-
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 def _digest(code: str) -> str:
@@ -30,7 +24,7 @@ def issue(user: User) -> bool:
     sent = user.login_code_sent_at
     if (
         sent is not None
-        and _aware(sent) + timedelta(seconds=settings.login_code_resend_seconds) > now
+        and as_utc(sent) + timedelta(seconds=settings.login_code_resend_seconds) > now
     ):
         return False
     code = f"{secrets.randbelow(1_000_000):06d}"
@@ -60,7 +54,7 @@ def verify(user: User, code: str) -> bool:
     settings = get_settings()
     if not user.login_code_hash or user.login_code_expires_at is None:
         return False
-    if _aware(user.login_code_expires_at) < utcnow():
+    if as_utc(user.login_code_expires_at) < utcnow():
         user.login_code_hash = None
         return False
     user.login_code_attempts += 1

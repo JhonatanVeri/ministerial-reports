@@ -4,6 +4,13 @@ Dates are those of the release to production.
 
 ## 2026-12
 
+### Changed
+- The app says when a newer version is available and when something unexpected fails.
+- Sideways phone photos of the sign-in page are turned upright; PDF receipts open on iPhone.
+- Uploads no longer hold up other requests; old sign-in counters are cleared daily.
+- Smaller cleanups: duplicated and dead code, labels in the expense form, restoring older backups, pinned
+  GitHub actions, unprivileged nginx in the local Docker setup (it listens on 8080 inside the container).
+
 ### Fixed
 - A person can be erased from the church directory; personal data waits for the data notice on the server too.
 - The old address and the zonal pastor are told when an account's e-mail changes.

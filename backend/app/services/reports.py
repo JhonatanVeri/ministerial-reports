@@ -2,7 +2,7 @@
 
 import uuid
 from dataclasses import asdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 
 from fastapi import HTTPException, status
 from sqlalchemy import delete, or_, select, update
@@ -28,7 +28,7 @@ from app.models import (
     ServiceRow,
     User,
 )
-from app.models.common import local_date, today_local, utcnow
+from app.models.common import as_utc, local_date, today_local, utcnow
 from app.schemas.report import MAX_MONEY, ReportDocument, ReportUpdate
 from app.services import access, activity, attachments, notifications
 from app.services.calculations import ManualLine, Summary, SummaryInput, build_summary
@@ -41,13 +41,6 @@ from app.services.parameters import (
     percent_rubros,
     previous_month,
     resolve_parameter,
-)
-
-EDITABLE = (
-    ReportStatus.DRAFT,
-    ReportStatus.RETURNED,
-    ReportStatus.SUBMITTED,
-    ReportStatus.RECEIVED,
 )
 
 
@@ -150,19 +143,27 @@ def can_edit(db: Session, user: User, report: Report) -> bool:
     return report.church_id in access.assigned_church_ids(db, user)
 
 
-def can_view_live(db: Session, user: User, report: Report) -> bool:
+def can_view_live(
+    db: Session, user: User, report: Report, assigned: set[uuid.UUID] | None = None
+) -> bool:
     """Assigned pastors see the months they served, plus the ones the zonal opened."""
-    if not can_edit(db, user, report):
+    if assigned is None:
+        assigned = access.assigned_church_ids(db, user)
+    if report.church_id not in assigned:
         return False
     if _served_in(db, user, report.church_id, report.period):
         return True
     return has_access_grant(db, user, report.church_id, report.period)
 
 
-def can_view_snapshot(db: Session, user: User, report: Report) -> bool:
+def can_view_snapshot(
+    db: Session, user: User, report: Report, zones: set[uuid.UUID] | None = None
+) -> bool:
     """A zonal pastor opens a report only after marking it as received."""
     church = db.get(Church, report.church_id)
-    return church.zone_id in access.zonal_zone_ids(db, user) and report.received_at is not None
+    if zones is None:
+        zones = access.zonal_zone_ids(db, user)
+    return church.zone_id in zones and report.received_at is not None
 
 
 def get_report(db: Session, user: User, report_id: uuid.UUID) -> tuple[Report, bool]:
@@ -560,7 +561,9 @@ def sent_with(report: Report, attachment: Attachment) -> bool:
     if listed is not None:
         return str(attachment.id) in listed
     # copies sent before the list was recorded
-    return report.submitted_at is None or _utc(attachment.created_at) <= _utc(report.submitted_at)
+    return report.submitted_at is None or as_utc(attachment.created_at) <= as_utc(
+        report.submitted_at
+    )
 
 
 def refresh_sent_copy(db: Session, report: Report) -> None:
@@ -568,10 +571,6 @@ def refresh_sent_copy(db: Session, report: Report) -> None:
     if report.status == ReportStatus.SUBMITTED:
         db.flush()
         report.snapshot = build_snapshot(db, report)
-
-
-def _utc(moment: datetime) -> datetime:
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
 
 
 # ---------- workflow ----------
@@ -639,14 +638,6 @@ def effective_status(report: Report) -> tuple[str, bool]:
     if report.status == ReportStatus.DRAFT and report.received_at is not None:
         return ReportStatus.RECEIVED.value, True
     return report.status.value, False
-
-
-def period_label(period: date) -> str:
-    return period.strftime("%Y-%m")
-
-
-def now() -> datetime:
-    return utcnow()
 
 
 def mark_changed_after_review(report: Report) -> None:

@@ -32,10 +32,6 @@ def str_enum(enum_cls: type[enum.Enum]) -> sa.Enum:
     )
 
 
-def is_active_on(start: date, end: date | None, on: date) -> bool:
-    return start <= on and (end is None or end >= on)
-
-
 def today_local() -> date:
     """Today's date in Colombia (the server runs in UTC)."""
     from zoneinfo import ZoneInfo
@@ -43,9 +39,13 @@ def today_local() -> date:
     return datetime.now(ZoneInfo("America/Bogota")).date()
 
 
+def as_utc(moment: datetime) -> datetime:
+    """SQLite gives back naive values; everything is stored in UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
 def local_date(moment: datetime) -> date:
     """The Colombian calendar day of a stored (UTC) moment."""
     from zoneinfo import ZoneInfo
 
-    aware = moment if moment.tzinfo else moment.replace(tzinfo=UTC)
-    return aware.astimezone(ZoneInfo("America/Bogota")).date()
+    return as_utc(moment).astimezone(ZoneInfo("America/Bogota")).date()

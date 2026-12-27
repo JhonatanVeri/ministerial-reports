@@ -1,4 +1,4 @@
-"""Encryption at rest for small secrets (TOTP seeds, OAuth refresh tokens).
+"""Encryption at rest for small secrets (OAuth refresh tokens).
 
 AES-256-GCM with a key derived from SECRET_KEY. Rotating SECRET_KEY makes stored secrets unreadable,
 so rotate it together with re-enrolling two-factor and re-entering the Drive token.

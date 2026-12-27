@@ -253,6 +253,12 @@ export const FAQS: Faq[] = [
   },
   {
     topic: 'Privacidad',
+    question: '¿Qué hago si aparece «Hay una versión nueva»?',
+    answer: 'Pulsa «Actualizar». Lo que estés escribiendo en un informe queda guardado en tu equipo.',
+    roles: ['pastor', 'zonal', 'admin'],
+  },
+  {
+    topic: 'Privacidad',
     question: '¿Cómo borro los datos de una persona?',
     answer:
       'En «Directorio», pulsa «Suprimir» en su renglón. Los informes ya hechos conservan lo que dicen; si solo quieres que no aparezca, desactívala.',

@@ -1,3 +1,4 @@
+import { Subscription } from 'rxjs';
 import { only, showProblems, tooShort } from '../../shared/form-check';
 import { tap } from 'rxjs';
 import { Component, ElementRef, inject, signal } from '@angular/core';
@@ -9,8 +10,6 @@ import { Consolidated, ReportListItem, Zone, money } from '../../core/models';
 import { PendingService } from '../../core/pending';
 import { Dialogs, Modal } from '../../shared/dialogs';
 import { PageHeader, StatusPill } from '../../shared/ui';
-import { HttpClient } from '@angular/common/http';
-import { environment } from '../../../environments/environment';
 import { LoadState, Loading } from '../../shared/loading';
 
 @Component({
@@ -144,8 +143,8 @@ export class Overview {
       next: (list) => this.churchName.set(list.map((c) => c.name).join(' · ')),
       error: () => undefined, // only the subtitle
     });
-    inject(HttpClient)
-      .get<Zone[]>(`${environment.apiUrl}/zones`)
+    inject(ApiService)
+      .zones()
       .pipe(tap({ error: (e) => this.load$.failed.set(e.status) }))
       .subscribe((zones) => {
         this.zone.set(zones[0] ?? null);
@@ -194,18 +193,21 @@ export class Overview {
     this.month.set(value);
     this.refresh();
   }
+  private requests: Subscription[] = [];
   private refresh() {
     const z = this.zone();
     if (!z) return;
     const period = this.month() + '-01';
-    this.api
+    this.requests.forEach((r) => r.unsubscribe());
+    const overview = this.api
       .overview(z.id, period)
       .pipe(this.load$.track())
       .subscribe({ next: (r) => this.items.set(r), error: () => undefined });
-    this.api.consolidated(z.id, period).subscribe({
+    const totals = this.api.consolidated(z.id, period).subscribe({
       next: (c) => this.consolidated.set(c),
       error: () => this.dialogs.error('No se pudo completar. Revisa tu conexión.'),
     });
+    this.requests = [overview, totals];
   }
   count(status: string) {
     return this.items().filter((i) => i.status === status).length;

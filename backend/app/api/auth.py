@@ -19,7 +19,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models import User
-from app.models.common import utcnow
+from app.models.common import as_utc, utcnow
 from app.schemas.auth import (
     AcceptInvitationIn,
     ChangePasswordIn,
@@ -48,13 +48,6 @@ def _open_session(user: User, db, request: Request) -> TokenOut:
     )
 
 
-def _aware(moment):
-    """SQLite returns naive datetimes; treat them as UTC."""
-    from datetime import UTC
-
-    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
-
-
 @lru_cache
 def _nobody() -> str:
     return hash_password("no account has this password")
@@ -76,7 +69,7 @@ def login(payload: LoginIn, request: Request, db: DbSession) -> TokenOut:
         verify_password(payload.password, _nobody())  # same work as for a real account
         throttle.record_failure(db, keys)
         raise invalid
-    if user.locked_until is not None and _aware(user.locked_until) > utcnow():
+    if user.locked_until is not None and as_utc(user.locked_until) > utcnow():
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Too many failed attempts. Try again in a few minutes.",

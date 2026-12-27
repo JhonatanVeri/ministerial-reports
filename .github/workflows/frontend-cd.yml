@@ -36,16 +36,16 @@ jobs:
           else
             echo "::warning::Deployment secrets are missing in the production environment; skipping (see docs/deployment.md)."
           fi
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         if: steps.ready.outputs.ready == 'true'
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: steps.ready.outputs.ready == 'true'
         with:
           node-version: 22
       - name: Build and deploy
         if: steps.ready.outputs.ready == 'true'
         run: |
-          npm install --global vercel@latest
+          npm install --global vercel@69.10.0
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
           vercel build --prod --token="$VERCEL_TOKEN"
           vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
