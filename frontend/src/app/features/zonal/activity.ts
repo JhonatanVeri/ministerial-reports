@@ -1,3 +1,4 @@
+import { download as saveFile } from '../../shared/download';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -99,11 +100,7 @@ export class Activity {
   download() {
     this.api.exportActivity().subscribe({
       next: (blob) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = 'actividad.xlsx';
-        a.click();
-        URL.revokeObjectURL(a.href);
+        saveFile(blob, 'actividad.xlsx');
       },
       error: () => this.dialogs.error('No se pudo descargar el archivo.'),
     });

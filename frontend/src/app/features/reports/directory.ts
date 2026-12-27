@@ -1,3 +1,5 @@
+import { Subscription } from 'rxjs';
+import { download as saveFile } from '../../shared/download';
 import { only, showProblems, tooShort } from '../../shared/form-check';
 import { Component, ElementRef, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -165,9 +167,11 @@ export class Directory {
       error: (e) => this.load$.failed.set(e.status),
     });
   }
+  private peopleRequest?: Subscription;
   select(id: string) {
     this.church.set(this.churches().find((c) => c.id === id) ?? null);
-    this.api
+    this.peopleRequest?.unsubscribe();
+    this.peopleRequest = this.api
       .directory(id)
       .pipe(this.load$.track())
       .subscribe({ next: (p) => this.people.set(p), error: () => undefined });
@@ -202,11 +206,7 @@ export class Directory {
     if (!church) return;
     this.api.exportDirectory(church.id).subscribe({
       next: (blob) => {
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = `directorio-${church.name}.xlsx`;
-        a.click();
-        URL.revokeObjectURL(a.href);
+        saveFile(blob, `directorio-${church.name}.xlsx`);
       },
       error: () => this.dialogs.error('No se pudo descargar el directorio.'),
     });

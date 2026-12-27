@@ -30,7 +30,7 @@ import { PageHeader } from '../../shared/ui';
                   class="switch"
                   [attr.aria-label]="'Pedir código a ' + r.label"
                   [checked]="p[r.key]"
-                  (change)="toggle(r.key, $any($event.target).checked)"
+                  (change)="toggle(r.key, checked($event))"
                 />
               </span>
             </li>
@@ -63,6 +63,9 @@ export class Security {
     });
   }
 
+  checked(event: Event) {
+    return (event.target as HTMLInputElement).checked;
+  }
   toggle(key: keyof SecurityPolicy, on: boolean) {
     const previous = this.policy();
     if (!previous) return;
