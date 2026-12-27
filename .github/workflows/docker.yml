@@ -1,0 +1,46 @@
+name: Docker
+
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "docker-compose.yml"
+      - ".github/workflows/docker.yml"
+  push:
+    branches: [develop]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "docker-compose.yml"
+      - ".github/workflows/docker.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and start
+        run: docker compose up --build -d
+      - name: Check the pages, the API and the security headers
+        run: |
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4300/api/health/schema && break
+            sleep 2
+          done
+          curl -sf http://localhost:4300/api/health/schema
+          curl -sfI http://localhost:4300/login | tr -d '\r' > headers.txt
+          python3 - <<'PY'
+          import json
+          sent = open("headers.txt").read().splitlines()
+          wanted = json.load(open("frontend/vercel.json"))["headers"][0]["headers"]
+          missing = [h["key"] for h in wanted if f"{h['key']}: {h['value']}" not in sent]
+          assert not missing, f"nginx.conf differs from vercel.json: {missing}"
+          PY
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 100

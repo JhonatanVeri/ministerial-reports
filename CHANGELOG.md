@@ -5,6 +5,7 @@ Dates are those of the release to production.
 ## 2026-12
 
 ### Added
+- Docker (local use): same security headers as production, and a check on GitHub that it still builds and starts.
 - The success notice drops in and draws its check; no motion for people who ask their device to reduce it.
 - One same heading (logos, names and flag) on the three sheets of the official report.
 - The church's flag on the official report and its donations sheet, the zone consolidated, the dashboard and the manuals.
