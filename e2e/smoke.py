@@ -401,7 +401,7 @@ def main() -> None:
         expect(page.locator("[role=status]")).to_contain_text("Guardados 2 meses")
         page.screenshot(path=f"{SHOTS}/06-historical.png", full_page=True)
 
-        step("zonal uploads the sign-in pictures and the sign-in page shows them")
+        step("admin uploads the sign-in pictures and the sign-in page shows them")
         picture = make_picture()
         logout(page)
         login(page, "zonal@e2e.org")
@@ -413,6 +413,8 @@ def main() -> None:
             page.click("button:has-text('Consolidado Excel')")
         assert info.value.suggested_filename.endswith(".xlsx")
         page.screenshot(path=f"{SHOTS}/07-dashboard.png", full_page=True)
+        logout(page)
+        login(page, "admin@e2e.org")
         page.goto(f"{BASE}/admin")
         page.click("button[role=tab]:has-text('Imágenes')")
         page.set_input_files("input[name=bg]", picture)
@@ -437,12 +439,14 @@ def main() -> None:
         expect(page.locator(".strip img")).to_have_count(4)  # 1 uploaded + 3 built-in
         expect(page.locator(".strip img[src*='/api/public/login-images/']")).to_have_count(1)
         page.screenshot(path=f"{SHOTS}/07-login.png")
-        login(page, "zonal@e2e.org")
+        login(page, "admin@e2e.org")
         page.goto(f"{BASE}/admin")
         page.click("button[role=tab]:has-text('Imágenes')")
         page.click("button:has-text('Quitar') >> nth=-1")
         confirm(page)
         expect(page.locator("img[alt='Imagen de la galería']")).to_have_count(0)
+        logout(page)
+        login(page, "zonal@e2e.org")
 
         step("zonal checks the activity log, the profile and the global search")
         page.goto(f"{BASE}/activity")

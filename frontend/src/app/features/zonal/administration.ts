@@ -610,12 +610,12 @@ export class Administration {
       ? [
           { id: 'zones', label: 'Zonas' },
           { id: 'accounts', label: 'Cuentas' },
+          { id: 'images', label: 'Imágenes del ingreso' },
         ]
       : [
           { id: 'churches', label: 'Iglesias' },
           { id: 'pastors', label: 'Pastores' },
         ]),
-    { id: 'images', label: 'Imágenes del ingreso' },
   ]);
   tab = signal(this.auth.user()?.role === 'admin' ? 'zones' : 'churches');
   summary = computed(() => (this.isAdmin() ? 'Zonas, pastores zonales y cuentas' : 'Iglesias y pastores de tu zona'));
@@ -890,7 +890,7 @@ export class Administration {
 
   private load() {
     const error = () => this.dialogs.error('No se pudo cargar todo. Revisa tu conexión y recarga la página.');
-    this.api.loginImages().subscribe({ next: (i) => this.images.set(i), error });
+    if (this.isAdmin()) this.api.loginImages().subscribe({ next: (i) => this.images.set(i), error });
     if (!this.isAdmin()) {
       this.api.zones().subscribe({
         next: (z) => {
