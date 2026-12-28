@@ -5,71 +5,69 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth.service';
 import { Icon } from '../../shared/icon';
+import { SignInFrame } from './sign-in-frame';
 
 /** Used for both the invitation link (/activate) and the reset link (/reset-password). */
 @Component({
   selector: 'app-set-password',
-  imports: [FormsModule, Icon, RouterLink, PasswordRules],
+  imports: [FormsModule, Icon, RouterLink, PasswordRules, SignInFrame],
   template: `
-    <div class="login" style="--bg: url('/login-background.jpg')">
-      <div class="center">
-        <main class="glass">
-          <img class="logo-row" src="logo-row.png" alt="Logo de la Iglesia Cuadrangular" width="540" height="120" />
-          <h1>{{ invitation ? 'Activa tu cuenta' : 'Nueva contraseña' }}</h1>
-          <div class="divider"><span></span></div>
-          <p class="tagline">Elige una contraseña segura</p>
-          <form (ngSubmit)="submit()">
-            <div class="field">
-              <span class="badge"><app-icon name="lock" /></span>
-              <label
-                >Contraseña <b class="req" aria-hidden="true">*</b>
-                <span class="pw">
-                  <input
-                    required
-                    [type]="show() ? 'text' : 'password'"
-                    name="password"
-                    [(ngModel)]="password"
-                    required
-                    autocomplete="new-password"
-                    placeholder="Escriba su contraseña"
-                  />
-                  <button
-                    type="button"
-                    class="eye"
-                    (click)="show.set(!show())"
-                    [attr.aria-label]="show() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-                  >
-                    <app-icon [name]="show() ? 'eyeoff' : 'eye'" />
-                  </button>
-                </span>
-              </label>
-            </div>
-            <app-password-rules [password]="password" />
-            <div class="field">
-              <span class="badge"><app-icon name="lock" /></span>
-              <label
-                >Repite la contraseña <b class="req" aria-hidden="true">*</b>
+    <app-sign-in-frame>
+      <main class="glass">
+        <img class="logo-row" src="logo-row.png" alt="Logo de la Iglesia Cuadrangular" width="540" height="120" />
+        <h1>{{ invitation ? 'Activa tu cuenta' : 'Nueva contraseña' }}</h1>
+        <div class="divider"><span></span></div>
+        <p class="tagline">Elige una contraseña segura</p>
+        <form (ngSubmit)="submit()">
+          <div class="field">
+            <span class="badge"><app-icon name="lock" /></span>
+            <label
+              >Contraseña <b class="req" aria-hidden="true">*</b>
+              <span class="pw">
                 <input
+                  required
                   [type]="show() ? 'text' : 'password'"
-                  name="repeat"
-                  [(ngModel)]="repeat"
+                  name="password"
+                  [(ngModel)]="password"
                   required
                   autocomplete="new-password"
-              /></label>
-            </div>
-            @if (error()) {
-              <p class="error" role="alert">{{ error() }}</p>
-            }
-            @if (done()) {
-              <p class="ok" role="status">Contraseña actualizada. Ya puedes ingresar.</p>
-            }
-            <button type="submit" class="cta"><app-icon name="check" /> Guardar</button>
-          </form>
-          <p><a routerLink="/login">Ir al inicio de sesión</a></p>
-        </main>
-        <div class="divider cross" aria-hidden="true"><span>✝</span></div>
-      </div>
-    </div>
+                  placeholder="Escriba su contraseña"
+                />
+                <button
+                  type="button"
+                  class="eye"
+                  (click)="show.set(!show())"
+                  [attr.aria-label]="show() ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                >
+                  <app-icon [name]="show() ? 'eyeoff' : 'eye'" />
+                </button>
+              </span>
+            </label>
+          </div>
+          <app-password-rules [password]="password" />
+          <div class="field">
+            <span class="badge"><app-icon name="lock" /></span>
+            <label
+              >Repite la contraseña <b class="req" aria-hidden="true">*</b>
+              <input
+                [type]="show() ? 'text' : 'password'"
+                name="repeat"
+                [(ngModel)]="repeat"
+                required
+                autocomplete="new-password"
+            /></label>
+          </div>
+          @if (error()) {
+            <p class="error" role="alert">{{ error() }}</p>
+          }
+          @if (done()) {
+            <p class="ok" role="status">Contraseña actualizada. Ya puedes ingresar.</p>
+          }
+          <button type="submit" class="cta"><app-icon name="check" /> Guardar</button>
+        </form>
+        <p><a routerLink="/login">Ir al inicio de sesión</a></p>
+      </main>
+    </app-sign-in-frame>
   `,
 })
 export class SetPassword {
