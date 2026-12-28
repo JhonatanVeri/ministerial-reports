@@ -2051,12 +2051,13 @@ body::before {
   height: 8px;
   z-index: 9999;
   pointer-events: none;
-  /* four stripes, as in the flag */
+  /* side by side, in the order of the squares of the logo */
   background: linear-gradient(
-    var(--fs-purple) 0 25%,
+    90deg,
+    var(--fs-red) 0 25%,
     var(--fs-blue) 25% 50%,
     var(--fs-yellow) 50% 75%,
-    var(--fs-red) 75%
+    var(--fs-purple) 75%
   );
 }
 .side a.active {
@@ -2221,15 +2222,4 @@ body::before {
   from {
     stroke-dashoffset: 1;
   }
-}
-
-/* sign-in and password screens: the four colours side by side, in the order of the logo above them */
-body:has(.login)::before {
-  background: linear-gradient(
-    90deg,
-    var(--fs-red) 0 25%,
-    var(--fs-blue) 25% 50%,
-    var(--fs-yellow) 50% 75%,
-    var(--fs-purple) 75%
-  );
 }
