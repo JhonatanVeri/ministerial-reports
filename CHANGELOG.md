@@ -5,6 +5,8 @@ Dates are those of the release to production.
 ## 2026-12
 
 ### Changed
+- On the sign-in and password screens the top stripe shows the four colours side by side.
+- The password screens look like the sign-in page, with the same background and photos.
 - Only the administrator changes the sign-in pictures: there is one sign-in page for every zone.
 - The app says when a newer version is available and when something unexpected fails.
 - Sideways phone photos of the sign-in page are turned upright; PDF receipts open on iPhone.

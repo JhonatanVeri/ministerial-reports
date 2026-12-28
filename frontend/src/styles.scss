@@ -2222,3 +2222,14 @@ body::before {
     stroke-dashoffset: 1;
   }
 }
+
+/* sign-in and password screens: the four colours side by side, in the order of the logo above them */
+body:has(.login)::before {
+  background: linear-gradient(
+    90deg,
+    var(--fs-red) 0 25%,
+    var(--fs-blue) 25% 50%,
+    var(--fs-yellow) 50% 75%,
+    var(--fs-purple) 75%
+  );
+}
