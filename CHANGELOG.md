@@ -5,6 +5,7 @@ Dates are those of the release to production.
 ## 2026-12
 
 ### Changed
+- Menu icons weigh as much as their text and rest dimmer than it; the whole menu moves at one pace.
 - The top stripe shows the four colours side by side on every screen.
 - The password screens look like the sign-in page, with the same background and photos.
 - Only the administrator changes the sign-in pictures: there is one sign-in page for every zone.

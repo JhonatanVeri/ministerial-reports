@@ -67,7 +67,7 @@ a {
   display: grid;
   grid-template-columns: 250px 1fr;
   min-height: 100vh;
-  transition: grid-template-columns 0.2s;
+  transition: grid-template-columns var(--menu-motion);
 }
 .side .brand .mini {
   display: none;
@@ -478,7 +478,7 @@ dl {
     height: auto;
     z-index: 15;
     transform: translateX(-105%);
-    transition: transform 0.2s;
+    transition: transform var(--menu-motion);
     background: #fff;
     &.open {
       transform: none;
@@ -1837,7 +1837,6 @@ dialog.modal[open] {
     }
   }
   .side nav a {
-    transition: transform 0.15s ease;
     &:hover {
       transform: scale(1.03);
     }
@@ -2221,5 +2220,54 @@ body::before {
 @keyframes draw-stroke {
   from {
     stroke-dashoffset: 1;
+  }
+}
+
+/* ---------- menu: one motion, icons as heavy as their text and quieter than it ---------- */
+:root {
+  --menu-motion: 0.2s ease; /* every movement of the menu takes this */
+}
+.side nav a,
+.side button.collapse,
+.tabbar a {
+  transition:
+    color var(--menu-motion),
+    background-color var(--menu-motion),
+    box-shadow var(--menu-motion),
+    transform var(--menu-motion);
+}
+.side nav app-icon,
+.tabbar app-icon {
+  transition: opacity var(--menu-motion);
+}
+/* 1.75 on an 18px icon draws a line as thick as the stems of the 16px serif beside it */
+.side nav app-icon svg {
+  width: 1.15em;
+  height: 1.15em;
+  stroke-width: 1.75;
+}
+.tabbar app-icon svg {
+  width: 1.5em;
+  height: 1.5em;
+  stroke-width: 1.5;
+}
+.tabbar a.active app-icon svg {
+  stroke-width: 2; /* the selected label is semibold */
+}
+/* the words come first: icons rest dimmer and light up on the item in use */
+.side nav a app-icon {
+  opacity: 0.68;
+}
+.tabbar a app-icon {
+  opacity: 0.75;
+}
+.side nav a:is(:hover, :focus-visible, .active) app-icon,
+.tabbar a:is(:hover, :focus-visible, .active) app-icon {
+  opacity: 1;
+}
+/* folded menu: the icon is all there is to read */
+@media (min-width: 861px) {
+  .shell.collapsed .side nav a app-icon {
+    opacity: 1;
   }
 }
